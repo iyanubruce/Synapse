@@ -1,0 +1,36 @@
+import * as dotenv from 'dotenv';
+// import { defaultMaxListeners } from 'events';
+// import { application } from 'express';
+
+dotenv.config();
+
+export default {
+  application: {
+    appName: process.env.APP_NAME || 'Levi',
+    nodeEnv: process.env.NODE_ENV?.toLowerCase() || 'development',
+    port: process.env.PORT || 3500,
+    businessName: process.env.BUSINESS_NAME || 'Levi Finance',
+    businessEmail: process.env.BUSINESS_EMAIL || '',
+    baseUrl: process.env.APP_URL || 'http://localhost:3500',
+    isProd: process.env.NODE_ENV?.toLowerCase() === 'production',
+    isDev: process.env.NODE_ENV?.toLowerCase() === 'development',
+    systemEmailSender: process.env.SYSTEM_EMAIL_SENDER || '',
+    rabbitMqUrl: process.env.RABBITMQ_URL || 'amqp://localhost',
+    bullUsername: process.env.BULL_USERNAME,
+    bullPassword: process.env.BULL_PASSWORD,
+    sentryDsn: process.env.SENTRY_DSN,
+    requeueSecretKey: process.env.REQUEUE_SECRET_KEY || '',
+    database: {
+      host: process.env.DB_HOST || '127.0.0.1',
+      port: Number(process.env.DB_PORT) || process.env.DB_PORT || 3306,
+      username: process.env.DB_USER || 'root',
+      mongodb_uri: process.env.MONGODB_URI || '',
+      showDBlogs: process.env.DB_SHOW_LOGS || 'true'
+    },
+    timezone: {
+      last_login: process.env.TIMEZONE_LAST_LOGIN || '+01:00',
+      database_timezone: process.env.DATABASE_TIMEZONE || '+01:00',
+      application_timezone: process.env.REPORT_TIMEZONE || '+01:00'
+    }
+  }
+};
