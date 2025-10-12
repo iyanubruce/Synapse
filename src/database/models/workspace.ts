@@ -15,3 +15,7 @@ const workspaceSchema = new Schema<WorkspaceAttributes>(
   },
   { timestamps: true }
 );
+
+const Workspace = mongoose.model<WorkspaceAttributes>('Workspace', workspaceSchema);
+
+export default Workspace;

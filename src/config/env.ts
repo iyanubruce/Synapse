@@ -1,4 +1,5 @@
 import * as dotenv from 'dotenv';
+
 // import { defaultMaxListeners } from 'events';
 // import { application } from 'express';
 
@@ -32,5 +33,9 @@ export default {
       database_timezone: process.env.DATABASE_TIMEZONE || '+01:00',
       application_timezone: process.env.REPORT_TIMEZONE || '+01:00'
     }
+  },
+  jwt: {
+    secret: process.env.JWT_SECRET || 'secret==',
+    expiresIn: process.env.JWT_EXPIRES_IN || 30 * 60
   }
 };
