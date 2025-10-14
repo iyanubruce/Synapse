@@ -20,6 +20,7 @@ export default {
     bullUsername: process.env.BULL_USERNAME,
     bullPassword: process.env.BULL_PASSWORD,
     sentryDsn: process.env.SENTRY_DSN,
+    frontendUrl: process.env.FRONTEND_URL || 'http://localhost:3000',
     requeueSecretKey: process.env.REQUEUE_SECRET_KEY || '',
     database: {
       host: process.env.DB_HOST || '127.0.0.1',
@@ -34,8 +35,21 @@ export default {
       application_timezone: process.env.REPORT_TIMEZONE || '+01:00'
     }
   },
+  redis: {
+    url: process.env.REDIS_URL || '',
+    host: process.env.REDIS_HOST || '127.0.0.1',
+    port: Number(process.env.REDIS_PORT) || 6379,
+    password: process.env.REDIS_PASSWORD || '',
+    maxRetriesPerRequest: null as any,
+    enableReadyCheck: false
+  },
   jwt: {
     secret: process.env.JWT_SECRET || 'secret==',
     expiresIn: process.env.JWT_EXPIRES_IN || 30 * 60
+  },
+  integrations: {
+    resend: {
+      apiKey: process.env.RESEND_API_KEY || ''
+    }
   }
 };

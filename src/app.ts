@@ -1,12 +1,15 @@
-import express, { Application, Request, Response, NextFunction } from 'express';
+import express, { Application, Request, Response } from 'express';
 import morgan from 'morgan';
 import helmet from 'helmet';
 import cors from 'cors';
 import compression from 'compression';
+import Redis from 'ioredis';
+import customErrorMiddleware from './api/middlewares/custom-error-middleware';
+import v1Router from './api/v1/routes';
+import { init as initializeRedis } from './utils/redis';
+import env from './config/env';
 
-// Import routes here
-// import userRoutes from './routes/userRoutes';
-
+initializeRedis(new Redis(env.redis));
 const app: Application = express();
 
 // Middleware
@@ -22,17 +25,14 @@ app.get('/health', (_req: Request, res: Response) => {
 });
 
 // API routes
-// app.use('/api/users', userRoutes);
+app.use('/api/v1', v1Router);
+
+// Error handler
+app.use(customErrorMiddleware);
 
 // 404 handler
 app.use((_req: Request, res: Response) => {
-  res.status(404).json({ error: 'Not Found' });
-});
-
-// Error handler
-app.use((err: Error, _req: Request, res: Response, _next: NextFunction) => {
-  console.error(err.stack);
-  res.status(500).json({ error: 'Internal Server Error' });
+  res.status(404).json({ error: 'Not Found', data: null, path: _req.url });
 });
 
 export default app;

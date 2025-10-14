@@ -1,4 +1,5 @@
 import mongoose, { Schema, Document, Types } from 'mongoose';
+import bcrypt from 'bcryptjs';
 import { Role } from '../../constants/user';
 
 export interface UserAttributes extends Document {
@@ -28,6 +29,11 @@ const userSchema = new Schema<UserAttributes>(
   }
 );
 
-const User = mongoose.model<UserAttributes>('User', userSchema);
+userSchema.pre('save', async function (next) {
+  if (!this.isModified('password')) return next();
+  this.password = await bcrypt.hash(this.password, 12);
+  next();
+});
 
+const User = mongoose.model<UserAttributes>('User', userSchema);
 export default User;

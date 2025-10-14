@@ -1,20 +1,13 @@
-// src/middlewares/validate.ts
-import { NextFunction, Request, Response } from 'express';
-import { ZodObject } from 'zod';
+import { ZodObject, ZodError } from 'zod';
+import { Request, Response, NextFunction } from 'express';
 
 export const validate = (schema: ZodObject<any>) => {
   return (req: Request, res: Response, next: NextFunction) => {
     try {
       schema.parse(req.body);
       next();
-    } catch (error: any) {
-      return res.status(400).json({
-        error: 'Validation failed',
-        details: error.errors.map((e: any) => ({
-          path: e.path.join('.'),
-          message: e.message
-        }))
-      });
+    } catch (error) {
+      next(error);
     }
   };
 };

@@ -1,8 +1,11 @@
 import bcrypt from 'bcryptjs';
 import User, { UserAttributes } from '../models/user';
+import { UserAttributes as UserAttributesInterface } from '../../interfaces/user';
+import { ClientSession } from 'mongoose';
 
-export const createUser = async (data: Partial<UserAttributes>): Promise<UserAttributes> => {
-  return User.create(data);
+export const createUser = async (data: UserAttributesInterface, session?: ClientSession): Promise<UserAttributes> => {
+  const newUser = new User(data);
+  return session ? await newUser.save({ session }) : await newUser.save();
 };
 
 export const findExistingUser = async (data: { email: string }): Promise<UserAttributes | null> => {
@@ -64,16 +67,8 @@ export const countUsers = async (options: { filter?: Record<string, any> }): Pro
   return User.countDocuments(filter);
 };
 
-export const updateUser = async (id: string, data: Partial<UserAttributes>): Promise<void> => {
+export const updateUser = async (id: string, data: Partial<UserAttributes>): Promise<UserAttributes | null> => {
   const updateData: Partial<UserAttributes> = { ...data };
 
-  if (data.password) {
-    updateData.password = await bcrypt.hash(String(data.password), 12);
-  }
-
-  if (data.password) {
-    updateData.password = await bcrypt.hash(String(data.password), 10);
-  }
-
-  await User.findByIdAndUpdate(id, updateData);
+  return User.findByIdAndUpdate(id, updateData, { new: true });
 };
