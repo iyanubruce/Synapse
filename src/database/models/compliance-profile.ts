@@ -1,5 +1,6 @@
 import mongoose, { Schema, Document, Types } from 'mongoose';
 import { status } from '../../constants/compliance-profile';
+
 export interface ComplianceProfileAttributes extends Document {
   _id: Types.ObjectId;
   workspaceId: Types.ObjectId;
@@ -16,7 +17,7 @@ export interface ComplianceProfileAttributes extends Document {
   directors: Array<{
     fullName: string;
     nationality: string; // ISO 3166-1 alpha-2
-    dateOfBirth: Date;
+    dateOfBirth: Date | null;
     role: string; // e.g., 'director', 'ubo'
   }>;
   status: status;
@@ -34,7 +35,7 @@ const complianceProfileSchema = new Schema<ComplianceProfileAttributes>(
       index: true
     },
     businessName: { type: String, required: true },
-    registrationNumber: { type: String, required: true },
+    registrationNumber: { type: String, required: true, unique: true },
     incorporationCountry: { type: String, required: true },
     businessType: { type: String, required: true },
     address: {
@@ -61,4 +62,6 @@ const complianceProfileSchema = new Schema<ComplianceProfileAttributes>(
   }
 );
 
-export const ComplianceProfile = mongoose.model<ComplianceProfileAttributes>('ComplianceProfile', complianceProfileSchema);
+const ComplianceProfile = mongoose.model<ComplianceProfileAttributes>('ComplianceProfile', complianceProfileSchema);
+
+export default ComplianceProfile;

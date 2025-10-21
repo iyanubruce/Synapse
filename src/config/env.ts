@@ -1,3 +1,4 @@
+import { google } from '@google-cloud/vision/build/protos/protos';
 import * as dotenv from 'dotenv';
 
 // import { defaultMaxListeners } from 'events';
@@ -50,6 +51,23 @@ export default {
   integrations: {
     resend: {
       apiKey: process.env.RESEND_API_KEY || ''
+    },
+    youverify: {
+      baseUrl: process.env.YOUVERIFY_BASE_URL || 'https://api.youverify.co/v1',
+      token: process.env.YOUVERIFY_TOKEN || ''
     }
+  },
+  aws: {
+    bucketName: process.env.AWS_BUCKET_NAME || '',
+    region: process.env.AWS_REGION || 'nyc3.digitaloceanspaces.com',
+    endpoint: process.env.AWS_ENDPOINT || 'https://nyc3.digitaloceanspaces.com',
+    digitalOceanAccessKeyId: process.env.AWS_ACCESS_KEY_ID || '',
+    digitalOceanSecretAccessKey: process.env.AWS_SECRET_ACCESS_KEY || '',
+    signedUrlExpiryInSeconds: Number(process.env.AWS_SIGNED_URL_EXPIRY_SECONDS) || 900
+  },
+  google: {
+    private_key: process.env.GOOGLE_PRIVATE_KEY || 'google-private-key',
+    client_email: process.env.GOOGLE_CLIENT_EMAIL || 'google-client-email',
+    project_id: process.env.GOOGLE_PROJECT_ID || 'google-project-id'
   }
 };
