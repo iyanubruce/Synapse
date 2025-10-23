@@ -10,7 +10,6 @@ export interface ClientProps {
   headers?: any;
   httpsAgent?: https.Agent;
 }
-// complianceRouter.post('/compliance-update', validate(updateKybSchema), complianceRequestHandler.updateDetails);
 
 export default class Client {
   public instance: AxiosInstance;

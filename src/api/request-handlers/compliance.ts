@@ -21,13 +21,6 @@ export const getKybStatus: RequestHandler = async (req, res, next) => {
   }
 };
 
-// export const updateDetails: RequestHandler = async (req, res, next) => {
-//   try {
-//   } catch (error) {
-//     next(error);
-//   }
-// };
-
 export const getDetails: RequestHandler = async (req, res, next) => {
   try {
     const complianceDetails = await complianceController.getDetails;

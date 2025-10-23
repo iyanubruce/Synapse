@@ -7,7 +7,6 @@ const complianceRouter = Router();
 complianceRouter.use(authenticate());
 
 complianceRouter.post('/verify-business', validate(verifyBusinessSchema), complianceRequestHandler.verifyBusiness);
-// complianceRouter.post('/compliance-update', validate(updateKybSchema), complianceRequestHandler.updateDetails);
 complianceRouter.get('/status', complianceRequestHandler.getKybStatus);
-complianceRouter.get('details', complianceRequestHandler.getDetails);
+complianceRouter.get('/details', complianceRequestHandler.getDetails);
 export default complianceRouter;
