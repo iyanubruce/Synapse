@@ -34,6 +34,6 @@ export interface PasswordResetRequestInput {
 }
 
 export interface PasswordResetInput {
-  token: string;
+  code: string;
   newPassword: string;
 }

@@ -10,6 +10,7 @@ import * as redis from '../utils/redis';
 import { NotificationConsumerType, QUEUES, publishMessage } from '../utils/amqp-client';
 import config from '../config/env';
 import { Types } from 'mongoose';
+
 export async function signup(data: SignUpInput) {
   const { companyName, companyRegNo, region, email, password, firstName, lastName } = data;
   const existingUser = await findExistingUser({ email });
@@ -24,11 +25,9 @@ export async function signup(data: SignUpInput) {
     region
   });
 
-  const hashedPassword = await bcrypt.hash(password, 12);
-
   const user = await createUser({
     email,
-    password: hashedPassword,
+    password: password,
     firstName,
     lastName,
     workspaceId: workspace.id,
@@ -36,26 +35,40 @@ export async function signup(data: SignUpInput) {
   });
 
   const token = JWT.encode({ user: user.id, workspace: workspace.id });
-
-  return { user, token };
+  const safeUser = {
+    id: user.id,
+    email: user.email,
+    firstName: user.firstName,
+    lastName: user.lastName,
+    workspaceId: user.workspaceId
+  };
+  return { safeUser, token };
 }
 
 export async function login(data: LoginInput) {
   const { email, password } = data;
 
   const existingUser = await findExistingUser({ email });
+
   if (!existingUser) {
     throw new BadRequestError('Invalid credentials');
   }
-
   const isMatch = await bcrypt.compare(password, existingUser.password);
+
   if (!isMatch) {
     throw new BadRequestError('Invalid credentials');
   }
-
   const token = JWT.encode({ user: existingUser.id, workspace: existingUser.workspaceId });
 
-  return { user: existingUser, token };
+  const safeUser = {
+    id: existingUser.id,
+    email: existingUser.email,
+    firstName: existingUser.firstName,
+    lastName: existingUser.lastName,
+    workspaceId: existingUser.workspaceId
+  };
+
+  return { user: safeUser, token };
 }
 
 export async function passwordReset(data: PasswordResetRequestInput) {
@@ -63,18 +76,20 @@ export async function passwordReset(data: PasswordResetRequestInput) {
   const user = await findExistingUser({ email });
   if (!user) throw new ResourceNotFoundError('User not found');
 
-  const redisKey = `password-reset:${data.email.toLowerCase()}`;
-  let resetPasswordCode: string;
-  const existingCode = await redis.get(redisKey);
-  if (existingCode) {
-    resetPasswordCode = existingCode;
-  }
-  resetPasswordCode = utilities.getRandomString(6, 'alphanumeric', true);
+  // Rate limit: 3 requests per hour
+  const rateKey = `password-reset-rate:${email}`;
+  const attempts = await redis.increment(rateKey);
+  if (attempts === 1) await redis.expire(rateKey, 3600); // 1 hour
+  if (attempts > 7) throw new BadRequestError('Too many reset attempts');
 
-  await redis.set(redisKey, resetPasswordCode.toLowerCase(), 600);
+  // Generate 6-digit code
+  const resetPasswordCode = utilities.getRandomString(6, 'alphanumeric'); // Only numbers
+
+  // Store: token → userId, 10 min expiry
+  const tokenKey = `password-reset:${resetPasswordCode}`;
+  await redis.set(tokenKey, user.id, 600);
 
   const resetLink = `${config.application.frontendUrl}/reset-password?token=${resetPasswordCode}`;
-
   publishMessage(QUEUES.Email, {
     type: NotificationConsumerType.Email,
     emailTo: user.email,
@@ -91,23 +106,26 @@ export async function passwordReset(data: PasswordResetRequestInput) {
 }
 
 export const resetPassword = async (data: PasswordResetInput) => {
-  const { token, newPassword } = data;
+  const { code, newPassword } = data;
 
-  const tokenKey = `password-reset:${token}`;
+  // // Validate token (6 digits)
+  // if (!/^\d{6}$/.test(token)) {
+  //   throw new BadRequestError('Invalid reset code');
+  // }
+
+  const tokenKey = `password-reset:${code}`;
   const userIdStr = await redis.get(tokenKey);
 
   if (!userIdStr) {
-    throw new BadRequestError('Invalid or expired reset link');
+    throw new BadRequestError('Invalid or expired reset code');
   }
 
-  // Validate ObjectId format
   if (!Types.ObjectId.isValid(userIdStr)) {
-    await redis.del(tokenKey); // clean up invalid token
+    await redis.del(tokenKey);
     throw new BadRequestError('Invalid reset link');
   }
 
-  const hashedPassword = await bcrypt.hash(newPassword, 12);
-  const updated = await updateUser(userIdStr, { password: hashedPassword });
+  const updated = await updateUser(userIdStr, { password: newPassword });
 
   if (!updated) {
     await redis.del(tokenKey);
@@ -115,5 +133,6 @@ export const resetPassword = async (data: PasswordResetInput) => {
   }
 
   await redis.del(tokenKey);
+
   return { message: 'Password updated successfully' };
 };

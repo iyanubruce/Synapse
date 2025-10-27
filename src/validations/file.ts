@@ -4,7 +4,7 @@ import { FileUploadDesignation } from '../constants/file';
 import { ComplianceItemType } from '../constants/compliance-profile';
 
 // Define the Zod schema
-export const uploadFileSchema = z.object({
+export const uploadFileSchema = {
   body: z.object({
     designation: z
       .literal('compliance', {
@@ -21,7 +21,6 @@ export const uploadFileSchema = z.object({
     file_key: z.string().optional().describe('S3/object key if pre-uploaded'),
     attempt_extraction: z.boolean().optional().default(false).describe('Whether to attempt data extraction from document')
   })
-});
-
+};
 // Optional: Helper type
-export type UploadFileInput = z.infer<typeof uploadFileSchema>['body'];
+export type UploadFileInput = z.infer<typeof uploadFileSchema>;

@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { signUpSchema, loginSchema, resetPasswordSchema } from '../../../validations/user';
+import { signUpSchema, loginSchema, resetPasswordSchema, requestPasswordResetSchema } from '../../../validations/user';
 import { validate } from '../../middlewares/validate';
 import * as AuthRequestHandler from '../../request-handlers/auth';
 import { rateLimiter } from '../../middlewares/rate-limiter';
@@ -15,7 +15,7 @@ authRouter.post(
   AuthRequestHandler.login
 );
 
-authRouter.post('/password-reset', validate(resetPasswordSchema), AuthRequestHandler.passwordReset);
+authRouter.post('/password-reset/:email', validate(requestPasswordResetSchema), AuthRequestHandler.passwordReset);
 
 authRouter.post('/reset-password', validate(resetPasswordSchema), AuthRequestHandler.resetPassword);
 export default authRouter;

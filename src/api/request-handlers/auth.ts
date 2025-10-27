@@ -4,8 +4,8 @@ import * as utilities from '../../helpers/utilities';
 import config from '../../config/env';
 export const signup: RequestHandler = async (req, res, next) => {
   try {
-    const { token, user } = await authController.signup(req.body);
-    res.send(utilities.itemResponse(user, 201, 'Sign Up successful'));
+    const { token, safeUser } = await authController.signup(req.body);
+    res.send(utilities.itemResponse(safeUser, 201, 'Sign Up successful'));
     res.cookie('token', token, utilities.cookieResponse(config.application.isProd));
   } catch (error) {
     next(error);
@@ -15,8 +15,10 @@ export const signup: RequestHandler = async (req, res, next) => {
 export const login: RequestHandler = async (req, res, next) => {
   try {
     const { user, token } = await authController.login(req.body);
-    res.status(200).json(utilities.itemResponse(user, 200, 'Login successful'));
-    res.cookie('token', token, utilities.cookieResponse(config.application.isProd));
+    res
+      .status(200)
+      .cookie('token', token, utilities.cookieResponse(config.application.isProd))
+      .json(utilities.itemResponse(user, 200, 'Login successful'));
   } catch (error) {
     next(error);
   }

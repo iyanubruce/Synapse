@@ -1,12 +1,25 @@
 import HttpStatus from 'http-status-codes';
 import { Request, Response, NextFunction } from 'express';
-import { ZodError } from 'zod';
+import { z } from 'zod';
 // import * as Sentry from '@sentry/node';
-import env from '../../config/env';
 import { errResponse } from '../../utils/response';
 import logger from '../../utils/logger';
 import ErrorHandler from '../../errors/errorHandler';
 import { TokenExpiredError } from 'jsonwebtoken';
+
+import { ZodError } from 'zod';
+
+export type ZodFieldError = {
+  field: string; // e.g. "email" or "address.city"
+  message: string;
+};
+
+export const formatZodError = (err: ZodError): ZodFieldError[] => {
+  return err.issues.map((issue) => ({
+    field: issue.path.join('.'),
+    message: issue.message
+  }));
+};
 
 export default function handleErrors(err: Error, req: Request, res: Response, _next: NextFunction): Response {
   //   if (env.application.nodeEnv === 'production') {
@@ -18,22 +31,19 @@ export default function handleErrors(err: Error, req: Request, res: Response, _n
     return errResponse<string>(res, err.message, err.getHttpCode());
   }
 
-  if (err instanceof ZodError) {
-    const errors = err.issues.reduce(
-      (acc, issue) => {
-        const path = issue.path.join('.');
-        acc[path] = { message: issue.message };
-        return acc;
-      },
-      {} as Record<string, { message: string }>
-    );
+  if (err instanceof z.ZodError) {
+    const formattedErrors = err.issues.map((issue) => ({
+      field: issue.path.join('.'),
+      message: issue.message
+    }));
+    logger.info('Validation error', { errors: formattedErrors });
 
-    logger.error(`VALIDATION ERROR ==> ${req.method} ${req.path} - ${JSON.stringify(errors)}`);
+    logger.error(`VALIDATION ERROR ==> ${req.method} ${req.path}`, JSON.stringify(formattedErrors, null, 2));
 
     return res.status(HttpStatus.BAD_REQUEST).json({
       status: 'error',
       message: 'Validation failed. Please check your inputs.',
-      data: errors
+      data: formattedErrors
     });
   }
 
@@ -50,3 +60,5 @@ export default function handleErrors(err: Error, req: Request, res: Response, _n
 
   return errResponse<string>(res, 'Internal server error, please report this to the support team', 500);
 }
+
+// src/utils/zodErrorFormatter.ts

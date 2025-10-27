@@ -8,10 +8,8 @@ const server = http.createServer(app);
 
 const startServer = async () => {
   try {
-    // 🔑 Connect to DB first
     await connectDB();
 
-    // Then start server
     server.listen(PORT, () => {
       console.log(`🚀 Levi Aggregator API running on port ${PORT}`);
       console.log(`📡 Environment: ${env.application.nodeEnv}`);
@@ -22,7 +20,6 @@ const startServer = async () => {
   }
 };
 
-// Handle server errors (EADDRINUSE, EACCES, etc.)
 server.on('error', (error: NodeJS.ErrnoException) => {
   if (error.syscall !== 'listen') throw error;
 
@@ -39,7 +36,6 @@ server.on('error', (error: NodeJS.ErrnoException) => {
   }
 });
 
-// Graceful shutdown (optional but recommended for prod)
 process.on('SIGTERM', () => {
   server.close(() => {
     console.log('🔌 Server closed');

@@ -8,26 +8,33 @@ const passwordSchema = z
   .regex(/\d/, 'Must contain digit')
   .regex(/[^A-Za-z0-9]/, 'Must contain special character');
 
-export const signUpSchema = z.object({
-  email: z.email(),
-  password: passwordSchema,
-  firstName: z.string().min(1, 'First name required'),
-  lastName: z.string().min(1, 'Last name required'),
-  companyName: z.string().min(1, 'Company name required'), // ← for Workspace
-  companyRegNo: z.string().min(1, 'Registration number required'),
-  region: z.string().min(2).max(2) // ISO 3166-1 alpha-2 (e.g., 'NG', 'GB')
-});
+export const signUpSchema = {
+  body: z.object({
+    email: z.email(),
+    password: passwordSchema,
+    firstName: z.string().min(1, 'First name required'),
+    lastName: z.string().min(1, 'Last name required'),
+    companyName: z.string().min(1, 'Company name required'), // ← for Workspace
+    companyRegNo: z.string().min(1, 'Registration number required'),
+    region: z.string().min(2).max(2) // ISO 3166-1 alpha-2 (e.g., 'NG', 'GB')
+  })
+};
+export const loginSchema = {
+  body: z.object({
+    email: z.email(),
+    password: z.string().min(1)
+  })
+};
 
-export const loginSchema = z.object({
-  email: z.email(),
-  password: z.string().min(1)
-});
+export const requestPasswordResetSchema = {
+  params: z.object({
+    email: z.email()
+  })
+};
 
-export const requestPasswordResetSchema = z.object({
-  email: z.email()
-});
-
-export const resetPasswordSchema = z.object({
-  token: z.string().min(1),
-  newPassword: passwordSchema
-});
+export const resetPasswordSchema = {
+  body: z.object({
+    code: z.string().min(1),
+    newPassword: passwordSchema
+  })
+};
