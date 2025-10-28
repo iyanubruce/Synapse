@@ -1,6 +1,7 @@
 // middleware/validate.ts
-import { ZodObject, ZodError, ZodTypeAny } from 'zod';
+import { ZodObject } from 'zod';
 import { Request, Response, NextFunction } from 'express';
+import BadRequestError from '../../errors/badRequestError';
 
 type ValidationSchema = {
   body?: ZodObject<any>;
@@ -31,4 +32,11 @@ export const validate = (schema: ValidationSchema) => {
       next(error); // Let error handler format ZodError
     }
   };
+};
+
+export const fileRequired = (req: Request, res: Response, next: NextFunction) => {
+  if (!req.file) {
+    throw new BadRequestError('File is required.');
+  }
+  next();
 };

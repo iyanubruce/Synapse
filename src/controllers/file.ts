@@ -1,46 +1,67 @@
+// controllers/file.ts
 import { v4 as uuidv4 } from 'uuid';
-import mime from 'mime-types';
 import { UserAttributes } from '../database/models/user';
-import { allowedMimeTypes, FileUploadDesignation } from '../constants/file';
-import { uploadToS3 } from '../utils/upload';
-import config from '../config/env';
 import { ComplianceItemType } from '../constants/compliance-profile';
+import { FileUploadDesignation } from '../constants/file';
 import { BadRequestError } from '../errors';
-import { extractAndValidateIdentity, formatAllowedExtensions, optimizeImageBuffer } from '../helpers/file';
 import { UploadFileResponse } from '../interfaces/file';
+import cloudinary from '../config/cloudinary';
+import { allowedMimeTypes } from '../constants/file';
 
 export async function uploadFile(
   user: UserAttributes,
-  file: any,
-  validData: { designation: FileUploadDesignation; file_key: string; file_type: ComplianceItemType; attempt_extraction?: boolean }
+  file: Express.Multer.File,
+  validData: {
+    designation: FileUploadDesignation;
+    file_type: ComplianceItemType;
+  }
 ): Promise<UploadFileResponse> {
-  const extension = mime.extension(file.mimetype) || 'bin';
-  const mimeType = file.mimetype;
-  const fileType = validData.file_type;
-  const isMimeAllowed = allowedMimeTypes[fileType]?.includes(mimeType);
-  if (!isMimeAllowed) {
-    const allowed = formatAllowedExtensions(allowedMimeTypes[fileType] || []);
-    throw new BadRequestError(`Invalid file type. Allowed types: ${allowed}`);
+  const { designation, file_type } = validData;
+  const allowedTypes = allowedMimeTypes[file_type];
+
+  if (!allowedTypes) {
+    throw new BadRequestError(`Unsupported document type: ${file_type}`);
   }
 
-  const { buffer: optimizedBuffer, mimeType: optimizedMime } = await optimizeImageBuffer(file.buffer, mimeType);
+  if (!allowedTypes.includes(file.mimetype)) {
+    const allowed = allowedTypes.join(', ');
+    throw new BadRequestError(`Invalid file type for ${file_type}. Allowed: ${allowed}`);
+  }
 
-  const key =
-    validData.file_key ??
-    // eslint-disable-next-line max-len
-    `${config.application.nodeEnv}/${validData.designation}/${user.id}/${fileType}/${uuidv4().split('-')[0].slice(0, 4)}.${extension}`;
-
-  const uploadResponse = await uploadToS3({
-    content: optimizedBuffer,
-    key,
-    contentType: optimizedMime,
-    isPublic: false
-  });
-
-  if (!validData.attempt_extraction) return uploadResponse;
-  const result = await extractAndValidateIdentity(user, uploadResponse, file, validData);
-  return {
-    ...uploadResponse,
-    ...result
-  };
+  // Generate public_id using designation for clear organization
+  const ext = file.mimetype === 'application/pdf' ? 'pdf' : 'jpg';
+  console.log(`File extension determined: ${ext} for MIME type: ${file.mimetype}`);
+  const uniqueSuffix = uuidv4().split('-')[0].substring(0, 6);
+  const publicId = `${designation}/${user.id}/${file_type}/${uniqueSuffix}`;
+  console.log('Uploading file to Cloudinary with public ID:', publicId);
+  try {
+    return new Promise((resolve, reject) => {
+      cloudinary.uploader
+        .upload_stream(
+          {
+            public_id: publicId,
+            resource_type: 'auto',
+            access_mode: 'authenticated', // 🔒 private
+            folder: 'fintech-docs', // optional top-level folder in Cloudinary
+            overwrite: false
+          },
+          (error, result) => {
+            if (error || !result) {
+              reject(error);
+              return;
+            }
+            resolve({
+              url: result.secure_url,
+              publicId: result.public_id,
+              mimeType: result.resource_type === 'raw' ? 'application/pdf' : result.format,
+              size: result.bytes
+            });
+          }
+        )
+        .end(file.buffer);
+    });
+  } catch (error) {
+    console.error('Cloudinary upload failed:', error);
+    throw new BadRequestError('Failed to upload file. Please try again.');
+  }
 }

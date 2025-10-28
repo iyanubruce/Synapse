@@ -5,6 +5,8 @@ export interface WorkspaceAttributes extends Document {
   name: string;
   companyRegNo: string;
   region: string;
+  createdAt?: Date;
+  updatedAt?: Date;
 }
 
 const workspaceSchema = new Schema<WorkspaceAttributes>(

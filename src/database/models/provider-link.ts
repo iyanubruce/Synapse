@@ -1,6 +1,7 @@
 // models/ProviderLink.ts
 import mongoose, { Schema, Document, Types } from 'mongoose';
 import { ProviderLinkStatus, Provider } from '../../constants/provider-link';
+
 export interface ProviderLinkAttributes extends Document {
   _id: Types.ObjectId;
   workspaceId: Types.ObjectId;

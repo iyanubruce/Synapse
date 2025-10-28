@@ -69,5 +69,11 @@ export default {
     private_key: process.env.GOOGLE_PRIVATE_KEY || 'google-private-key',
     client_email: process.env.GOOGLE_CLIENT_EMAIL || 'google-client-email',
     project_id: process.env.GOOGLE_PROJECT_ID || 'google-project-id'
+  },
+  cloudinary: {
+    cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
+    api_key: process.env.CLOUDINARY_API_KEY,
+    api_secret: process.env.CLOUDINARY_API_SECRET,
+    secure: true
   }
 };

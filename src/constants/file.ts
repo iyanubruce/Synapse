@@ -4,12 +4,11 @@ export enum FileUploadDesignation {
   Compliance = 'compliance'
 }
 
-export const allowedMimeTypes: Record<string, string[]> = {
-  [ComplianceItemType.UtilityBill]: ['application/pdf', 'image/jpeg', 'image/png'],
-  [ComplianceItemType.BankStatement]: ['application/pdf', 'image/jpeg', 'image/png'],
-  [ComplianceItemType.Passport]: ['image/jpeg', 'image/png', 'image/heic', 'image/heif'],
-  [ComplianceItemType.DriversLicense]: ['image/jpeg', 'image/png'],
-  [ComplianceItemType.NationalId]: ['image/jpeg', 'image/png']
+export const allowedMimeTypes: Partial<Record<ComplianceItemType, string[]>> = {
+  certificate_of_incorporation: ['application/pdf', 'image/jpeg', 'image/png'],
+  memorandum_and_articles: ['application/pdf'],
+  utility_bill: ['application/pdf', 'image/jpeg', 'image/png'],
+  company_tax_identification: ['application/pdf']
 };
 
 export enum fileVerificationStatus {

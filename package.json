@@ -58,6 +58,7 @@
     "amqplib": "^0.10.4",
     "axios": "^1.12.2",
     "bcryptjs": "^3.0.2",
+    "cloudinary": "^2.8.0",
     "compression": "^1.8.1",
     "cors": "^2.8.5",
     "express-rate-limit": "^8.1.0",
