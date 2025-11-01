@@ -9,14 +9,26 @@
     "cron": "node dist/src/cron/index.js",
     "dev": "ts-node-dev --respawn ./src/server.ts",
     "build": "tsc",
-    "migrate": "sequelize db:migrate",
     "seed": "npm run build && node build/src/database/seeds/run-seeds.js",
-    "deploy": "npm ci --include=dev && npm run build",
     "lint": "eslint --ext .ts,.js src/**",
     "lint-fix": "npm run lint -- --fix",
     "prettier-check": "prettier --check \"src/**/*.{ts,js}\"",
     "prettier-write": "prettier --write src",
-    "prepare": "if [ \"$NODE_ENV\" != \"production\" ]; then husky install; fi"
+    "scripts": {
+      "test": "echo \"Error: no test specified\" && exit 1",
+      "start": "node build/src/server.js",
+      "dev": "ts-node-dev --respawn ./src/server.ts",
+      "build": "tsc",
+      "seed": "npm run build && node build/src/database/seeds/run-seeds.js",
+      "deploy": "npm ci --include=dev && npm run build",
+      "lint": "eslint --ext .ts,.js src/**",
+      "lint-fix": "npm run lint -- --fix",
+      "prettier-check": "prettier --check \"src/**/*.{ts,js}\"",
+      "prettier-write": "prettier --write src"
+    }
+  },
+  "engines": {
+    "node": ">=18"
   },
   "repository": {
     "type": "git",

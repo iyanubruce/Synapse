@@ -5,12 +5,12 @@ import connectDB from './config/database'; // Your MongoDB connector
 
 const PORT = env.application.port;
 const server = http.createServer(app);
-
+const HOST = '0.0.0.0';
 const startServer = async () => {
   try {
     await connectDB();
 
-    server.listen(PORT, () => {
+    server.listen(PORT, Number(HOST), () => {
       console.log(`🚀 Levi Aggregator API running on port ${PORT}`);
       console.log(`📡 Environment: ${env.application.nodeEnv}`);
     });
