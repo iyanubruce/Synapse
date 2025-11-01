@@ -137,115 +137,114 @@ export function findBestNameMatch(lines: string[], user?: UserAttributes): strin
     .sort((a, b) => b.length - a.length)[0];
 }
 
-export async function extractAndValidateIdentity(
-  user: UserAttributes,
-  uploadResponse: UploadFileResponse,
-  file: any,
-  validData: { file_type: ComplianceItemType }
-): Promise<Pick<UploadFileResponse, 'verification_status' | 'file_id' | 'issued_at' | 'expires_at'>> {
-  const threshold = 0.3;
-  const externalDocType = mapComplianceItemToDocType(validData.file_type);
+// export async function extractAndValidateIdentity(
+//   user: UserAttributes,
+//   uploadResponse: UploadFileResponse,
+//   file: any,
+//   validData: { file_type: ComplianceItemType }
+// ): Promise<Pick<UploadFileResponse, 'verification_status' | 'file_id' | 'issued_at' | 'expires_at'>> {
+//   const threshold = 0.3;
+//   const externalDocType = mapComplianceItemToDocType(validData.file_type);
 
-  if (!externalDocType) {
-    throw new BadRequestError(`Unsupported document type for extraction: ${validData.file_type}`);
-  }
+//   if (!externalDocType) {
+//     throw new BadRequestError(`Unsupported document type for extraction: ${validData.file_type}`);
+//   }
 
-  return {
-    verification_status: fileVerificationStatus.Unverified,
-    file_id: undefined
-  };
+//   return {
+//     verification_status: fileVerificationStatus.Unverified,
+//     file_id: undefined
+//   };
 
-  // let identityResponse: any = null;
-  // const signedUrl = await generateS3SignedUrl(uploadResponse.key);
+// let identityResponse: any = null;
+// const signedUrl = await generateS3SignedUrl(uploadResponse.key);
 
-  // try {
-  //   identityResponse = await identityPass.verifyDocument({
-  //     doc_type: externalDocType,
-  //     doc_image: await getFileFromS3AsBase64(uploadResponse.key, file.mimetype),
-  //     doc_country: 'NGA'
-  //   });
-  // } catch (err: any) {
-  //   logger.error(`IdentityPass API error for user ${user.email}: ${err.message || err}`);
+// try {
+//   identityResponse = await identityPass.verifyDocument({
+//     doc_type: externalDocType,
+//     doc_image: await getFileFromS3AsBase64(uploadResponse.key, file.mimetype),
+//     doc_country: 'NGA'
+//   });
+// } catch (err: any) {
+//   logger.error(`IdentityPass API error for user ${user.email}: ${err.message || err}`);
 
-  //   publishMessage(QUEUES.Notification, {
-  //     type: NotificationConsumerType.Slack,
-  //     channel: config.slack.notification_channels.failed_kyc_verifications,
-  //     text: `🛑 *Document Verification API Call Failed*
-  //     *User:* \`${user.first_name} ${user.last_name} (${user.email})\`
-  //     *Document Image:* \`${signedUrl}\`
-  //     *Document:* \`${validData.file_type}\`
-  //     *Reason:* \`Network/API error: ${err.message || 'Unknown'}\`
-  //     *Action Required:* Manual review`
-  //   });
+//   publishMessage(QUEUES.Notification, {
+//     type: NotificationConsumerType.Slack,
+//     channel: config.slack.notification_channels.failed_kyc_verifications,
+//     text: `🛑 *Document Verification API Call Failed*
+//     *User:* \`${user.first_name} ${user.last_name} (${user.email})\`
+//     *Document Image:* \`${signedUrl}\`
+//     *Document:* \`${validData.file_type}\`
+//     *Reason:* \`Network/API error: ${err.message || 'Unknown'}\`
+//     *Action Required:* Manual review`
+//   });
 
-  //   return {
-  //     verification_status: fileVerificationStatus.Unverified,
-  //     file_id: undefined
-  //   };
-  // }
-  // const extractedFullName = identityResponse?.data?.fullName;
+//   return {
+//     verification_status: fileVerificationStatus.Unverified,
+//     file_id: undefined
+//   };
+// }
+// const extractedFullName = identityResponse?.data?.fullName;
 
-  // if (!extractedFullName) {
-  //   logger.error(`Identity response missing 'fullName' for user ${user.email}`);
+// if (!extractedFullName) {
+//   logger.error(`Identity response missing 'fullName' for user ${user.email}`);
 
-  //   publishMessage(QUEUES.Notification, {
-  //     type: NotificationConsumerType.Slack,
-  //     channel: config.slack.notification_channels.failed_kyc_verifications,
-  //     text: `⚠️ *Document Could Not Be Auto-Verified*
-  //     *User:* \`${user.first_name} ${user.last_name} (${user.email})\`
-  //     *Document Image:* \`${signedUrl}\`
-  //     *Document:* \`${validData.file_type}\`
-  //     *Reason:* \`'fullName' field missing in extraction, possibly an invalid document\`
-  //     *Action Required:* Manual review`
-  //   });
+//   publishMessage(QUEUES.Notification, {
+//     type: NotificationConsumerType.Slack,
+//     channel: config.slack.notification_channels.failed_kyc_verifications,
+//     text: `⚠️ *Document Could Not Be Auto-Verified*
+//     *User:* \`${user.first_name} ${user.last_name} (${user.email})\`
+//     *Document Image:* \`${signedUrl}\`
+//     *Document:* \`${validData.file_type}\`
+//     *Reason:* \`'fullName' field missing in extraction, possibly an invalid document\`
+//     *Action Required:* Manual review`
+//   });
 
-  //   return {
-  //     verification_status: fileVerificationStatus.Unverified,
-  //     file_id: undefined
-  //   };
-  // }
+//   return {
+//     verification_status: fileVerificationStatus.Unverified,
+//     file_id: undefined
+//   };
+// }
 
-  // const namesMatch = validateIdentitySimilarity(
-  //   `${user.first_name} ${user.last_name}`,
-  //   identityResponse.data.fullName,
-  //   threshold
-  // );
+// const namesMatch = validateIdentitySimilarity(
+//   `${user.first_name} ${user.last_name}`,
+//   identityResponse.data.fullName,
+//   threshold
+// );
 
-  // if (!namesMatch) {
-  //   logger.error(
-  // eslint-disable-next-line max-len
-  //     `USER: ${user.first_name} ${user.last_name} <==> ${validData.file_type} IDENTITY DATA: ${identityResponse.data.fullName}}`
-  //   );
+// if (!namesMatch) {
+//   logger.error(
+// eslint-disable-next-line max-len
+//     `USER: ${user.first_name} ${user.last_name} <==> ${validData.file_type} IDENTITY DATA: ${identityResponse.data.fullName}}`
+//   );
 
-  //   publishMessage(QUEUES.Notification, {
-  //     type: NotificationConsumerType.Slack,
-  //     channel: config.slack.notification_channels.failed_kyc_verifications,
-  //     text: `🚨 *Identity Verification Failed*
-  //     *User:* \`${user.first_name} ${user.last_name} (${user.email})\`
-  //     *Reason:* Name mismatch during ${validData.file_type} verification
-  //     *Document Image:* \`${signedUrl}\`
-  //     *Profile Name:* \`${user.first_name} ${user.last_name}\`
-  //     *Identity Name:* \`${identityResponse.data.fullName}\`
-  //     *Threshold:* \`${threshold}\`
-  //     *Similarity:* \`Failed\``
-  //   });
+//   publishMessage(QUEUES.Notification, {
+//     type: NotificationConsumerType.Slack,
+//     channel: config.slack.notification_channels.failed_kyc_verifications,
+//     text: `🚨 *Identity Verification Failed*
+//     *User:* \`${user.first_name} ${user.last_name} (${user.email})\`
+//     *Reason:* Name mismatch during ${validData.file_type} verification
+//     *Document Image:* \`${signedUrl}\`
+//     *Profile Name:* \`${user.first_name} ${user.last_name}\`
+//     *Identity Name:* \`${identityResponse.data.fullName}\`
+//     *Threshold:* \`${threshold}\`
+//     *Similarity:* \`Failed\``
+//   });
 
-  //   throw new BadRequestError(
-  //     `Your identity names do not match with the names on your profile. Your profile name is ${user.first_name} ${
-  //       user.last_name
-  //     } and the identity name is ${capitalizeFirstLetter(identityResponse.data.fullName)}. Kindly upload the correct file`
-  //   );
-  // }
+//   throw new BadRequestError(
+//     `Your identity names do not match with the names on your profile. Your profile name is ${user.first_name} ${
+//       user.last_name
+//     } and the identity name is ${capitalizeFirstLetter(identityResponse.data.fullName)}. Kindly upload the correct file`
+//   );
+// }
 
-  // return {
-  //   verification_status:
-  // eslint-disable-next-line max-len
-  //     identityResponse.verification.status === 'VERIFIED' ? fileVerificationStatus.Verified : fileVerificationStatus.Unverified,
-  //   file_id: identityResponse.verification.status === 'VERIFIED' ? identityResponse.data.documentNumber : undefined,
-  //   issued_at: identityResponse.data?.date_of_issue,
-  //   expires_at: identityResponse.data?.expirationDate
-  // };
-}
+// return {
+//   verification_status:
+// eslint-disable-next-line max-len
+//     identityResponse.verification.status === 'VERIFIED' ? fileVerificationStatus.Verified : fileVerificationStatus.Unverified,
+//   file_id: identityResponse.verification.status === 'VERIFIED' ? identityResponse.data.documentNumber : undefined,
+//   issued_at: identityResponse.data?.date_of_issue,
+//   expires_at: identityResponse.data?.expirationDate
+// };
 
 const minDim = 48;
 const maxDim = 4096;

@@ -4,3 +4,4 @@ logs
 .vscode
 /dist/
 scripts
+build

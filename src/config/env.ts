@@ -55,6 +55,10 @@ export default {
     youverify: {
       baseUrl: process.env.YOUVERIFY_BASE_URL || 'https://api.youverify.co/v1',
       token: process.env.YOUVERIFY_TOKEN || ''
+    },
+    graph: {
+      baseUrl: process.env.GRAPH_BASE_URL || 'https://GRAPH',
+      secretKey: process.env.GRAPH_SECRET_KEY || '==secret'
     }
   },
   aws: {
