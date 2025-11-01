@@ -42,10 +42,10 @@ export const connectProvider = async (user: UserAttributes, providerId: string):
 
   return link;
 };
-// ::TODO
-export const getConnectedProviders = async (user: UserAttributes) => {
+// ::TODOS
+export const getConnectedProviders = async (workspaceId: Types.ObjectId) => {
   const links = await ProviderLink.find({
-    workspaceId: user.workspaceId
+    workspaceId: workspaceId
   }).lean();
 
   // Optional: Populate with provider metadata

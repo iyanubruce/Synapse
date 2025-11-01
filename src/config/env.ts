@@ -1,4 +1,3 @@
-import { google } from '@google-cloud/vision/build/protos/protos';
 import * as dotenv from 'dotenv';
 
 // import { defaultMaxListeners } from 'events';
