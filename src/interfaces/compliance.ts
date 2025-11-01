@@ -40,3 +40,34 @@ export const mapComplianceItemToDocType = (item: ComplianceItemType): 'ID' | 'AD
       throw new Error(`Unsupported ComplianceItemType: ${item satisfies never}`);
   }
 };
+
+export interface FullComplianceSubmission {
+  // Business Identity
+  businessName: string;
+  registrationNumber: string;
+  incorporationCountry: string; // e.g., "NG"
+  businessType: string;
+
+  // Contact Details
+  contactEmail: string;
+  contactPhone: string;
+  supportEmail?: string;
+
+  // Address
+  address: {
+    street: string;
+    city: string;
+    stateOrProvince: string;
+    postalCode: string;
+    country: string; // e.g., "NG"
+  };
+
+  // Document (already uploaded to cloud storage)
+  incorporationDocument: {
+    fileName: string;
+    fileUrl: string;
+  };
+
+  // Optional for Youverify
+  taxId?: string;
+}

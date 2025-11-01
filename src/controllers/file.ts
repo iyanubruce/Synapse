@@ -7,6 +7,7 @@ import { BadRequestError } from '../errors';
 import { UploadFileResponse } from '../interfaces/file';
 import cloudinary from '../config/cloudinary';
 import { allowedMimeTypes } from '../constants/file';
+import logger from '../utils/logger';
 
 export async function uploadFile(
   user: UserAttributes,
@@ -42,7 +43,7 @@ export async function uploadFile(
             public_id: publicId,
             resource_type: 'auto',
             access_mode: 'authenticated', // 🔒 private
-            folder: 'fintech-docs', // optional top-level folder in Cloudinary
+            folder: 'levi-finance', // optional top-level folder in Cloudinary
             overwrite: false
           },
           (error, result) => {
@@ -61,7 +62,7 @@ export async function uploadFile(
         .end(file.buffer);
     });
   } catch (error) {
-    console.error('Cloudinary upload failed:', error);
+    logger.error('Cloudinary upload failed:', error);
     throw new BadRequestError('Failed to upload file. Please try again.');
   }
 }

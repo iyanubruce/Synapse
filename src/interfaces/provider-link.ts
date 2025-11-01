@@ -1,7 +1,8 @@
 import { Types } from 'mongoose';
-
+import { ProviderLinkStatus } from '../constants/provider-link';
 export interface ProviderLinkCreationInterface {
   workspaceId: Types.ObjectId;
-  provider: string;
-  credentialsEncrypted: string;
+  providerId: string;
+  credentialsEncrypted?: string;
+  status: ProviderLinkStatus;
 }

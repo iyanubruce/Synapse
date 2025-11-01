@@ -20,5 +20,5 @@ export const findExistingComplianceProfile = async (
       workspaceId: data.workspaceId
     },
     session ? { session } : {}
-  );
+  ).lean();
 };

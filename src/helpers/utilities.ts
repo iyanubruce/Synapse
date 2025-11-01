@@ -141,8 +141,6 @@ export const mapYouVerifyToComplianceProfile = (
     registrationNumber: apiData.registrationNumber || '',
     incorporationCountry: apiData.countryCode || apiData.country || '',
     businessType: mapBusinessType(apiData.typeOfEntity),
-    address: mappedAddress,
-    directors: directors,
     status: status.Verified // Assuming success if this function runs after a successful API call
   };
 };

@@ -5,7 +5,8 @@ import * as complianceController from '../../controllers/compliance';
 
 export const verifyBusiness: RequestHandler = async (req, res, next) => {
   try {
-    const verificationResult = await complianceController.verifyBusiness(req.body, res.locals.workspaceId);
+    console.log(res.locals.user.workspaceId);
+    const verificationResult = await complianceController.verifyBusiness(req.body, res.locals.user.workspaceId);
     res.send(utilities.itemResponse(verificationResult, 200, 'Business verification successful'));
   } catch (error) {
     next(error);
@@ -14,7 +15,7 @@ export const verifyBusiness: RequestHandler = async (req, res, next) => {
 
 export const getKybStatus: RequestHandler = async (req, res, next) => {
   try {
-    const status = await complianceController.getKybStatus(res.locals.user.id);
+    const status = await complianceController.getKybStatus(res.locals.user.workspaceId);
     res.send(utilities.itemResponse(status, 200, 'Kyb status retrieved successfully'));
   } catch (error) {
     next(error);
@@ -23,7 +24,7 @@ export const getKybStatus: RequestHandler = async (req, res, next) => {
 
 export const getDetails: RequestHandler = async (req, res, next) => {
   try {
-    const complianceDetails = await complianceController.getDetails;
+    const complianceDetails = await complianceController.getDetails(res.locals.user.workspaceId);
     res.send(utilities.itemResponse(complianceDetails, 200, 'Compliance details retrieved successfully'));
   } catch (error) {
     next(error);

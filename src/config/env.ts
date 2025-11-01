@@ -46,7 +46,7 @@ export default {
   },
   jwt: {
     secret: process.env.JWT_SECRET || 'secret==',
-    expiresIn: process.env.JWT_EXPIRES_IN || 30 * 60
+    expiresIn: process.env.JWT_EXPIRES_IN || 30 * 120
   },
   integrations: {
     resend: {
@@ -75,5 +75,8 @@ export default {
     api_key: process.env.CLOUDINARY_API_KEY,
     api_secret: process.env.CLOUDINARY_API_SECRET,
     secure: true
+  },
+  crypto: {
+    credential_encryption_secret: process.env.CREDENTIAL_ENCRYPTION_SECRET || '-secret=='
   }
 };
