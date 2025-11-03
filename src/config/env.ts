@@ -58,6 +58,10 @@ export default {
     graph: {
       baseUrl: process.env.GRAPH_BASE_URL || 'https://GRAPH',
       secretKey: process.env.GRAPH_SECRET_KEY || '==secret'
+    },
+    brail: {
+      baseUrl: process.env.BRAIL_BASE_URL || 'http://BRAIL',
+      secretKey: process.env.BRAIL_SECRET_KEY || '==secret'
     }
   },
   aws: {
