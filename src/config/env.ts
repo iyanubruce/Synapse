@@ -62,6 +62,10 @@ export default {
     brail: {
       baseUrl: process.env.BRAIL_BASE_URL || 'http://BRAIL',
       secretKey: process.env.BRAIL_SECRET_KEY || '==secret'
+    },
+    bridge: {
+      baseUrl: process.env.BRIDGE_BASE_URL || 'http://BRIDGE',
+      secretKey: process.env.BRIDGE_SECRET_KEY || '==secret'
     }
   },
   aws: {

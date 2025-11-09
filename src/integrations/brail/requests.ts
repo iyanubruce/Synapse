@@ -3,8 +3,6 @@ import BrailBase from './common';
 import FormData from 'form-data';
 
 export default class BrailRequests extends BrailBase {
-  protected fincraBase: BrailBase | undefined;
-
   public createCustomer: BrailInterfaces.CreateCustomerData = async (data) => {
     const response = await this.makeRequest({
       url: '/customers',
