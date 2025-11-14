@@ -66,6 +66,10 @@ export default {
     bridge: {
       baseUrl: process.env.BRIDGE_BASE_URL || 'http://BRIDGE',
       secretKey: process.env.BRIDGE_SECRET_KEY || '==secret'
+    },
+    hifiBridge: {
+      baseUrl: process.env.HIFI_BRIDGE_BASE_URL || 'http://HIFI-BRIDGE',
+      secretKey: process.env.HIFI_BRIDGE_SECRET_KEY || '==secret'
     }
   },
   aws: {
