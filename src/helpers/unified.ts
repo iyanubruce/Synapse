@@ -66,17 +66,27 @@ class HifiBridgeAdapter implements IProviderAdapter {
 
   async getUser(userId: string, workspaceId: string): Promise<UnifiedTypes.UnifiedUser> {
     const user = await IntegrationUserRepo.getIntegrationUserByProvider(workspaceId, IntegrationProvider.HifiBridge, userId);
-
     if (!user) {
       throw new Error(`User ${userId} not found`);
     }
-
     return DatabaseMappers.mapDatabaseUserToUnified(user);
   }
 
-  async listUsers(filters?: any): Promise<UnifiedTypes.UnifiedUser[]> {
-    // Call HifiBridge API: /v2/users
-    return [];
+  async listUsers(workspaceId: string, filters?: any): Promise<UnifiedTypes.UnifiedUser[]> {
+    const users = await IntegrationUserRepo.getAllIntegrationUsers(
+      {
+        workspaceId,
+        provider: IntegrationProvider.HifiBridge,
+        ...filters
+      },
+      {
+        limit: filters?.limit || 100,
+        skip: filters?.skip || 0,
+        sort: filters?.sort || { createdAt: -1 }
+      }
+    );
+
+    return users.map((user) => DatabaseMappers.mapDatabaseUserToUnified(user));
   }
 
   async updateUser(userId: string, data: any): Promise<UnifiedTypes.UnifiedUser> {
@@ -221,8 +231,21 @@ class GraphAdapter implements IProviderAdapter {
     return DatabaseMappers.mapDatabaseUserToUnified(user);
   }
 
-  async listUsers(filters?: any): Promise<UnifiedTypes.UnifiedUser[]> {
-    return [];
+  async listUsers(workspaceId: string, filters?: any): Promise<UnifiedTypes.UnifiedUser[]> {
+    const users = await IntegrationUserRepo.getAllIntegrationUsers(
+      {
+        workspaceId,
+        provider: IntegrationProvider.Graph,
+        ...filters
+      },
+      {
+        limit: filters?.limit || 100,
+        skip: filters?.skip || 0,
+        sort: filters?.sort || { createdAt: -1 }
+      }
+    );
+
+    return users.map((user) => DatabaseMappers.mapDatabaseUserToUnified(user));
   }
 
   async updateUser(userId: string, data: any): Promise<UnifiedTypes.UnifiedUser> {
@@ -377,8 +400,21 @@ class BrailsAdapter implements IProviderAdapter {
     return DatabaseMappers.mapDatabaseUserToUnified(user);
   }
 
-  async listUsers(filters?: any): Promise<UnifiedTypes.UnifiedUser[]> {
-    return [];
+  async listUsers(workspaceId: string, filters?: any): Promise<UnifiedTypes.UnifiedUser[]> {
+    const users = await IntegrationUserRepo.getAllIntegrationUsers(
+      {
+        workspaceId,
+        provider: IntegrationProvider.Brail,
+        ...filters
+      },
+      {
+        limit: filters?.limit || 100,
+        skip: filters?.skip || 0,
+        sort: filters?.sort || { createdAt: -1 }
+      }
+    );
+
+    return users.map((user) => DatabaseMappers.mapDatabaseUserToUnified(user));
   }
 
   async updateUser(userId: string, data: any): Promise<UnifiedTypes.UnifiedUser> {
