@@ -1,6 +1,7 @@
 import * as UnifiedTypes from '../../interfaces/unified';
 import * as HifiBridgeInterfaces from '../../interfaces/hifi-bridge';
 import { IntegrationUserAttributes } from '../../database/models/integrations/user';
+import { exist } from 'joi';
 
 export function mapToHifiBridgeIndividualUser(
   data: UnifiedTypes.CreateIndividualUserInput
@@ -106,4 +107,59 @@ export function mapHifiBridgeBusinessToUnifiedResponse(
     createdAt: response.createdAt,
     raw: response
   };
+}
+/**
+ * Maps unified user update data to HiFi Bridge update format
+ */
+export function mapToHifiBridgeUserUpdate(
+  data: Partial<UnifiedTypes.UnifiedUser>
+): HifiBridgeInterfaces.IndividualUserV2Update | HifiBridgeInterfaces.BusinessUserV2Update {
+  if (data.type === 'individual') {
+    return {
+      type: 'individual',
+      ...(data.firstName && { firstName: data.firstName }),
+      ...(data.lastName && { lastName: data.lastName }),
+      ...(data.email && { email: data.email }),
+      ...(data.dateOfBirth && { dateOfBirth: data.dateOfBirth }),
+      ...(data.address && {
+        address: {
+          addressLine1: data.address.line1 || data.address.addressLine1!,
+          addressLine2: data.address.line2 || data.address.addressLine2,
+          city: data.address.city!,
+          stateProvinceRegion: data.address.state || data.address.stateProvinceRegion!,
+          country: data.address.country!,
+          postalCode: data.address.postalCode || data.address.zipCode!
+        }
+      }),
+      ...(data.ipAddress && { ipAddress: data.ipAddress }),
+      ...(data.signedAgreementId && { signedAgreementId: data.signedAgreementId })
+    };
+  } else {
+    return {
+      type: 'business',
+      ...(data.businessName && { businessName: data.businessName }),
+      ...(data.email && { email: data.email }),
+      ...(data.address && {
+        address: {
+          addressLine1: data.address.line1 || data.address.addressLine1!,
+          addressLine2: data.address.line2 || data.address.addressLine2,
+          city: data.address.city!,
+          stateProvinceRegion: data.address.state || data.address.stateProvinceRegion!,
+          country: data.address.country!,
+          postalCode: data.address.postalCode || data.address.zipCode!
+        }
+      }),
+      ...(data.ipAddress && { ipAddress: data.ipAddress }),
+      ...(data.ultimateBeneficialOwners && {
+        ultimateBeneficialOwners: data.ultimateBeneficialOwners.map((ubo) => ({
+          firstName: ubo.firstName!,
+          lastName: ubo.lastName!,
+          dateOfBirth: ubo.dateOfBirth!,
+          hasControl: ubo.hasControl!,
+          isSigner: ubo.isSigner!
+        }))
+      }),
+      ...(data.signedAgreementId && { signedAgreementId: data.signedAgreementId })
+    };
+  }
 }

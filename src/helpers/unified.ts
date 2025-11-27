@@ -12,8 +12,8 @@ import { IntegrationProvider } from '../constants/integrations';
 interface IProviderAdapter {
   createUser(data: UnifiedTypes.CreateUserInput): Promise<UnifiedTypes.CreateUserResponse | UnifiedTypes.CreateBusinessResponse>;
   getUser(userId: string, workspaceId: string): Promise<UnifiedTypes.UnifiedUser>;
-  listUsers(filters?: any): Promise<UnifiedTypes.UnifiedUser[]>;
-  updateUser(userId: string, data: any): Promise<UnifiedTypes.UnifiedUser>;
+  listUsers(workspaceId: string, filters?: any): Promise<UnifiedTypes.UnifiedUser[]>;
+  updateUser(workspaceId: string, userId: string, data: Partial<UnifiedTypes.UnifiedUser>): Promise<UnifiedTypes.UnifiedUser>;
 
   createAccount(userId: string, data: any): Promise<UnifiedTypes.UnifiedAccount>;
   getAccount(accountId: string): Promise<UnifiedTypes.UnifiedAccount>;
@@ -89,8 +89,36 @@ class HifiBridgeAdapter implements IProviderAdapter {
     return users.map((user) => DatabaseMappers.mapDatabaseUserToUnified(user));
   }
 
-  async updateUser(userId: string, data: any): Promise<UnifiedTypes.UnifiedUser> {
-    return { id: userId, ...data } as UnifiedTypes.UnifiedUser;
+  async updateUser(
+    workspaceId: string,
+    userId: string,
+    data: Partial<UnifiedTypes.UnifiedUser>
+  ): Promise<UnifiedTypes.UnifiedUser> {
+    const existingUser = await IntegrationUserRepo.getIntegrationUserByProvider(
+      workspaceId,
+      IntegrationProvider.HifiBridge,
+      userId
+    );
+
+    if (!existingUser) {
+      throw new Error(`User ${userId} not found`);
+    }
+
+    const updateData = HifiBridgeMappers.mapToHifiBridgeUserUpdate(data);
+    const response = await this.hifiBridge.HifiBridgeRequests.updateUser(userId, updateData);
+    const unifiedResponse =
+      existingUser.userType === 'individual'
+        ? HifiBridgeMappers.mapHifiBridgeIndividualToUnifiedResponse(response)
+        : HifiBridgeMappers.mapHifiBridgeBusinessToUnifiedResponse(response);
+    const updatePayload = DatabaseMappers.parseUpdatePayload(data, unifiedResponse, existingUser);
+    await IntegrationUserRepo.updateIntegrationUser(existingUser._id, updatePayload);
+    const updatedUser = await IntegrationUserRepo.getIntegrationUserById(existingUser._id);
+
+    if (!updatedUser) {
+      throw new Error(`Failed to retrieve updated user ${userId}`);
+    }
+
+    return DatabaseMappers.mapDatabaseUserToUnified(updatedUser);
   }
 
   async createAccount(userId: string, data: any): Promise<UnifiedTypes.UnifiedAccount> {
@@ -248,8 +276,34 @@ class GraphAdapter implements IProviderAdapter {
     return users.map((user) => DatabaseMappers.mapDatabaseUserToUnified(user));
   }
 
-  async updateUser(userId: string, data: any): Promise<UnifiedTypes.UnifiedUser> {
-    return { id: userId, ...data } as UnifiedTypes.UnifiedUser;
+  async updateUser(
+    workspaceId: string,
+    userId: string,
+    data: Partial<UnifiedTypes.UnifiedUser>
+  ): Promise<UnifiedTypes.UnifiedUser> {
+    const existingUser = await IntegrationUserRepo.getIntegrationUserByProvider(workspaceId, IntegrationProvider.Graph, userId);
+
+    if (!existingUser) {
+      throw new Error(`User ${userId} not found`);
+    }
+
+    if (existingUser.userType === 'business') {
+      throw new Error('Graph does not provide Business user updates');
+    }
+
+    const updateData = GraphMappers.mapToGraphUserUpdate(data);
+    const response = await this.graph.GraphRequests.updatePerson(userId, updateData, 'live');
+    const unifiedResponse = GraphMappers.mapGraphUpdateIndividualToUnifiedResponse(response);
+
+    const updatePayload = DatabaseMappers.parseUpdatePayload(data, unifiedResponse, existingUser);
+    await IntegrationUserRepo.updateIntegrationUser(existingUser._id, updatePayload);
+    const updatedUser = await IntegrationUserRepo.getIntegrationUserById(existingUser._id);
+
+    if (!updatedUser) {
+      throw new Error(`Failed to retrieve updated user ${userId}`);
+    }
+
+    return DatabaseMappers.mapDatabaseUserToUnified(updatedUser);
   }
 
   async createAccount(userId: string, data: any): Promise<UnifiedTypes.UnifiedAccount> {
@@ -417,8 +471,32 @@ class BrailsAdapter implements IProviderAdapter {
     return users.map((user) => DatabaseMappers.mapDatabaseUserToUnified(user));
   }
 
-  async updateUser(userId: string, data: any): Promise<UnifiedTypes.UnifiedUser> {
-    return { id: userId, ...data } as UnifiedTypes.UnifiedUser;
+  async updateUser(
+    workspaceId: string,
+    userId: string,
+    data: Partial<UnifiedTypes.UnifiedUser>
+  ): Promise<UnifiedTypes.UnifiedUser> {
+    const existingUser = await IntegrationUserRepo.getIntegrationUserByProvider(workspaceId, IntegrationProvider.Brail, userId);
+
+    if (!existingUser) {
+      throw new Error(`User ${userId} not found`);
+    }
+
+    const updateData = BrailMappers.mapToBrailUserUpdate(data);
+    const response = await this.brail.BrailRequests.updateCustomer(userId, updateData);
+    const unifiedResponse =
+      existingUser.userType === 'individual'
+        ? BrailMappers.mapBrailUpdateToUnifiedResponse(response)
+        : BrailMappers.mapBrailUpdateBusinessToUnifiedResponse(response);
+    const updatePayload = DatabaseMappers.parseUpdatePayload(data, unifiedResponse, existingUser);
+    await IntegrationUserRepo.updateIntegrationUser(existingUser._id, updatePayload);
+    const updatedUser = await IntegrationUserRepo.getIntegrationUserById(existingUser._id);
+
+    if (!updatedUser) {
+      throw new Error(`Failed to retrieve updated user ${userId}`);
+    }
+
+    return DatabaseMappers.mapDatabaseUserToUnified(updatedUser);
   }
 
   async createAccount(userId: string, data: any): Promise<UnifiedTypes.UnifiedAccount> {
@@ -588,7 +666,7 @@ export class UnifiedBankingAPI {
   }
 
   async updateUser(userId: string, data: any): Promise<UnifiedTypes.UnifiedUser> {
-    return this.getActiveAdapter().updateUser(userId, data);
+    return this.getActiveAdapter().updateUser('', userId, data);
   }
 
   // Account Management

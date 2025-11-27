@@ -180,7 +180,7 @@ export interface UpdatePersonRequestBody {
 }
 
 export interface UpdatePersonData {
-  (person_id: string, data?: UpdatePersonRequest, env: 'test' | 'live'): Promise<Partial<FetchPersonDataResponseData>>;
+  (person_id: string, data?: UpdatePersonRequestBody, env: 'test' | 'live'): Promise<FetchPersonDataResponseData>;
 }
 
 export interface UpgradePersonKycData {

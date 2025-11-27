@@ -29,3 +29,26 @@ export function mapDatabaseUserToUnified(user: IntegrationUserAttributes): Unifi
     raw: user.raw
   };
 }
+
+export function parseUpdatePayload(
+  payload: Partial<UnifiedTypes.UnifiedUser>,
+  unifiedResponse: UnifiedTypes.CreateUserResponse,
+  existingUser: IntegrationUserAttributes
+): Partial<IntegrationUserAttributes> {
+  return {
+    ...(payload.email && { email: payload.email }),
+    ...(payload.firstName && { firstName: payload.firstName }),
+    ...(payload.lastName && { lastName: payload.lastName }),
+    ...(payload.middleName && { middleName: payload.middleName }),
+    ...(payload.businessName && { businessName: payload.businessName }),
+    ...(payload.phone && { phone: payload.phone }),
+    ...(payload.address && { address: payload.address }),
+    ...(payload.dateOfBirth && { dateOfBirth: payload.dateOfBirth }),
+    providerData: {
+      ...existingUser.providerData,
+      updatedAt: unifiedResponse.updatedAt || new Date().toISOString()
+    },
+    raw: unifiedResponse.raw,
+    updatedAt: new Date()
+  };
+}

@@ -338,7 +338,7 @@ export interface UnifiedUser {
   blacklist?: boolean;
   countryCode?: string;
   customerId?: string;
-
+  ipAddress?: string;
   // Graph specific - Individual
   backgroundInformation?: {
     employmentStatus?: string;

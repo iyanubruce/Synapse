@@ -105,3 +105,75 @@ export function mapBrailBusinessToUnifiedResponse(
     raw: response
   };
 }
+
+/**
+ * Maps unified user update data to Brail customer update format
+ */
+export function mapToBrailUserUpdate(data: Partial<UnifiedTypes.UnifiedUser>): BrailInterfaces.UpdatePersonRequestData {
+  const updateData: BrailInterfaces.UpdatePersonRequestData = {};
+
+  if (data.firstName !== undefined) {
+    updateData.firstName = data.firstName;
+  }
+
+  if (data.lastName !== undefined) {
+    updateData.lastName = data.lastName;
+  }
+
+  if (data.email !== undefined) {
+    updateData.email = data.email;
+  }
+
+  if (data.phone !== undefined) {
+    updateData.phone = data.phone;
+  }
+
+  if (data.countryCode !== undefined) {
+    updateData.countryCode = data.countryCode;
+  }
+
+  return updateData;
+}
+
+/**
+ * Maps Brail update customer response to unified individual format
+ */
+export function mapBrailUpdateToUnifiedResponse(response: BrailInterfaces.updateCustomerResponseData): UnifiedTypes.UnifiedUser {
+  return {
+    id: response.data.id,
+    provider: 'brails',
+    type: 'individual',
+    firstName: response.data.firstName,
+    lastName: response.data.lastName,
+    email: response.data.email,
+    phone: response.data.phone,
+    countryCode: response.data.countryCode,
+    blacklist: response.data.blacklist,
+    status: 'active',
+    createdAt: response.data.createdAt,
+    updatedAt: response.data.updatedAt,
+    raw: response
+  };
+}
+
+/**
+ * Maps Brail update customer response to unified business format
+ */
+export function mapBrailUpdateBusinessToUnifiedResponse(
+  response: BrailInterfaces.updateCustomerResponseData
+): UnifiedTypes.UnifiedUser {
+  return {
+    id: response.data.id,
+    provider: 'brails',
+    type: 'business',
+    businessName: response.data.firstName, // Business name stored in firstName
+    email: response.data.email,
+    phone: response.data.phone,
+    countryCode: response.data.countryCode,
+    blacklist: response.data.blacklist,
+    status: 'active',
+    createdAt: response.data.createdAt,
+    updatedAt: response.data.updatedAt,
+    raw: response
+  };
+}
