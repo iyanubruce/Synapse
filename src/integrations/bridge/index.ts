@@ -1,9 +1,9 @@
 import BridgeRequests from './requests';
 
-export default class BrailIntegration {
-  public BrailRequests: BridgeRequests;
+export default class BridgeIntegration {
+  public BridgeRequests: BridgeRequests;
 
   public constructor() {
-    this.BrailRequests = new BridgeRequests();
+    this.BridgeRequests = new BridgeRequests();
   }
 }

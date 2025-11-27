@@ -6,41 +6,66 @@ export interface Address {
   country: string;
   postal_code: string;
 }
+export const GRAPH_EMPLOYMENT_STATUSES = ['employed', 'self_employed', 'unemployed', 'student', 'retired'] as const;
+export type GraphEmploymentStatus = (typeof GRAPH_EMPLOYMENT_STATUSES)[number];
+
+export const GRAPH_PRIMARY_PURPOSES = ['business', 'personal', 'salary', 'freelance'] as const;
+export type GraphPrimaryPurpose = (typeof GRAPH_PRIMARY_PURPOSES)[number];
+
+export const GRAPH_SOURCE_OF_FUNDS = [
+  'salary',
+  'savings',
+  'business',
+  'freelance',
+  'investment',
+  'government_benefits',
+  'pension'
+] as const;
+export type GraphSourceOfFunds = (typeof GRAPH_SOURCE_OF_FUNDS)[number];
 
 export interface BackgroundInformation {
-  employment_status?: 'employed' | 'self_employed' | 'unemployed' | 'student' | 'retired';
+  employment_status?: GraphEmploymentStatus;
   occupation?: string;
-  primary_purpose?: 'business' | 'personal' | 'salary' | 'freelance';
-  source_of_funds?: 'salary' | 'savings' | 'business' | 'freelance' | 'investment' | 'government_benefits' | 'pension';
+  primary_purpose?: GraphPrimaryPurpose;
+  source_of_funds?: GraphSourceOfFunds;
   expected_monthly_inflow?: number;
 }
 
+export const GRAPH_DOCUMENT_TYPES = [
+  'passport',
+  'drivers_license',
+  'nin',
+  'voters_card',
+  'utility_bill',
+  'bank_statement',
+  'residence_permit',
+  'drivers_licence',
+  'national_id'
+] as const;
+
+export type GraphDocumentType = (typeof GRAPH_DOCUMENT_TYPES)[number];
+
 export interface DocumentItem {
-  // more
-  type:
-    | 'passport'
-    | 'drivers_license'
-    | 'nin'
-    | 'voters_card'
-    | 'utility_bill'
-    | 'bank_statement'
-    | 'residence_permit'
-    | 'drivers_licence'
-    | 'national_id';
+  type: GraphDocumentType;
   url: string;
   issue_date?: string;
   expiry_date?: string;
 }
+export const GraphIdType = ['passport', 'drivers_license', 'nin', 'voters_card'] as const;
+export type GraphIdType = (typeof GraphIdType)[number];
+
+export const id_levels = ['primary', 'secondary'] as const;
+export type IdLevel = (typeof id_levels)[number];
 
 export interface CreatePersonRequestData {
-  id_level: 'primary' | 'secondary';
+  id_level: IdLevel;
   name_first: string;
   name_last: string;
   name_other: string;
   phone: string;
   email: string;
   dob: string;
-  id_type: 'passport' | 'drivers_license' | 'nin' | 'voters_card';
+  id_type: GraphIdType;
   id_number: string;
   id_country: string;
   bank_id_number: string;

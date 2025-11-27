@@ -1,6 +1,6 @@
 import HifiBridgeRequests from './requests';
 
-export default class aphIntegration {
+export default class hifiBridgeIntegration {
   public HifiBridgeRequests: HifiBridgeRequests;
 
   public constructor() {
