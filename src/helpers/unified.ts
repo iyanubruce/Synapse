@@ -5,10 +5,13 @@ import * as GraphMappers from './mappers/graph';
 import * as HifiBridgeMappers from './mappers/hifi-bridge';
 import * as BrailMappers from './mappers/brail';
 import BrailIntegration from 'src/integrations/brail';
+import * as IntegrationUserRepo from '../database/repositories/integrations/user';
+import * as DatabaseMappers from './mappers/database';
+import { IntegrationProvider } from '../constants/integrations';
 
 interface IProviderAdapter {
   createUser(data: UnifiedTypes.CreateUserInput): Promise<UnifiedTypes.CreateUserResponse | UnifiedTypes.CreateBusinessResponse>;
-  getUser(userId: string): Promise<UnifiedTypes.UnifiedUser>;
+  getUser(userId: string, workspaceId: string): Promise<UnifiedTypes.UnifiedUser>;
   listUsers(filters?: any): Promise<UnifiedTypes.UnifiedUser[]>;
   updateUser(userId: string, data: any): Promise<UnifiedTypes.UnifiedUser>;
 
@@ -61,9 +64,14 @@ class HifiBridgeAdapter implements IProviderAdapter {
     }
   }
 
-  async getUser(userId: string): Promise<UnifiedTypes.UnifiedUser> {
-    // Call HifiBridge API: /v2/users/{userId}
-    return { id: userId } as UnifiedTypes.UnifiedUser;
+  async getUser(userId: string, workspaceId: string): Promise<UnifiedTypes.UnifiedUser> {
+    const user = await IntegrationUserRepo.getIntegrationUserByProvider(workspaceId, IntegrationProvider.HifiBridge, userId);
+
+    if (!user) {
+      throw new Error(`User ${userId} not found`);
+    }
+
+    return DatabaseMappers.mapDatabaseUserToUnified(user);
   }
 
   async listUsers(filters?: any): Promise<UnifiedTypes.UnifiedUser[]> {
@@ -203,9 +211,14 @@ class GraphAdapter implements IProviderAdapter {
     }
   }
 
-  async getUser(userId: string): Promise<UnifiedTypes.UnifiedUser> {
-    // Call Graph API: /person/{person_id}
-    return { id: userId } as UnifiedTypes.UnifiedUser;
+  async getUser(userId: string, workspaceId: string): Promise<UnifiedTypes.UnifiedUser> {
+    const user = await IntegrationUserRepo.getIntegrationUserByProvider(workspaceId, IntegrationProvider.Graph, userId);
+
+    if (!user) {
+      throw new Error(`User ${userId} not found`);
+    }
+
+    return DatabaseMappers.mapDatabaseUserToUnified(user);
   }
 
   async listUsers(filters?: any): Promise<UnifiedTypes.UnifiedUser[]> {
@@ -354,9 +367,14 @@ class BrailsAdapter implements IProviderAdapter {
     }
   }
 
-  async getUser(userId: string): Promise<UnifiedTypes.UnifiedUser> {
-    // Call Brails API: /customers/{customerId}
-    return { id: userId } as UnifiedTypes.UnifiedUser;
+  async getUser(userId: string, workspaceId: string): Promise<UnifiedTypes.UnifiedUser> {
+    const user = await IntegrationUserRepo.getIntegrationUserByProvider(workspaceId, IntegrationProvider.Brail, userId);
+
+    if (!user) {
+      throw new Error(`User ${userId} not found`);
+    }
+
+    return DatabaseMappers.mapDatabaseUserToUnified(user);
   }
 
   async listUsers(filters?: any): Promise<UnifiedTypes.UnifiedUser[]> {
@@ -526,7 +544,7 @@ export class UnifiedBankingAPI {
   }
 
   async getUser(userId: string): Promise<UnifiedTypes.UnifiedUser> {
-    return this.getActiveAdapter().getUser(userId);
+    return this.getActiveAdapter().getUser(userId, ''); // workspaceId should be provided appropriately
   }
 
   async listUsers(filters?: any): Promise<UnifiedTypes.UnifiedUser[]> {

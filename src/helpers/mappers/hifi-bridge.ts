@@ -1,5 +1,6 @@
 import * as UnifiedTypes from '../../interfaces/unified';
 import * as HifiBridgeInterfaces from '../../interfaces/hifi-bridge';
+import { IntegrationUserAttributes } from '../../database/models/integrations/user';
 
 export function mapToHifiBridgeIndividualUser(
   data: UnifiedTypes.CreateIndividualUserInput
