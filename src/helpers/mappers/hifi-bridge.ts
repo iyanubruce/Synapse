@@ -1,7 +1,13 @@
 import * as UnifiedTypes from '../../interfaces/unified';
 import * as HifiBridgeInterfaces from '../../interfaces/hifi-bridge';
 import { IntegrationUserAttributes } from '../../database/models/integrations/user';
-import { exist } from 'joi';
+import {
+  IntegrationProvider,
+  IntegrationKycStatus,
+  IntegrationKycLevel,
+  IntegrationUserType
+} from '../../constants/integrations';
+import { Types } from 'mongoose';
 
 export function mapToHifiBridgeIndividualUser(
   data: UnifiedTypes.CreateIndividualUserInput
@@ -160,6 +166,236 @@ export function mapToHifiBridgeUserUpdate(
         }))
       }),
       ...(data.signedAgreementId && { signedAgreementId: data.signedAgreementId })
+    };
+  }
+}
+
+export function mapHifiBridgeKycRequirementsToUnifiedKycRequirements(
+  payload: HifiBridgeInterfaces.USDRailIndividualKYCReqOptObject | HifiBridgeInterfaces.USDRailBusinessKYCReqOptObject
+): UnifiedTypes.KycRequirements {
+  type IndividualReq = HifiBridgeInterfaces.USDRailIndividualKYCReqOptObject;
+  type BusinessReq = HifiBridgeInterfaces.USDRailBusinessKYCReqOptObject;
+
+  const unified: UnifiedTypes.KycRequirements = {
+    userId: payload.userId,
+    rails: Array.isArray((payload as any).rails)
+      ? [(payload as any).rails as string].flat()
+      : [String((payload as any).rails || '')],
+    requiredDocuments: [],
+    requiredFields: [],
+    questionnaires: [],
+    raw: payload
+  };
+
+  // Helper - map a DocGroupRequirementObject to unified document entries
+  function pushDocGroup(name: string, group?: HifiBridgeInterfaces.DocGroupRequirementObject) {
+    if (!group) return;
+    unified.requiredDocuments!.push({
+      documentType: name,
+      subTypes: undefined,
+      required: true,
+      maxFiles: group.minCount,
+      instructions: group.acceptedDocTypes ? `accepted: ${group.acceptedDocTypes.join(', ')}` : undefined
+    });
+  }
+
+  // Extract "required" section (both individual & business use the same property name)
+  const requiredSection = (payload as IndividualReq).required ?? (payload as BusinessReq).required ?? undefined;
+
+  if (requiredSection) {
+    // Documents groups for known shapes
+    // Individual shape: required.documents?.identity / proofOfResidence
+    const docsAny = (requiredSection as any).documents;
+    if (docsAny && typeof docsAny === 'object') {
+      // identity/proofOfResidence etc -> map each group
+      for (const [groupName, groupValue] of Object.entries(docsAny)) {
+        // groupValue may be DocGroupRequirementObject or nested object — handle minCount & acceptedDocTypes when present
+        const docGroup = groupValue as HifiBridgeInterfaces.DocGroupRequirementObject | undefined;
+        if (docGroup && (docGroup.minCount !== undefined || docGroup.acceptedDocTypes !== undefined)) {
+          unified.requiredDocuments!.push({
+            documentType: groupName,
+            subTypes: docGroup.acceptedDocTypes
+              ? docGroup.acceptedDocTypes.map((t) => t.toLowerCase() as UnifiedTypes.DocumentSubType | string)
+              : undefined,
+            required: true,
+            maxFiles: docGroup.minCount,
+            instructions: docGroup.acceptedDocTypes ? `accepted: ${docGroup.acceptedDocTypes.join(', ')}` : undefined
+          });
+        } else if (Array.isArray(groupValue)) {
+          // sometimes groups are arrays of accepted types
+          unified.requiredDocuments!.push({
+            documentType: groupName,
+            subTypes: (groupValue as string[]).map((t) => t.toLowerCase() as UnifiedTypes.DocumentSubType | string),
+            required: true
+          });
+        }
+      }
+    }
+
+    // Business shape: required.documents may be nested with named groups (legalPresence, ownershipStructure, ...)
+    if ((requiredSection as any).documents && typeof (requiredSection as any).documents === 'object') {
+      const businessDocs = (requiredSection as any).documents as Record<
+        string,
+        HifiBridgeInterfaces.DocGroupRequirementObject | undefined
+      >;
+      for (const [k, v] of Object.entries(businessDocs)) {
+        if (!v) continue;
+        unified.requiredDocuments!.push({
+          documentType: k,
+          subTypes: v.acceptedDocTypes
+            ? v.acceptedDocTypes.map((t) => t.toLowerCase() as UnifiedTypes.DocumentSubType | string)
+            : undefined,
+          required: true,
+          maxFiles: v.minCount,
+          instructions: v.acceptedDocTypes ? `accepted: ${v.acceptedDocTypes.join(', ')}` : undefined
+        });
+      }
+    }
+
+    // Required fields: pick primitive keys from requiredSection (non-object values)
+    for (const [key, val] of Object.entries(requiredSection)) {
+      if (key === 'documents' || key === 'ultimateBeneficialOwners' || key === 'sofEuQuestionnaire') continue;
+      if (val === undefined || val === null) {
+        // presence implies required in many HiFi shapes
+        unified.requiredFields!.push({ field: key, required: true });
+        continue;
+      }
+      // If value is an object, skip (handled elsewhere). If primitive or string, treat as required field
+      if (typeof val !== 'object') {
+        unified.requiredFields!.push({
+          field: key,
+          required: true,
+          examples: typeof val === 'string' ? [val] : undefined
+        });
+      }
+    }
+
+    // UltimateBeneficialOwners requirements (business)
+    const ubosReq = (requiredSection as any).ultimateBeneficialOwners;
+    if (Array.isArray(ubosReq)) {
+      // map UBO requirement entries into questionnaires or fields
+      unified.questionnaires = unified.questionnaires || [];
+      ubosReq.forEach((uboReq: any, idx: number) => {
+        unified.questionnaires!.push({
+          id: `ubo_${idx}`,
+          title: 'Ultimate Beneficial Owner requirements',
+          questions: Object.keys(uboReq || {}).map((f) => ({
+            id: `${f}`,
+            text: f,
+            required: true,
+            type: 'string'
+          }))
+        });
+      });
+    }
+
+    // sofEu questionnaire mapping (if present)
+    const sof = (requiredSection as any).sofEuQuestionnaire;
+    if (sof && typeof sof === 'object') {
+      const q: NonNullable<UnifiedTypes.KycRequirements['questionnaires']>[number] = {
+        id: 'sof_eu',
+        title: 'SOF / Questionnaire',
+        questions: []
+      };
+      for (const [k, v] of Object.entries(sof)) {
+        q.questions!.push({
+          id: k,
+          text: k,
+          required: false,
+          type: typeof v === 'string' ? 'string' : 'boolean'
+        });
+      }
+      unified.questionnaires!.push(q);
+    }
+  }
+
+  // If no explicit document groups were discovered, try to infer allowed document types from top-level "invalid" or "optional" messages
+  if (unified.requiredDocuments!.length === 0) {
+    // attempt a best-effort mapping for common groups
+    const common = ['identity', 'proofOfResidence', 'legalPresence', 'ownershipStructure'];
+    common.forEach((c) =>
+      pushDocGroup(c, (requiredSection as any)?.[c] as HifiBridgeInterfaces.DocGroupRequirementObject | undefined)
+    );
+  }
+
+  return unified;
+}
+
+/**
+ * Extracts KYC data from HiFi Bridge user response for creating/updating KYC table entries
+ */
+export function extractHifiBridgeKycData(
+  response: HifiBridgeInterfaces.IndividualUserV2Object | HifiBridgeInterfaces.BusinessUserV2Object,
+  workspaceId: Types.ObjectId,
+  userId: Types.ObjectId
+): {
+  workspaceId: Types.ObjectId;
+  userId: Types.ObjectId;
+  provider: IntegrationProvider;
+  providerUserId: string;
+  kycStatus: IntegrationKycStatus;
+  lastUpdated: Date;
+  raw: any;
+} | null {
+  // HiFi Bridge doesn't return KYC status in user creation/update responses
+  // KYC status must be fetched separately via retrieveKycStatus endpoint
+  // Return null to indicate KYC data should be fetched separately
+  return null;
+}
+// ...existing code...
+
+export function mapHifiBridgeToDatabaseUser(
+  workspaceId: string,
+  primitiveData: HifiBridgeInterfaces.IndividualUserV2Create | HifiBridgeInterfaces.BusinessUserV2Create,
+  data: HifiBridgeInterfaces.IndividualUserV2Object | HifiBridgeInterfaces.BusinessUserV2Object
+): Partial<IntegrationUserAttributes> {
+  const baseUser: Partial<IntegrationUserAttributes> = {
+    provider: IntegrationProvider.HifiBridge,
+    providerUserId: data.id,
+    email: data.email,
+    isActive: true,
+    isDeleted: false,
+    raw: data
+  };
+
+  if (data.type === 'individual') {
+    const individualData = data as HifiBridgeInterfaces.IndividualUserV2Object;
+    const primitiveIndividualData = primitiveData as HifiBridgeInterfaces.IndividualUserV2Create;
+    return {
+      workspaceId: new Types.ObjectId(workspaceId),
+      ...baseUser,
+      userType: IntegrationUserType.Individual,
+      firstName: individualData.name.split(' ')[0],
+      lastName: individualData.name.split(' ').slice(1).join(' ') || individualData.name.split(' ')[0],
+      dateOfBirth: primitiveIndividualData.dateOfBirth,
+      ...(primitiveIndividualData.address && {
+        address: {
+          line1: primitiveIndividualData.address.addressLine1,
+          line2: primitiveIndividualData.address.addressLine2,
+          city: primitiveIndividualData.address.city,
+          state: primitiveIndividualData.address.stateProvinceRegion,
+          country: primitiveIndividualData.address.country,
+          postalCode: primitiveIndividualData.address.postalCode
+        }
+      })
+    };
+  } else {
+    const businessData = data as HifiBridgeInterfaces.BusinessUserV2Object;
+    const primitiveBusinessData = primitiveData as HifiBridgeInterfaces.BusinessUserV2Create;
+    return {
+      ...baseUser,
+      userType: IntegrationUserType.Business,
+      businessName: businessData.name,
+      ...(primitiveBusinessData.address && {
+        address: {
+          line1: primitiveBusinessData.address.addressLine1,
+          line2: primitiveBusinessData.address.addressLine2,
+          city: primitiveBusinessData.address.city,
+          state: primitiveBusinessData.address.stateProvinceRegion,
+          country: primitiveBusinessData.address.country,
+          postalCode: primitiveBusinessData.address.postalCode
+        }
+      })
     };
   }
 }

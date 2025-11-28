@@ -1,9 +1,124 @@
+import { IntegrationProvider } from '../constants/integrations';
 import * as GraphTypes from './graph';
 
-export type ProviderType = 'hifibridge' | 'graph' | 'brails';
+// Enums for type safety
+export enum ProviderType {
+  HifiBridge = 'hifibridge',
+  Graph = 'graph',
+  Brails = 'brails'
+}
+
+export enum UserType {
+  Individual = 'individual',
+  Business = 'business'
+}
+
+export enum BlockchainType {
+  Polygon = 'POLYGON',
+  Ethereum = 'ETHEREUM',
+  Solana = 'SOLANA',
+  Base = 'BASE'
+}
+
+export enum KycLevel {
+  Preliminary = 'preliminary',
+  Basic = 'basic'
+}
+
+export enum IdLevel {
+  Primary = 'primary',
+  Secondary = 'secondary'
+}
+
+export enum AccountStatus {
+  Active = 'active',
+  Inactive = 'inactive',
+  Pending = 'pending',
+  Closed = 'closed'
+}
+
+export enum AccountType {
+  Virtual = 'virtual',
+  Wallet = 'wallet',
+  Bank = 'bank',
+  PayoutDestination = 'payout_destination'
+}
+
+export enum CardType {
+  Virtual = 'virtual',
+  Physical = 'physical'
+}
+
+export enum CardStatus {
+  Active = 'active',
+  Inactive = 'inactive',
+  Frozen = 'frozen',
+  Terminated = 'terminated'
+}
+
+export enum TransactionType {
+  Credit = 'credit',
+  Debit = 'debit'
+}
+
+export enum TransactionStatus {
+  Pending = 'pending',
+  Completed = 'completed',
+  Failed = 'failed',
+  Reversed = 'reversed'
+}
+
+export enum BeneficiaryType {
+  Individual = 'individual',
+  Business = 'business'
+}
+
+export enum DocumentStatus {
+  Pending = 'pending',
+  Approved = 'approved',
+  Rejected = 'rejected',
+  UnderReview = 'under_review'
+}
+
+export enum DocumentEntityType {
+  Individual = 'individual',
+  Business = 'business',
+  Ubo = 'ubo'
+}
+
+export enum DocumentSubType {
+  Front = 'front',
+  Back = 'back',
+  Single = 'single'
+}
+
+export enum KycStatusEnum {
+  Inactive = 'inactive',
+  Created = 'created',
+  Pending = 'pending',
+  Incomplete = 'incomplete',
+  RfiPending = 'rfi_pending',
+  Active = 'active',
+  Rejected = 'rejected',
+  ContactSupport = 'contact_support',
+  AwaitingQuestionnaire = 'awaiting_questionnaire',
+  AwaitingUbo = 'awaiting_ubo',
+  NotStarted = 'not_started',
+  Offboarded = 'offboarded',
+  Paused = 'paused',
+  UnderReview = 'under_review'
+}
+
+export enum Environment {
+  Test = 'test',
+  Live = 'live',
+  Sandbox = 'sandbox'
+}
+
+export type ProviderTypeString = 'hifibridge' | 'graph' | 'brails';
 export type CreateUserInput = CreateIndividualUserInput | CreateBusinessUserInput;
 export interface CreateIndividualUserInput {
-  type: 'individual';
+  type: 'individual' | UserType.Individual;
 
   // Individual fields
   firstName: string;
@@ -35,13 +150,13 @@ export interface CreateIndividualUserInput {
   };
 
   // HiFi Bridge specific
-  chains?: ('POLYGON' | 'ETHEREUM' | 'SOLANA' | 'BASE')[];
+  chains?: (BlockchainType | 'POLYGON' | 'ETHEREUM' | 'SOLANA' | 'BASE')[];
   signedAgreementId?: string;
   ipAddress?: string;
 
   // Graph specific
   bankIdNumber?: string; // BVN for Nigeria
-  kycLevel?: 'preliminary' | 'basic';
+  kycLevel?: 'preliminary' | 'basic' | KycLevel;
   backgroundInformation?: {
     employmentStatus?: string;
     occupation?: string;
@@ -61,7 +176,7 @@ export interface CreateIndividualUserInput {
 }
 
 export interface CreateBusinessUserInput {
-  type: 'business';
+  type: 'business' | UserType.Business;
 
   // Business identification
   businessName: string;
@@ -98,12 +213,12 @@ export interface CreateBusinessUserInput {
   }>;
 
   // HiFi Bridge specific
-  chains?: ('POLYGON' | 'ETHEREUM' | 'SOLANA' | 'BASE')[];
+  chains?: (BlockchainType | 'POLYGON' | 'ETHEREUM' | 'SOLANA' | 'BASE')[];
   signedAgreementId?: string;
   ipAddress?: string;
 
   // Graph specific
-  kycLevel?: 'preliminary' | 'basic';
+  kycLevel?: 'preliminary' | 'basic' | KycLevel;
   serviceInformation?: {
     estimatedAnnualRevenue?: number;
     expectedMonthlyInflow?: number;
@@ -123,8 +238,8 @@ export interface CreateBusinessUserInput {
 
 export interface CreateUserResponse {
   id: string;
-  provider: 'hifibridge' | 'graph' | 'brails';
-  type: 'individual' | 'business';
+  provider: 'hifibridge' | 'graph' | 'brails' | ProviderType;
+  type: 'individual' | 'business' | UserType;
 
   // Individual user fields
   firstName?: string;
@@ -206,8 +321,8 @@ export interface CreateUserResponse {
 
 export interface CreateBusinessResponse {
   id: string;
-  provider: 'hifibridge' | 'graph' | 'brails';
-  type: 'business';
+  provider: 'hifibridge' | 'graph' | 'brails' | ProviderType;
+  type: 'business' | UserType.Business;
 
   // Business identification
   businessName: string;
@@ -277,8 +392,8 @@ export interface CreateBusinessResponse {
 
 export interface UnifiedUser {
   id: string;
-  provider: 'hifibridge' | 'graph' | 'brails';
-  type: 'individual' | 'business';
+  provider: IntegrationProvider;
+  type: 'individual' | 'business' | UserType;
 
   // Individual user fields
   firstName?: string;
@@ -317,10 +432,8 @@ export interface UnifiedUser {
   idLevel?: string;
   bankIdNumber?: string; // Graph: BVN for Nigeria
 
-  // KYC/Status information
+  // User status (not KYC status)
   status?: string;
-  kycStatus?: string;
-  kycLevel?: string;
 
   // HiFi Bridge specific
   wallets?: {
@@ -396,7 +509,7 @@ export interface UnifiedAccount {
   routingNumber?: string;
   currency: string;
   balance: number;
-  status: 'active' | 'inactive';
+  status: 'active' | 'inactive' | AccountStatus;
   createdAt: string;
 }
 
@@ -404,10 +517,10 @@ export interface UnifiedCard {
   id: string;
   userId: string;
   cardNumber: string;
-  cardType: 'virtual' | 'physical';
+  cardType: 'virtual' | 'physical' | CardType;
   balance: number;
   currency: string;
-  status: 'active' | 'inactive' | 'frozen';
+  status: 'active' | 'inactive' | 'frozen' | CardStatus;
   expiry: string;
   createdAt: string;
 }
@@ -416,8 +529,8 @@ export interface UnifiedTransaction {
   id: string;
   amount: number;
   currency: string;
-  type: 'credit' | 'debit';
-  status: 'pending' | 'completed' | 'failed';
+  type: 'credit' | 'debit' | TransactionType;
+  status: 'pending' | 'completed' | 'failed' | TransactionStatus;
   description: string;
   createdAt: string;
 }
@@ -429,7 +542,7 @@ export interface UnifiedBeneficiary {
   bankCode?: string;
   country: string;
   currency: string;
-  status: 'active' | 'inactive';
+  status: 'active' | 'inactive' | AccountStatus;
 }
 
 export interface UnifiedDocument {
@@ -437,15 +550,128 @@ export interface UnifiedDocument {
   entityId: string;
   type: string;
   url: string;
-  status: 'pending' | 'approved' | 'rejected';
+  status: DocumentStatus;
   createdAt: string;
 }
 
 export interface ProviderCredentials {
-  provider: ProviderType;
+  provider: ProviderType | ProviderTypeString;
   apiKey?: string;
   secretKey?: string;
   baseUrl: string;
   clientId?: string;
   clientSecret?: string;
+  environment?: 'test' | 'live' | 'sandbox' | Environment;
+}
+
+export interface KycStatus {
+  userId?: string;
+  status?: KycStatusEnum | string;
+  rails?: string[];
+  lastUpdated?: string;
+  details?: any;
+  // raw provider response for fields we don't yet model
+  raw?: any;
+}
+
+export interface KycRequirements {
+  userId?: string;
+  rails?: string[];
+
+  // Documents required for KYC/KYB
+  requiredDocuments?: Array<{
+    documentType: string;
+    subTypes?: Array<DocumentSubType | string>;
+    required?: boolean;
+    maxFiles?: number;
+    instructions?: string;
+  }>;
+
+  // Individual fields required (e.g. address, id_number)
+  requiredFields?: Array<{
+    field: string;
+    required?: boolean;
+    examples?: string[];
+  }>;
+
+  // Optional questionnaires or challenge questions
+  questionnaires?: Array<{
+    id?: string;
+    title?: string;
+    questions?: Array<{
+      id?: string;
+      text: string;
+      required?: boolean;
+      type?: string;
+      options?: string[];
+    }>;
+  }>;
+
+  // Fallback to store original provider response
+  raw?: any;
+}
+
+export interface UnifiedKyc {
+  id: string;
+  userId: string; // Reference to UnifiedUser
+  provider: ProviderType | ProviderTypeString;
+  providerUserId: string;
+
+  // KYC Status and Level
+  kycStatus: KycStatusEnum | string;
+  kycLevel?: KycLevel | string;
+  verificationStatus?: string;
+
+  // Rails (for HiFi Bridge)
+  rails?: string[];
+
+  // KYC Submission tracking
+  submittedAt?: string;
+  reviewedAt?: string;
+  lastUpdated?: string;
+
+  // Requirements tracking
+  requiredDocuments?: Array<{
+    documentType: string;
+    subTypes?: string[];
+    required?: boolean;
+    submitted?: boolean;
+    verified?: boolean;
+    maxFiles?: number;
+  }>;
+
+  requiredFields?: Array<{
+    field: string;
+    required?: boolean;
+    completed?: boolean;
+  }>;
+
+  // Questionnaires (for compliance)
+  questionnaires?: Array<{
+    id: string;
+    title?: string;
+    completed?: boolean;
+    completedAt?: string;
+    responses?: Record<string, any>;
+  }>;
+
+  // Review and rejection details
+  reviewDetails?: {
+    answer?: string; // 'APPROVED', 'REJECTED', 'RFI'
+    rejectType?: string;
+    rejectReason?: string;
+    reviewedBy?: string;
+    notes?: string;
+  };
+
+  // Status flags
+  isActive: boolean;
+  isDeleted: boolean;
+
+  // Timestamps
+  createdAt: string;
+  updatedAt?: string;
+
+  // Raw provider KYC response
+  raw?: any;
 }

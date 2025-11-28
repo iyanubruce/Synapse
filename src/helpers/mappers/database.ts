@@ -1,12 +1,15 @@
+import { IntegrationKycStatus } from 'src/constants/integrations';
 import { IntegrationUserAttributes } from '../../database/models/integrations/user';
+import { IntegrationKycAttributes } from '../../database/models/integrations/kyc';
 import * as UnifiedTypes from '../../interfaces/unified';
+
 /**
  * Maps database IntegrationUser to UnifiedUser format
  */
 export function mapDatabaseUserToUnified(user: IntegrationUserAttributes): UnifiedTypes.UnifiedUser {
   return {
     id: user.providerUserId.toString(),
-    provider: user.provider as UnifiedTypes.ProviderType,
+    provider: user.provider,
     type: user.userType as 'individual' | 'business',
     email: user.email,
     firstName: user.firstName,
@@ -17,22 +20,49 @@ export function mapDatabaseUserToUnified(user: IntegrationUserAttributes): Unifi
     phone: user.phone,
     dateOfBirth: user.dateOfBirth,
     address: user.address,
-    kycStatus: user.kycStatus,
-    kycLevel: user.kycLevel,
     wallets: user.wallets as any,
-    countryCode: user.providerData?.countryCode,
-    blacklist: user.providerData?.blacklist,
-    status: user.providerData?.status || (user.isActive ? 'active' : 'inactive'),
-    createdAt: user.providerData?.createdAt || user.createdAt?.toISOString() || '',
-    updatedAt: user.providerData?.updatedAt || user.updatedAt?.toISOString(),
+    status: user.isActive ? 'active' : 'inactive',
+    createdAt: user.createdAt?.toISOString() || '',
+    updatedAt: user.updatedAt?.toISOString(),
     isDeleted: user.isDeleted,
     raw: user.raw
   };
 }
 
+/**
+ * Maps database IntegrationKyc to UnifiedKyc format
+ */
+export function mapDatabaseKycToUnified(kyc: IntegrationKycAttributes): UnifiedTypes.UnifiedKyc {
+  return {
+    id: kyc._id.toString(),
+    userId: kyc.userId.toString(),
+    provider: kyc.provider as unknown as UnifiedTypes.ProviderType,
+    providerUserId: kyc.providerUserId,
+    kycStatus: kyc.kycStatus,
+    kycLevel: kyc.kycLevel,
+    verificationStatus: kyc.verificationStatus,
+    rails: kyc.rails,
+    submittedAt: kyc.submittedAt?.toISOString(),
+    reviewedAt: kyc.reviewedAt?.toISOString(),
+    lastUpdated: kyc.lastUpdated?.toISOString(),
+    requiredDocuments: kyc.requiredDocuments,
+    requiredFields: kyc.requiredFields,
+    questionnaires: kyc.questionnaires?.map((q) => ({
+      ...q,
+      completedAt: q.completedAt?.toISOString()
+    })),
+    reviewDetails: kyc.reviewDetails,
+    isActive: kyc.isActive,
+    isDeleted: kyc.isDeleted,
+    createdAt: kyc.createdAt?.toISOString() || '',
+    updatedAt: kyc.updatedAt?.toISOString(),
+    raw: kyc.raw
+  };
+}
+
 export function parseUpdatePayload(
   payload: Partial<UnifiedTypes.UnifiedUser>,
-  unifiedResponse: UnifiedTypes.CreateUserResponse,
+  unifiedResponse: UnifiedTypes.CreateUserResponse | UnifiedTypes.UnifiedUser,
   existingUser: IntegrationUserAttributes
 ): Partial<IntegrationUserAttributes> {
   return {
@@ -44,10 +74,6 @@ export function parseUpdatePayload(
     ...(payload.phone && { phone: payload.phone }),
     ...(payload.address && { address: payload.address }),
     ...(payload.dateOfBirth && { dateOfBirth: payload.dateOfBirth }),
-    providerData: {
-      ...existingUser.providerData,
-      updatedAt: unifiedResponse.updatedAt || new Date().toISOString()
-    },
     raw: unifiedResponse.raw,
     updatedAt: new Date()
   };

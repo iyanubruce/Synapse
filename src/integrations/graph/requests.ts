@@ -31,12 +31,12 @@ export default class GraphRequests extends GraphBase {
     return response.data;
   };
 
-  public upgradePersonKyc: GraphInterfaces.UpgradePersonKycData = async (person_id, data) => {
+  public upgradePersonKyc: GraphInterfaces.UpgradePersonKycData = async (person_id, data, env) => {
     const response = await this.makeRequest({
       url: `/person/${person_id}/kyc`,
       method: 'PATCH',
       data,
-      headers: { Environment: 'test' }
+      headers: { Environment: env }
     });
     return response.data;
   };

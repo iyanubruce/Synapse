@@ -1,8 +1,17 @@
 import * as UnifiedTypes from '../../interfaces/unified';
 import * as GraphInterfaces from '../../interfaces/graph';
-import { create } from 'domain';
+import {
+  IntegrationProvider,
+  IntegrationKycStatus,
+  IntegrationKycLevel,
+  IntegrationUserType
+} from '../../constants/integrations';
+import { Types } from 'mongoose';
+import { IntegrationUserAttributes } from '../../database/models/integrations/user';
+import { IntegrationKycAttributes } from '../../database/models/integrations/kyc';
+import { IntegrationKycDocumentAttributes } from 'src/database/models/integrations/kyc-document';
+import { url } from 'inspector';
 export function mapToGraphIndividualUser(data: UnifiedTypes.CreateIndividualUserInput): GraphInterfaces.CreatePersonRequestData {
-  // Type check (already guaranteed by TypeScript if using discriminated unions)
   if (data.type !== 'individual') {
     throw new Error('mapToGraphIndividualUser expects an individual CreateUserInput');
   }
@@ -84,6 +93,161 @@ export function mapToGraphIndividualUser(data: UnifiedTypes.CreateIndividualUser
 /**
  * Maps unified CreateUserInput to Graph business creation format
  */
+
+/**
+ * Maps Graph request and response data to database user and KYC records
+ * Returns objects ready to be inserted into integration_users and integration_kyc collections
+ */
+export function mapGraphToDatabaseUserAndKyc(
+  requestData: GraphInterfaces.CreatePersonRequestData,
+  response: GraphInterfaces.CreatePersonResponseData,
+  workspaceId: Types.ObjectId
+): {
+  user: Partial<IntegrationUserAttributes>;
+  kyc: Partial<IntegrationKycAttributes> | null;
+} {
+  const responseData = response.data;
+
+  // Map user data
+  const user: Partial<IntegrationUserAttributes> = {
+    workspaceId,
+    provider: IntegrationProvider.Graph,
+    providerUserId: responseData.id,
+    userType: IntegrationUserType.Individual,
+    email: requestData.email,
+    firstName: requestData.name_first,
+    lastName: requestData.name_last,
+    middleName: requestData.name_other,
+    phone: requestData.phone,
+    dateOfBirth: requestData.dob,
+    address: {
+      line1: requestData.address.line1,
+      line2: requestData.address.line2,
+      city: requestData.address.city,
+      state: requestData.address.state,
+      country: requestData.address.country,
+      postalCode: requestData.address.postal_code
+    },
+    isActive: true,
+    isDeleted: false,
+    raw: response
+  };
+
+  // Map KYC data if available
+  let kyc: Partial<IntegrationKycAttributes> | null = null;
+
+  if (responseData.kyc_status) {
+    // Map Graph KYC status to IntegrationKycStatus
+    const statusMap: Record<string, IntegrationKycStatus> = {
+      inactive: IntegrationKycStatus.Inactive,
+      created: IntegrationKycStatus.Created,
+      pending: IntegrationKycStatus.Pending,
+      incomplete: IntegrationKycStatus.Incomplete,
+      rfi_pending: IntegrationKycStatus.RfiPending,
+      active: IntegrationKycStatus.Active,
+      rejected: IntegrationKycStatus.Rejected,
+      contact_support: IntegrationKycStatus.ContactSupport
+    };
+
+    // Map Graph KYC level to IntegrationKycLevel
+    const levelMap: Record<string, IntegrationKycLevel> = {
+      preliminary: IntegrationKycLevel.Preliminary,
+      basic: IntegrationKycLevel.Basic
+    };
+
+    kyc = {
+      workspaceId,
+      provider: IntegrationProvider.Graph,
+      providerUserId: responseData.id,
+      kycStatus: statusMap[responseData.kyc_status] || IntegrationKycStatus.Created,
+      kycLevel: responseData.kyc_level ? levelMap[responseData.kyc_level] : undefined,
+      lastUpdated: new Date(),
+      isActive: true,
+      isDeleted: false,
+      raw: response
+    };
+  }
+
+  return { user, kyc };
+}
+
+/**
+ * Maps Graph business request and response data to database user and KYC records
+ * Returns objects ready to be inserted into integration_users and integration_kyc collections
+ */
+export function mapGraphBusinessToDatabaseUserAndKyc(
+  requestData: GraphInterfaces.CreateBusinessRequestData,
+  response: GraphInterfaces.CreateBusinessResponseData,
+  workspaceId: Types.ObjectId
+): {
+  user: Partial<IntegrationUserAttributes>;
+  kyc: Partial<IntegrationKycAttributes> | null;
+  kycDocuments: Partial<IntegrationKycDocumentAttributes>[];
+} {
+  const responseData = response.data;
+
+  // Map business user data
+  const user: Partial<IntegrationUserAttributes> = {
+    workspaceId,
+    provider: IntegrationProvider.Graph,
+    providerUserId: responseData.id,
+    userType: IntegrationUserType.Business,
+    ownerId: response.data.owner_id,
+    businessName: response.data.name,
+    businessType: response.data.business_type,
+    industry: response.data.industry,
+    dof: response.data.dof,
+    serviceInformation: response.data.service_information,
+    beneficialOwnersInfo: response.data.beneficial_owners,
+    email: response.data.contact_email,
+    phone: response.data.contact_phone,
+    country: response.data.address?.country,
+    address: response.data.address
+      ? {
+          line1: response.data.address.line1,
+          line2: response.data.address.line2,
+          city: response.data.address.city,
+          state: response.data.address.state,
+          country: response.data.address.country,
+          postalCode: response.data.address.postal_code
+        }
+      : undefined,
+    isActive: true,
+    isDeleted: false,
+    raw: response
+  };
+
+  // Map KYC data if available
+  let kyc: Partial<IntegrationKycAttributes> | null = null;
+
+  kyc = {
+    idType: responseData.id_type,
+    idNumber: responseData.id_number,
+    idCountry: responseData.id_country,
+    workspaceId,
+    provider: IntegrationProvider.Graph,
+    providerUserId: responseData.id,
+    lastUpdated: new Date(),
+    isActive: true,
+    isDeleted: false,
+    raw: response
+  };
+  let kycDocuments: Partial<IntegrationKycDocumentAttributes>[] = [];
+
+  if (responseData.documents && responseData.documents.length > 0) {
+    kycDocuments = responseData.documents.map((doc) => ({
+      workspaceId,
+      provider: IntegrationProvider.Graph,
+      providerUserId: responseData.id,
+      documentType: doc.type as any,
+      url: doc.url,
+      issueDate: doc.issue_date,
+      raw: doc
+    }));
+  }
+  return { user, kyc, kycDocuments };
+}
+
 export function mapToGraphBusinessUser(data: UnifiedTypes.CreateBusinessUserInput): GraphInterfaces.CreateBusinessRequestData {
   if (!data.address || !data.address.line1 || !data.address.city || !data.address.country) {
     throw new Error('Complete address is required for Graph business users');
@@ -250,7 +414,6 @@ export function mapToGraphUserUpdate(data: Partial<UnifiedTypes.UnifiedUser>): P
           postal_code: data.address.postalCode || data.address.zipCode!
         }
       }),
-      ...(data.kycLevel && { kyc_level: data.kycLevel as 'preliminary' | 'basic' }),
       ...(data.backgroundInformation && {
         background_information: {
           ...(data.backgroundInformation.employmentStatus && {
@@ -301,7 +464,6 @@ export function mapToGraphUserUpdate(data: Partial<UnifiedTypes.UnifiedUser>): P
           postal_code: data.address.postalCode || data.address.zipCode!
         }
       }),
-      ...(data.kycLevel && { kyc_level: data.kycLevel as 'preliminary' | 'basic' }),
       ...(data.serviceInformation && {
         service_information: {
           ...(data.serviceInformation.estimatedAnnualRevenue && {
@@ -351,7 +513,7 @@ export function mapGraphUpdateIndividualToUnifiedResponse(
 ): UnifiedTypes.UnifiedUser {
   return {
     id: response.data.id,
-    provider: 'graph',
+    provider: IntegrationProvider.Graph,
     type: 'individual',
     firstName: response.data.name_first,
     lastName: response.data.name_last,
@@ -369,10 +531,63 @@ export function mapGraphUpdateIndividualToUnifiedResponse(
       country: response.data.address_country
     },
     status: response.data.status,
-    kycStatus: response.data.kyc_status,
     isDeleted: response.data.is_deleted,
     createdAt: response.data.created_at,
     updatedAt: response.data.updated_at,
+    raw: response
+  };
+}
+
+/**
+ * Extracts KYC data from Graph user response for creating/updating KYC table entries
+ */
+export function extractGraphKycData(
+  response: GraphInterfaces.CreatePersonResponseData | GraphInterfaces.FetchPersonDataResponseData,
+  workspaceId: Types.ObjectId,
+  userId: Types.ObjectId
+): {
+  workspaceId: Types.ObjectId;
+  userId: Types.ObjectId;
+  provider: IntegrationProvider;
+  providerUserId: string;
+  kycStatus: IntegrationKycStatus;
+  kycLevel?: IntegrationKycLevel;
+  lastUpdated: Date;
+  raw: any;
+} | null {
+  const data = response.data;
+
+  // Only create KYC entry if KYC status exists
+  if (!data.kyc_status) {
+    return null;
+  }
+
+  // Map Graph KYC status to IntegrationKycStatus
+  const statusMap: Record<string, IntegrationKycStatus> = {
+    inactive: IntegrationKycStatus.Inactive,
+    created: IntegrationKycStatus.Created,
+    pending: IntegrationKycStatus.Pending,
+    incomplete: IntegrationKycStatus.Incomplete,
+    rfi_pending: IntegrationKycStatus.RfiPending,
+    active: IntegrationKycStatus.Active,
+    rejected: IntegrationKycStatus.Rejected,
+    contact_support: IntegrationKycStatus.ContactSupport
+  };
+
+  // Map Graph KYC level to IntegrationKycLevel
+  const levelMap: Record<string, IntegrationKycLevel> = {
+    preliminary: IntegrationKycLevel.Preliminary,
+    basic: IntegrationKycLevel.Basic
+  };
+
+  return {
+    workspaceId,
+    userId,
+    provider: IntegrationProvider.Graph,
+    providerUserId: data.id,
+    kycStatus: statusMap[data.kyc_status] || IntegrationKycStatus.Created,
+    kycLevel: data.kyc_level ? levelMap[data.kyc_level] : undefined,
+    lastUpdated: new Date(),
     raw: response
   };
 }

@@ -1,3 +1,258 @@
+// Enums for type safety
+export enum HifiBridgeUserType {
+  Individual = 'individual',
+  Business = 'business'
+}
+
+export enum HifiBridgeChain {
+  Polygon = 'POLYGON',
+  Ethereum = 'ETHEREUM',
+  Solana = 'SOLANA',
+  Base = 'BASE'
+}
+
+export enum HifiBridgeCurrency {
+  Usdc = 'usdc',
+  Usdt = 'usdt',
+  UsdHifi = 'usdHifi'
+}
+
+export enum HifiBridgeGender {
+  Male = 'M',
+  Female = 'F'
+}
+
+export enum HifiBridgeGovIdType {
+  Passport = 'PASSPORT',
+  IdCard = 'ID_CARD',
+  Drivers = 'DRIVERS',
+  Nin = 'NIN'
+}
+
+export enum HifiBridgeProofOfAddressType {
+  UtilityBill = 'UTILITY_BILL',
+  BankStatement = 'BANK_STATEMENT',
+  RentalAgreement = 'RENTAL_AGREEMENT',
+  TaxDocument = 'TAX_DOCUMENT'
+}
+
+export enum HifiBridgeUboRole {
+  Ubo = 'UBO',
+  Director = 'DIRECTOR',
+  Representative = 'REPRESENTATIVE',
+  Shareholder = 'SHAREHOLDER'
+}
+
+export enum HifiBridgeEmploymentStatus {
+  Employed = 'employed',
+  Homemaker = 'homemaker',
+  Retired = 'retired',
+  SelfEmployed = 'self_employed',
+  Student = 'student',
+  Unemployed = 'unemployed'
+}
+
+export enum HifiBridgeExpectedMonthlyPayments {
+  Range0_4999 = '0_4999',
+  Range5000_9999 = '5000_9999',
+  Range10000_49999 = '10000_49999',
+  Range50000Plus = '50000_plus'
+}
+
+export enum HifiBridgeEstimatedAnnualRevenue {
+  Range0_99999 = '0_99999',
+  Range100000_999999 = '100000_999999',
+  Range1000000_9999999 = '1000000_9999999',
+  Range10000000_49999999 = '10000000_49999999',
+  Range50000000_249999999 = '50000000_249999999',
+  Range250000000Plus = '250000000_plus'
+}
+
+export enum HifiBridgeReviewAnswer {
+  Approved = 'APPROVED',
+  Declined = 'DECLINED'
+}
+
+export enum HifiBridgeReviewRejectType {
+  Final = 'FINAL',
+  Retry = 'RETRY'
+}
+
+export enum HifiBridgeTokenStandard {
+  Erc20 = 'ERC20',
+  Erc721 = 'ERC721',
+  Erc1155 = 'ERC1155'
+}
+
+export enum HifiBridgeWalletType {
+  Individual = 'INDIVIDUAL',
+  Business = 'BUSINESS'
+}
+
+export enum HifiBridgeTransactionStatus {
+  Completed = 'COMPLETED',
+  Confirmed = 'CONFIRMED'
+}
+
+export enum HifiBridgeAccountHolderType {
+  Individual = 'individual',
+  Business = 'business'
+}
+
+export enum HifiBridgeRail {
+  Onramp = 'onramp',
+  Offramp = 'offramp'
+}
+
+export enum HifiBridgeAccountType {
+  Us = 'us',
+  Brazil = 'brazil',
+  Colombia = 'colombia',
+  Argentina = 'argentina',
+  Mexico = 'mexico',
+  Africa = 'africa',
+  BrazilGlobalNetwork = 'brazilGlobalNetwork',
+  NigeriaGlobalNetwork = 'nigeriaGlobalNetwork',
+  MexicoGlobalNetwork = 'mexicoGlobalNetwork',
+  HongKongGlobalNetwork = 'hongKongGlobalNetwork',
+  ChinaGlobalNetwork = 'chinaGlobalNetwork'
+}
+
+export enum HifiBridgeTransferType {
+  Ach = 'ach',
+  Wire = 'wire'
+}
+
+export enum HifiBridgeBankAccountType {
+  Checking = 'Checking',
+  Savings = 'Savings'
+}
+
+export enum HifiBridgeColombiaAccountType {
+  Checking = 'checking',
+  Savings = 'savings'
+}
+
+export enum HifiBridgeArgentinaAccountType {
+  Cvu = 'CVU',
+  Cbu = 'CBU',
+  Alias = 'ALIAS'
+}
+
+export enum HifiBridgeSpeiProtocol {
+  Clabe = 'clabe',
+  Debitcard = 'debitcard',
+  Phonenum = 'phonenum'
+}
+
+export enum HifiBridgeAfricaAccountType {
+  Momo = 'momo',
+  Bank = 'bank'
+}
+
+export enum HifiBridgeVirtualAccountStatus {
+  Activated = 'activated',
+  Deactivated = 'deactivated'
+}
+
+export enum HifiBridgePaymentRail {
+  Ach = 'ach',
+  Wire = 'wire',
+  Rtp = 'rtp',
+  Swift = 'swift'
+}
+
+export enum HifiBridgeOfframpStatus {
+  NotInitiated = 'NOT_INITIATED',
+  Created = 'CREATED',
+  OpenQuote = 'OPEN_QUOTE',
+  CryptoInitiated = 'CRYPTO_INITIATED',
+  AwaitingFunds = 'AWAITING_FUNDS',
+  CryptoPending = 'CRYPTO_PENDING',
+  CryptoProcessed = 'CRYPTO_PROCESSED',
+  FiatInitiated = 'FIAT_INITIATED',
+  FiatPending = 'FIAT_PENDING',
+  Completed = 'COMPLETED',
+  FiatFailed = 'FIAT_FAILED',
+  CryptoReturned = 'CRYPTO_RETURNED',
+  CryptoFailed = 'CRYPTO_FAILED',
+  QuoteFailed = 'QUOTE_FAILED',
+  InReview = 'IN_REVIEW'
+}
+
+export enum HifiBridgeApprovalVote {
+  Approve = 'APPROVE',
+  Reject = 'REJECT'
+}
+
+export enum HifiBridgeSwapStatus {
+  Pending = 'PENDING',
+  Completed = 'COMPLETED',
+  Failed = 'FAILED',
+  Cancelled = 'CANCELLED'
+}
+
+export enum HifiBridgeTransferApprovalStatus {
+  Pending = 'PENDING',
+  Approved = 'APPROVED',
+  Rejected = 'REJECTED',
+  Expired = 'EXPIRED'
+}
+
+export enum HifiBridgeTransferApprovalType {
+  WalletTransfer = 'WALLET.TRANSFER',
+  WalletTransferBatch = 'WALLET.TRANSFER.BATCH',
+  WalletBridge = 'WALLET.BRIDGE'
+}
+
+export enum HifiBridgeFeeType {
+  Percentage = 'PERCENTAGE',
+  Flat = 'FLAT',
+  Fixed = 'FIXED',
+  Fix = 'FIX',
+  Percent = 'PERCENT'
+}
+
+export enum HifiBridgeFeeCalculationModel {
+  Fixed = 'FIXED',
+  Tiered = 'TIERED'
+}
+
+export enum HifiBridgeSwiftCharges {
+  Sha = 'sha',
+  Our = 'our'
+}
+
+export enum HifiBridgeBusinessType {
+  Cooperative = 'cooperative',
+  SCorporation = 's_corporation',
+  BCorporation = 'b_corporation',
+  CCorporation = 'c_corporation',
+  CloseCorporation = 'close_corporation',
+  NonprofitCorporation = 'nonprofit_corporation',
+  GeneralPartnership = 'general_partnership',
+  LimitedPartnership = 'limited_partnership',
+  LimitedLiabilityCompany = 'limited_liability_company',
+  Other = 'other',
+  SoleProprietorship = 'sole_proprietorship',
+  Trust = 'trust'
+}
+
+export enum HifiBridgeTaxIdType {
+  Ein = 'EIN',
+  Ssn = 'SSN',
+  Vat = 'VAT',
+  Tin = 'TIN',
+  Utr = 'UTR'
+}
+
+export enum HifiBridgeCertificateType {
+  Acra = 'ACRA',
+  Gst = 'GST',
+  Msme = 'MSME',
+  CertificateOfRegistration = 'CERTIFICATE_OF_REGISTRATION'
+}
+
 export interface WalletAddressObject {
   address: string;
 }
@@ -31,7 +286,7 @@ export interface BusinessUserV2Object {
 }
 
 export interface ListAllUsersRequestData {
-  type?: 'individual' | 'business';
+  type?: 'individual' | 'business' | HifiBridgeUserType;
   firstName?: string;
   lastName?: string;
   businessName?: string;
@@ -74,8 +329,8 @@ export interface UltimateBeneficialOwnerV2 {
 
 export interface IndividualUserV2Create {
   requestId?: string;
-  type: 'individual';
-  chains?: ('POLYGON' | 'ETHEREUM' | 'SOLANA' | 'BASE')[];
+  type: 'individual' | HifiBridgeUserType.Individual;
+  chains?: (HifiBridgeChain | 'POLYGON' | 'ETHEREUM' | 'SOLANA' | 'BASE')[];
   firstName: string;
   lastName: string;
   email: string;
@@ -87,9 +342,9 @@ export interface IndividualUserV2Create {
 
 export interface BusinessUserV2Create {
   requestId?: string;
-  type: 'business';
+  type: 'business' | HifiBridgeUserType.Business;
   businessName: string;
-  chains?: ('POLYGON' | 'ETHEREUM' | 'SOLANA' | 'BASE')[];
+  chains?: (HifiBridgeChain | 'POLYGON' | 'ETHEREUM' | 'SOLANA' | 'BASE')[];
   email: string;
   address?: Address;
   ipAddress?: string;
@@ -102,7 +357,7 @@ export interface CreateUserData {
 }
 
 export interface IndividualUserV2Update {
-  type: 'individual';
+  type: 'individual' | HifiBridgeUserType.Individual;
   firstName?: string;
   lastName?: string;
   email?: string;
@@ -113,7 +368,7 @@ export interface IndividualUserV2Update {
 }
 
 export interface BusinessUserV2Update {
-  type: 'business';
+  type: 'business' | HifiBridgeUserType.Business;
   businessName?: string;
   email?: string;
   address?: Address;
@@ -168,7 +423,7 @@ export type KycStatusEnum =
 
 export interface KycUserObject {
   id: string;
-  type: 'individual' | 'business';
+  type: 'individual' | 'business' | HifiBridgeUserType;
   name: string;
   email: string;
 }
@@ -344,7 +599,7 @@ export interface UboObject {
 }
 
 export interface KycIndividualInfo {
-  type: 'individual';
+  type: 'individual' | HifiBridgeUserType.Individual;
   firstName?: string;
   firstNameLocal?: string;
   middleName?: string;
@@ -388,7 +643,7 @@ export interface KycIndividualInfo {
 }
 
 export interface KycBusinessInfo {
-  type: 'business';
+  type: 'business' | HifiBridgeUserType.Business;
   businessName?: string;
   businessNameLocal?: string;
   alternativeNames?: string[];
@@ -454,8 +709,8 @@ export interface RetrieveKycInfoData {
 }
 
 export interface ReviewResultObject {
-  reviewAnswer?: 'APPROVED' | 'DECLINED';
-  reviewRejectType?: 'FINAL' | 'RETRY';
+  reviewAnswer?: 'APPROVED' | 'DECLINED' | HifiBridgeReviewAnswer;
+  reviewRejectType?: 'FINAL' | 'RETRY' | HifiBridgeReviewRejectType;
   rejectReasons?: string[];
   comment?: string;
 }
@@ -866,7 +1121,7 @@ export interface RetrieveUboData {
 }
 
 export interface KycLinkForUserCreation {
-  userType: 'INDIVIDUAL' | 'BUSINESS';
+  userType: HifiBridgeUserType;
   rails?: RailsEnum[];
   redirectUrl?: string;
   recipientEmail?: string;
@@ -904,12 +1159,12 @@ export interface IndividualKycUpdate {
   countryOfBirth?: string;
   stateOfBirth?: string;
   placeOfBirth?: string;
-  gender?: 'M' | 'F';
+  gender?: 'M' | 'F' | HifiBridgeGender;
   country?: string;
   taxIdentificationNumber?: string;
   taxResidenceCountry?: string;
   ipAddress?: string;
-  govIdType?: 'PASSPORT' | 'ID_CARD' | 'DRIVERS';
+  govIdType?: 'PASSPORT' | 'ID_CARD' | 'DRIVERS' | HifiBridgeGovIdType;
   govIdFrontUrl?: string;
   govIdBackUrl?: string;
   govIdCountry?: string;
@@ -918,10 +1173,10 @@ export interface IndividualKycUpdate {
   govIdExpirationDate?: string;
   govIdIssuanceAuthority?: string;
   govIdHandHoldUrl?: string;
-  proofOfAddressType?: 'UTILITY_BILL' | 'BANK_STATEMENT' | 'RENTAL_AGREEMENT' | 'TAX_DOCUMENT';
+  proofOfAddressType?: 'UTILITY_BILL' | 'BANK_STATEMENT' | 'RENTAL_AGREEMENT' | 'TAX_DOCUMENT' | HifiBridgeProofOfAddressType;
   proofOfAddressUrl?: string;
   sofEuQuestionnaire?: SofEuKycQuestionnaire;
-  idType?: 'PASSPORT' | 'ID_CARD' | 'DRIVERS' | 'NIN';
+  idType?: 'PASSPORT' | 'ID_CARD' | 'DRIVERS' | 'NIN' | HifiBridgeGovIdType;
   idNumber?: string;
   additionalIdType?: string;
   additionalIdNumber?: string;
@@ -1197,7 +1452,7 @@ export interface UploadFileData {
 
 export interface TokenInfo {
   tokenAddress: string;
-  standard: 'ERC20' | 'ERC721' | 'ERC1155';
+  standard: 'ERC20' | 'ERC721' | 'ERC1155' | HifiBridgeTokenStandard;
   name: string;
   symbol: string;
   decimals: number;
@@ -1212,15 +1467,15 @@ export interface WalletBalanceObject {
 export interface RetrieveWalletBalanceData {
   (
     userId: string,
-    chain: 'POLYGON' | 'ETHEREUM' | 'SOLANA' | 'BASE',
-    currency: 'usdc' | 'usdt' | 'usdHifi'
+    chain: 'POLYGON' | 'ETHEREUM' | 'SOLANA' | 'BASE' | HifiBridgeChain,
+    currency: 'usdc' | 'usdt' | 'usdHifi' | HifiBridgeCurrency
   ): Promise<WalletBalanceObject>;
 }
 
 export interface ExternalWalletObject {
   id: string;
   userId: string;
-  chain: 'POLYGON' | 'SOLANA' | 'ETHEREUM' | 'BASE';
+  chain: 'POLYGON' | 'SOLANA' | 'ETHEREUM' | 'BASE' | HifiBridgeChain;
   name: string;
   address: string;
   referenceId: string;
@@ -1256,14 +1511,14 @@ export interface WalletDepositObject {
   wallet: {
     id: string;
     address: string;
-    chain: 'POLYGON' | 'SOLANA' | 'ETHEREUM' | 'BASE';
-    walletType: 'INDIVIDUAL';
+    chain: 'POLYGON' | 'SOLANA' | 'ETHEREUM' | 'BASE' | HifiBridgeChain;
+    walletType: 'INDIVIDUAL' | HifiBridgeWalletType.Individual;
   };
   transaction: {
     transactionHash: string;
-    chain: 'POLYGON' | 'SOLANA' | 'ETHEREUM' | 'BASE';
+    chain: 'POLYGON' | 'SOLANA' | 'ETHEREUM' | 'BASE' | HifiBridgeChain;
     currency: string;
-    status: 'COMPLETED' | 'CONFIRMED';
+    status: 'COMPLETED' | 'CONFIRMED' | HifiBridgeTransactionStatus;
     sourceAddress: string;
     destinationAddress: string;
     contractAddress: string;
@@ -1273,9 +1528,9 @@ export interface WalletDepositObject {
 }
 
 export interface ListWalletDepositsRequestData {
-  chain: 'POLYGON' | 'ETHEREUM' | 'SOLANA' | 'BASE';
-  currency: 'usdc' | 'usdt' | 'usdHifi';
-  status?: 'CONFIRMED' | 'COMPLETED';
+  chain: 'POLYGON' | 'ETHEREUM' | 'SOLANA' | 'BASE' | HifiBridgeChain;
+  currency: 'usdc' | 'usdt' | 'usdHifi' | HifiBridgeCurrency;
+  status?: 'CONFIRMED' | 'COMPLETED' | HifiBridgeTransactionStatus;
   createdAfter?: string;
   createdBefore?: string;
   limit?: string;
@@ -1296,7 +1551,7 @@ export interface RetrieveWalletDepositData {
   (userId: string, depositId: string): Promise<WalletDepositObject>;
 }
 export interface AddWalletsRequestData {
-  chains: ('POLYGON' | 'SOLANA' | 'ETHEREUM' | 'BASE')[];
+  chains: ('POLYGON' | 'SOLANA' | 'ETHEREUM' | 'BASE' | HifiBridgeChain)[];
 }
 
 export interface AddWalletsData {
@@ -1304,7 +1559,7 @@ export interface AddWalletsData {
 }
 export interface CreateExternalWalletRequestData {
   address: string;
-  chain: 'POLYGON' | 'SOLANA' | 'ETHEREUM' | 'BASE';
+  chain: 'POLYGON' | 'SOLANA' | 'ETHEREUM' | 'BASE' | HifiBridgeChain;
   name: string;
   referenceId: string;
 }
@@ -1320,7 +1575,7 @@ export interface AccountObject {
   createdAt: string;
   updatedAt: string;
   accountHolder: {
-    type: 'individual' | 'business';
+    type: 'individual' | 'business' | HifiBridgeAccountHolderType;
     name: string;
     address: Address;
   };
@@ -1337,7 +1592,7 @@ export interface AccountObject {
   };
   rail: {
     currency: string;
-    railType: 'onramp' | 'offramp';
+    railType: 'onramp' | 'offramp' | HifiBridgeRail;
     paymentRail: string;
   };
 }
@@ -1377,7 +1632,7 @@ export interface RetrieveAccountData {
 }
 
 export interface CreateAccountRequestData {
-  rail: 'onramp' | 'offramp';
+  rail: 'onramp' | 'offramp' | HifiBridgeRail;
   type:
     | 'us'
     | 'brazil'
@@ -1389,9 +1644,10 @@ export interface CreateAccountRequestData {
     | 'nigeriaGlobalNetwork'
     | 'mexicoGlobalNetwork'
     | 'hongKongGlobalNetwork'
-    | 'chinaGlobalNetwork';
+    | 'chinaGlobalNetwork'
+    | HifiBridgeAccountType;
   accountHolder?: {
-    type: 'individual' | 'business';
+    type: 'individual' | 'business' | HifiBridgeAccountHolderType;
     name: string;
     email?: string;
     phone?: string;
@@ -1403,8 +1659,8 @@ export interface CreateAccountRequestData {
     formationDate?: string;
   };
   us?: {
-    transferType: 'ach' | 'wire';
-    accountType: 'Checking' | 'Savings';
+    transferType: 'ach' | 'wire' | HifiBridgeTransferType;
+    accountType: 'Checking' | 'Savings' | HifiBridgeBankAccountType;
     accountNumber?: string;
     routingNumber?: string;
     iban?: string;
@@ -1421,23 +1677,23 @@ export interface CreateAccountRequestData {
     bankName?: string;
     bankCode?: string;
     accountNumber: string;
-    accountType: 'checking' | 'savings';
+    accountType: 'checking' | 'savings' | HifiBridgeColombiaAccountType;
     currency: 'cop';
   };
   argentina?: {
-    accountType: 'CVU' | 'CBU' | 'ALIAS';
+    accountType: 'CVU' | 'CBU' | 'ALIAS' | HifiBridgeArgentinaAccountType;
     accountNumber: string;
     currency: 'ars';
   };
   mexico?: {
-    speiProtocol: 'clabe' | 'debitcard' | 'phonenum';
+    speiProtocol: 'clabe' | 'debitcard' | 'phonenum' | HifiBridgeSpeiProtocol;
     speiInstitutionCode?: string;
     speiClabe: string;
     currency: 'mxn';
   };
   africa?: {
     financialInstitute: string;
-    accountType: 'momo' | 'bank';
+    accountType: 'momo' | 'bank' | HifiBridgeAfricaAccountType;
     accountNumber?: string;
     currency: string;
     country: string;
@@ -1508,7 +1764,7 @@ export interface VirtualAccountObject {
     walletAddress: string;
     externalWalletId: string | null;
   };
-  status: 'activated' | 'deactivated';
+  status: 'activated' | 'deactivated' | HifiBridgeVirtualAccountStatus;
   microDeposits?: {
     count: number;
     data: {
@@ -1527,7 +1783,7 @@ export interface VirtualAccountObject {
         traceNumber: string;
         bankAddress: string;
         description: string;
-        paymentRail: 'ach' | 'wire' | 'rtp';
+        paymentRail: 'ach' | 'wire' | 'rtp' | HifiBridgePaymentRail;
       };
     }[];
   };
@@ -1589,8 +1845,8 @@ export interface RetrieveVirtualAccountData {
 
 export interface CreateVirtualAccountRequestData {
   sourceCurrency: 'usd';
-  destinationCurrency: 'usdc' | 'usdt';
-  destinationChain?: 'POLYGON' | 'ETHEREUM' | 'SOLANA' | 'BASE';
+  destinationCurrency: 'usdc' | 'usdt' | HifiBridgeCurrency;
+  destinationChain?: 'POLYGON' | 'ETHEREUM' | 'SOLANA' | 'BASE' | HifiBridgeChain;
   externalWalletId?: string;
 }
 
@@ -1605,8 +1861,8 @@ export interface CreateVirtualAccountData {
 
 export interface UpdateVirtualAccountRequestData {
   sourceCurrency: 'usd';
-  destinationCurrency: 'usdc' | 'usdt';
-  destinationChain?: 'POLYGON' | 'ETHEREUM' | 'SOLANA' | 'BASE';
+  destinationCurrency: 'usdc' | 'usdt' | HifiBridgeCurrency;
+  destinationChain?: 'POLYGON' | 'ETHEREUM' | 'SOLANA' | 'BASE' | HifiBridgeChain;
   externalWalletId?: string;
 }
 
@@ -1639,7 +1895,7 @@ export interface ReactivateVirtualAccountData {
 
 export interface SimulateVirtualAccountDepositRequestData {
   amount: string;
-  paymentRail: 'WIRE' | 'ACH';
+  paymentRail: 'WIRE' | 'ACH' | HifiBridgePaymentRail;
   requestId: string;
   source: {
     routingNumber: string;
@@ -1684,7 +1940,8 @@ export interface OfframpRecordObject {
       | 'CRYPTO_RETURNED'
       | 'CRYPTO_FAILED'
       | 'QUOTE_FAILED'
-      | 'IN_REVIEW';
+      | 'IN_REVIEW'
+      | HifiBridgeOfframpStatus;
     failedReason: string | null;
     source: {
       userId: string;
@@ -1722,14 +1979,14 @@ export interface OfframpRecordObject {
         imad?: string;
         omad?: string;
         traceNumber?: string;
-        paymentRail: 'wire' | 'ach' | 'rtp' | 'swift';
+        paymentRail: 'wire' | 'ach' | 'rtp' | 'swift' | HifiBridgePaymentRail;
       };
     };
     developerFee: {
       id: string;
       transactionHash: string | null;
       fees: {
-        type: 'PERCENTAGE' | 'FLAT';
+        type: 'PERCENTAGE' | 'FLAT' | HifiBridgeFeeType;
         value: string;
         amount: string;
         walletAddress: string;
@@ -1850,8 +2107,8 @@ export interface CreateOfframpRequestData {
   description?: string;
   source: {
     amount: number;
-    currency: 'usdc' | 'usdt' | 'usdHifi';
-    chain: 'POLYGON' | 'ETHEREUM' | 'SOLANA' | 'BASE';
+    currency: 'usdc' | 'usdt' | 'usdHifi' | HifiBridgeCurrency;
+    chain: 'POLYGON' | 'ETHEREUM' | 'SOLANA' | 'BASE' | HifiBridgeChain;
     userId?: string;
     externalWalletId?: string;
   };
@@ -1866,11 +2123,11 @@ export interface CreateOfframpRequestData {
     wireMessage?: string;
     paymentReference?: string;
     swiftReference?: string;
-    swiftCharges?: 'sha' | 'our';
+    swiftCharges?: 'sha' | 'our' | HifiBridgeSwiftCharges;
   };
   developerFee?: {
     fees: {
-      type: 'PERCENTAGE' | 'FLAT';
+      type: 'PERCENTAGE' | 'FLAT' | HifiBridgeFeeType;
       value: string;
       walletAddress: string;
     }[];
@@ -1889,7 +2146,7 @@ export interface AcceptOfframpQuoteData {
 
 export interface ApprovalVoteObject {
   approverId: string;
-  vote: 'APPROVE' | 'REJECT';
+  vote: 'APPROVE' | 'REJECT' | HifiBridgeApprovalVote;
   comment: string;
   createdAt: string;
 }
@@ -1995,7 +2252,7 @@ export interface ListBatchCryptoTransfersRequestData {
 export interface BatchCryptoTransferSource {
   userId: string;
   walletAddress: string;
-  walletType: 'INDIVIDUAL' | 'BUSINESS';
+  walletType: 'INDIVIDUAL' | 'BUSINESS' | HifiBridgeWalletType;
 }
 
 export interface BatchCryptoTransferDestinationItem {
@@ -2050,9 +2307,9 @@ export interface RetrieveBatchCryptoTransferData {
 
 export interface CreateCryptoTransferRequestData {
   requestId: string;
-  currency: 'usdc' | 'usdt' | 'usdHifi';
+  currency: 'usdc' | 'usdt' | 'usdHifi' | HifiBridgeCurrency;
   amount: number;
-  chain: 'POLYGON' | 'ETHEREUM' | 'BASE' | 'SOLANA';
+  chain: 'POLYGON' | 'ETHEREUM' | 'BASE' | 'SOLANA' | HifiBridgeChain;
   source: {
     userId: string;
   };
@@ -2061,7 +2318,7 @@ export interface CreateCryptoTransferRequestData {
     walletAddress?: string;
   };
   fee?: {
-    type: 'FIX' | 'PERCENT';
+    type: 'FIX' | 'PERCENT' | HifiBridgeFeeType;
     value: number;
   };
   requireApproval?: boolean;
@@ -2264,7 +2521,7 @@ export interface WalletSwapDestinationObject {
 export interface WalletSwapDetailsObject {
   id: string;
   requestId: string;
-  status: 'PENDING' | 'COMPLETED' | 'FAILED' | 'CANCELLED';
+  status: 'PENDING' | 'COMPLETED' | 'FAILED' | 'CANCELLED' | HifiBridgeSwapStatus;
   createdAt: string;
   updatedAt: string;
   source: WalletSwapSourceObject;
@@ -2328,10 +2585,10 @@ export interface ListPendingTransferApprovalsRequestData {
 export interface TransferApprovalSummary {
   id: string;
   transferId: string;
-  status: 'PENDING' | 'APPROVED' | 'REJECTED' | 'EXPIRED';
+  status: 'PENDING' | 'APPROVED' | 'REJECTED' | 'EXPIRED' | HifiBridgeTransferApprovalStatus;
   createdAt: string;
   updatedAt: string;
-  transferType: 'WALLET.TRANSFER' | 'WALLET.TRANSFER.BATCH' | 'WALLET.BRIDGE';
+  transferType: 'WALLET.TRANSFER' | 'WALLET.TRANSFER.BATCH' | 'WALLET.BRIDGE' | HifiBridgeTransferApprovalType;
 }
 
 export interface ListPendingTransferApprovalsResponseData {
@@ -2347,7 +2604,7 @@ export interface ListPendingTransferApprovalsData {
 
 export interface ApprovalVote {
   approverId: string;
-  vote: 'APPROVE' | 'REJECT';
+  vote: 'APPROVE' | 'REJECT' | HifiBridgeApprovalVote;
   comment: string | null;
   createdAt: string;
 }
@@ -2355,10 +2612,10 @@ export interface ApprovalVote {
 export interface TransferApprovalDetail {
   id: string;
   transferId: string;
-  status: 'PENDING' | 'APPROVED' | 'REJECTED' | 'EXPIRED';
+  status: 'PENDING' | 'APPROVED' | 'REJECTED' | 'EXPIRED' | HifiBridgeTransferApprovalStatus;
   createdAt: string;
   updatedAt: string;
-  transferType: 'WALLET.TRANSFER' | 'WALLET.TRANSFER.BATCH' | 'WALLET.BRIDGE';
+  transferType: 'WALLET.TRANSFER' | 'WALLET.TRANSFER.BATCH' | 'WALLET.BRIDGE' | HifiBridgeTransferApprovalType;
   votes: ApprovalVote[];
 }
 
@@ -2380,7 +2637,7 @@ export interface ApproveTransferResponseData {
   success: boolean;
   message: string;
   approvalId: string;
-  status: 'APPROVED';
+  status: 'APPROVED' | HifiBridgeTransferApprovalStatus.Approved;
   timestamp: string;
 }
 
@@ -2396,7 +2653,7 @@ export interface RejectTransferResponseData {
   success: boolean;
   message: string;
   approvalId: string;
-  status: 'REJECTED';
+  status: 'REJECTED' | HifiBridgeTransferApprovalStatus.Rejected;
   reason: string;
   timestamp: string;
 }
@@ -2411,7 +2668,7 @@ export interface ListSettlementRulesRequestData {
   limit?: string;
   createdBefore?: string;
   createdAfter?: string;
-  chain?: 'BASE' | 'POLYGON' | 'ETHEREUM' | 'SOLANA';
+  chain?: 'BASE' | 'POLYGON' | 'ETHEREUM' | 'SOLANA' | HifiBridgeChain;
 }
 
 export interface SettlementRuleTier {
@@ -2421,8 +2678,8 @@ export interface SettlementRuleTier {
 }
 
 export interface SettlementRule {
-  type: 'PERCENTAGE' | 'FIXED';
-  calculationModel: 'FIXED' | 'TIERED';
+  type: 'PERCENTAGE' | 'FIXED' | HifiBridgeFeeType;
+  calculationModel: 'FIXED' | 'TIERED' | HifiBridgeFeeCalculationModel;
   value: number | null;
   tiers: SettlementRuleTier[] | null;
   walletAddress: string;
@@ -2430,7 +2687,7 @@ export interface SettlementRule {
 
 export interface SettlementRuleResponse {
   id: string;
-  chain: 'BASE' | 'POLYGON' | 'ETHEREUM' | 'SOLANA';
+  chain: 'BASE' | 'POLYGON' | 'ETHEREUM' | 'SOLANA' | HifiBridgeChain;
   includeHIFIFee: boolean;
   rules: SettlementRule[];
 }
@@ -2451,7 +2708,7 @@ export interface RetrieveSettlementRuleData {
 
 export interface CreateSettlementRuleRequestData {
   requestId: string;
-  chain: 'BASE' | 'POLYGON' | 'ETHEREUM' | 'SOLANA';
+  chain: 'BASE' | 'POLYGON' | 'ETHEREUM' | 'SOLANA' | HifiBridgeChain;
   includeHIFIFee: boolean;
   rules: SettlementRule[];
 }
@@ -2462,7 +2719,7 @@ export interface CreateSettlementRuleData {
 
 export interface UpdateSettlementRuleRequestData {
   requestId: string;
-  chain: 'BASE' | 'POLYGON' | 'ETHEREUM' | 'SOLANA';
+  chain: 'BASE' | 'POLYGON' | 'ETHEREUM' | 'SOLANA' | HifiBridgeChain;
   includeHIFIFee: boolean;
   rules: SettlementRule[];
 }

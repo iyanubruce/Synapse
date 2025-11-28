@@ -149,12 +149,18 @@ export interface PersonRecord {
   id_level: string;
   id_type: string;
   id_number: string;
+  id_country: string;
+  id_upload: string;
+  id_upload_type: string;
+  bank_id_number: string;
+  bank_id_type: string;
   address_line1: string;
   address_city: string;
   address_state: string;
   address_country: string;
   status: string;
   kyc_status: string;
+  kyc_level: string;
   is_deleted: boolean;
   created_at: string;
   updated_at: string;
@@ -184,7 +190,7 @@ export interface UpdatePersonData {
 }
 
 export interface UpgradePersonKycData {
-  (person_id: string, data: UpgradePersonKycRequestData): Promise<UpgradePersonKycResponseData>;
+  (person_id: string, data: UpgradePersonKycRequestData, env: 'test' | 'live'): Promise<UpgradePersonKycResponseData>;
 }
 
 export interface UpgradePersonKycRequestData {

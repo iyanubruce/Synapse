@@ -1,10 +1,5 @@
 import mongoose, { Schema, Document, Types } from 'mongoose';
-import {
-  IntegrationProvider,
-  IntegrationUserType,
-  IntegrationKycStatus,
-  IntegrationKycLevel
-} from '../../../constants/integrations';
+import { IntegrationProvider, IntegrationUserType } from '../../../constants/integrations';
 
 export interface IntegrationUserAttributes extends Document {
   _id: Types.ObjectId;
@@ -13,7 +8,6 @@ export interface IntegrationUserAttributes extends Document {
   providerUserId: string; // User ID from the provider
   userType: IntegrationUserType;
   email: string;
-
   // Individual user fields
   firstName?: string;
   lastName?: string;
@@ -22,7 +16,11 @@ export interface IntegrationUserAttributes extends Document {
   // Business user fields
   businessName?: string;
   businessType?: string;
-
+  ownerId?: string;
+  industry?: string;
+  dof?: string;
+  serviceInformation?: any;
+  beneficialOwnersInfo?: any;
   // Common fields
   phone?: string;
   dateOfBirth?: string;
@@ -39,11 +37,6 @@ export interface IntegrationUserAttributes extends Document {
     zipCode?: string;
   };
 
-  // KYC/Verification status
-  kycStatus?: IntegrationKycStatus;
-  kycLevel?: IntegrationKycLevel;
-  verificationStatus?: string;
-
   // Provider-specific data
   wallets?: {
     [chain: string]: {
@@ -51,17 +44,8 @@ export interface IntegrationUserAttributes extends Document {
     };
   };
 
-  // Metadata from provider
-  providerData?: {
-    createdAt?: string;
-    updatedAt?: string;
-    status?: string;
-    customerId?: string;
-    [key: string]: any;
-  };
-
-  // Raw provider response
-  raw?: any; // Stores the complete raw response from provider
+  // Raw provider response (handles all provider-specific data)
+  raw?: any;
 
   // Account status
   isActive: boolean;
@@ -103,6 +87,17 @@ const integrationUserSchema = new Schema<IntegrationUserAttributes>(
     middleName: String,
     businessName: String,
     businessType: String,
+    ownerId: String,
+    industry: String,
+    dof: String,
+    serviceInformation: {
+      type: Schema.Types.Mixed,
+      default: {}
+    },
+    beneficialOwnersInfo: {
+      type: Schema.Types.Mixed,
+      default: {}
+    },
     phone: String,
     dateOfBirth: String,
     country: String,
@@ -115,18 +110,7 @@ const integrationUserSchema = new Schema<IntegrationUserAttributes>(
       postalCode: String,
       zipCode: String
     },
-    kycStatus: {
-      type: String
-    },
-    kycLevel: {
-      type: String
-    },
-    verificationStatus: String,
     wallets: {
-      type: Schema.Types.Mixed, // Payout & Beneficiary Management (CORE UNIFIED ENDPOINTS)
-      default: {}
-    },
-    providerData: {
       type: Schema.Types.Mixed,
       default: {}
     },
@@ -152,7 +136,6 @@ const integrationUserSchema = new Schema<IntegrationUserAttributes>(
 // Compound indexes for efficient queries
 integrationUserSchema.index({ workspaceId: 1, provider: 1, providerUserId: 1 }, { unique: true });
 integrationUserSchema.index({ workspaceId: 1, email: 1 });
-integrationUserSchema.index({ userId: 1, provider: 1 });
 
 // Instance methods
 integrationUserSchema.methods.toJSON = function () {

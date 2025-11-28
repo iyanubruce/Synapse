@@ -1,5 +1,8 @@
 import * as UnifiedTypes from '../../interfaces/unified';
 import * as BrailInterfaces from '../../interfaces/brail';
+import { IntegrationProvider, IntegrationKycStatus, IntegrationUserType } from '../../constants/integrations';
+import { Types } from 'mongoose';
+import { IntegrationUserAttributes } from '../../database/models/integrations/user';
 
 /**
  * Maps unified CreateIndividualInput to Brail customer creation format
@@ -105,7 +108,41 @@ export function mapBrailBusinessToUnifiedResponse(
     raw: response
   };
 }
+export function mapBrailToDatabaseUser(
+  workspaceId: Types.ObjectId,
+  requestData: BrailInterfaces.CreateCustomerRequestData,
+  response: BrailInterfaces.CreateCustomerResponseData,
+  userType: 'individual' | 'business'
+): Partial<IntegrationUserAttributes> {
+  const baseData: Partial<IntegrationUserAttributes> = {
+    workspaceId: workspaceId,
+    provider: IntegrationProvider.Brail,
+    providerUserId: response.data.id,
+    userType: userType as IntegrationUserType,
+    email: response.data.email,
+    phone: response.data.phone,
+    country: response.data.countryCode,
+    isActive: true,
+    isDeleted: false,
+    createdAt: new Date(response.data.createdAt),
+    updatedAt: new Date(response.data.updatedAt),
+    raw: response
+  };
 
+  if (userType === 'individual') {
+    return {
+      ...baseData,
+      firstName: response.data.firstName,
+      lastName: response.data.lastName
+    };
+  } else {
+    // For business users, firstName contains the business name
+    return {
+      ...baseData,
+      businessName: response.data.firstName
+    };
+  }
+}
 /**
  * Maps unified user update data to Brail customer update format
  */
@@ -141,7 +178,7 @@ export function mapToBrailUserUpdate(data: Partial<UnifiedTypes.UnifiedUser>): B
 export function mapBrailUpdateToUnifiedResponse(response: BrailInterfaces.updateCustomerResponseData): UnifiedTypes.UnifiedUser {
   return {
     id: response.data.id,
-    provider: 'brails',
+    provider: IntegrationProvider.Brail,
     type: 'individual',
     firstName: response.data.firstName,
     lastName: response.data.lastName,
@@ -164,7 +201,7 @@ export function mapBrailUpdateBusinessToUnifiedResponse(
 ): UnifiedTypes.UnifiedUser {
   return {
     id: response.data.id,
-    provider: 'brails',
+    provider: IntegrationProvider.Brail,
     type: 'business',
     businessName: response.data.firstName, // Business name stored in firstName
     email: response.data.email,
@@ -176,4 +213,26 @@ export function mapBrailUpdateBusinessToUnifiedResponse(
     updatedAt: response.data.updatedAt,
     raw: response
   };
+}
+
+/**
+ * Extracts KYC data from Brail user response for creating/updating KYC table entries
+ */
+export function extractBrailKycData(
+  response: BrailInterfaces.CreateCustomerResponseData | BrailInterfaces.updateCustomerResponseData,
+  workspaceId: Types.ObjectId,
+  userId: Types.ObjectId
+): {
+  workspaceId: Types.ObjectId;
+  userId: Types.ObjectId;
+  provider: IntegrationProvider;
+  providerUserId: string;
+  kycStatus: IntegrationKycStatus;
+  lastUpdated: Date;
+  raw: any;
+} | null {
+  // Brail doesn't return KYC status in user creation/update responses
+  // Brail focuses on payments/transactions, not KYC verification
+  // Return null to indicate no KYC data available from this response
+  return null;
 }

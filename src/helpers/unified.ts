@@ -6,15 +6,43 @@ import * as HifiBridgeMappers from './mappers/hifi-bridge';
 import * as BrailMappers from './mappers/brail';
 import BrailIntegration from 'src/integrations/brail';
 import * as IntegrationUserRepo from '../database/repositories/integrations/user';
+import * as IntegrationKycRepo from '../database/repositories/integrations/kyc';
 import * as DatabaseMappers from './mappers/database';
-import { IntegrationProvider } from '../constants/integrations';
+import { IntegrationKycLevel, IntegrationKycStatus, IntegrationProvider, IntegrationUserType } from '../constants/integrations';
+import * as HifiBridgeInterfaces from '../interfaces/hifi-bridge';
+import * as GraphInterfaces from '../interfaces/graph';
+import { Types } from 'mongoose';
+import mongoose from 'mongoose';
+import * as IntegrationKycDocumentRepo from '../database/repositories/integrations/kyc-document';
 
 interface IProviderAdapter {
-  createUser(data: UnifiedTypes.CreateUserInput): Promise<UnifiedTypes.CreateUserResponse | UnifiedTypes.CreateBusinessResponse>;
+  createUser(
+    data: UnifiedTypes.CreateUserInput,
+    workspaceId: string
+  ): Promise<UnifiedTypes.CreateUserResponse | UnifiedTypes.CreateBusinessResponse>;
   getUser(userId: string, workspaceId: string): Promise<UnifiedTypes.UnifiedUser>;
   listUsers(workspaceId: string, filters?: any): Promise<UnifiedTypes.UnifiedUser[]>;
   updateUser(workspaceId: string, userId: string, data: Partial<UnifiedTypes.UnifiedUser>): Promise<UnifiedTypes.UnifiedUser>;
 
+  //Kyc
+  listAllKycStatuses(data: HifiBridgeInterfaces.ListAllKycStatusesRequestData): Promise<HifiBridgeInterfaces.KycStatusObject[]>;
+  retrieveKycInfo(userId: string): Promise<HifiBridgeInterfaces.RetrieveKycInfoResponse>;
+  retrieveKycStatus(userId: string): Promise<UnifiedTypes.KycStatus>;
+  retrieveKycRequirements(userId: string, rails: HifiBridgeInterfaces.RailsEnum): Promise<UnifiedTypes.KycRequirements>;
+  updateKyc(
+    userId: string,
+    data: HifiBridgeInterfaces.IndividualKycUpdate | HifiBridgeInterfaces.BusinessKycUpdate
+  ): Promise<HifiBridgeInterfaces.RetrieveKycInfoResponse>;
+  submitKyc(
+    userId: string,
+    data: HifiBridgeInterfaces.SubmitKycRequest | HifiBridgeInterfaces.BusinessKycUpdate
+  ): Promise<HifiBridgeInterfaces.SubmitKycResponse>;
+
+  upgradePersonKyc(
+    workspaceId: string,
+    userId: string,
+    data: GraphInterfaces.UpgradePersonKycRequestData
+  ): Promise<UnifiedTypes.UnifiedUser>;
   createAccount(userId: string, data: any): Promise<UnifiedTypes.UnifiedAccount>;
   getAccount(accountId: string): Promise<UnifiedTypes.UnifiedAccount>;
   listAccounts(userId: string): Promise<UnifiedTypes.UnifiedAccount[]>;
@@ -48,17 +76,29 @@ class HifiBridgeAdapter implements IProviderAdapter {
     this.hifiBridge = new HifiBridgeIntegration();
   }
 
-  async createUser(data: UnifiedTypes.CreateUserInput): Promise<UnifiedTypes.CreateUserResponse> {
+  async createUser(data: UnifiedTypes.CreateUserInput, workspaceId: string): Promise<UnifiedTypes.CreateUserResponse> {
     if (data.type === 'individual') {
-      // Create individual user
+      // Create individual x
       const requestData = HifiBridgeMappers.mapToHifiBridgeIndividualUser(data);
       const response = await this.hifiBridge.HifiBridgeRequests.createUser(requestData);
+      const databaseUserData = HifiBridgeMappers.mapHifiBridgeToDatabaseUser(workspaceId, requestData, response);
+      const databaseUser = await IntegrationUserRepo.createIntegrationUser(databaseUserData);
+      const createdUser = await IntegrationUserRepo.createIntegrationUser(databaseUser);
+      if (!createdUser) {
+        throw new Error('Failed to create business user in database');
+      }
       const unifiedResponse = HifiBridgeMappers.mapHifiBridgeIndividualToUnifiedResponse(response);
       return unifiedResponse;
     } else {
       // Create business user
       const requestData = HifiBridgeMappers.mapToHifiBridgeBusinessUser(data);
       const response = await this.hifiBridge.HifiBridgeRequests.createUser(requestData);
+      const databaseUserData = HifiBridgeMappers.mapHifiBridgeToDatabaseUser(workspaceId, requestData, response);
+      const databaseUser = await IntegrationUserRepo.createIntegrationUser(databaseUserData);
+      const createdUser = await IntegrationUserRepo.createIntegrationUser(databaseUser);
+      if (!createdUser) {
+        throw new Error('Failed to create business user in database');
+      }
       const unifiedResponse = HifiBridgeMappers.mapHifiBridgeBusinessToUnifiedResponse(response);
       return unifiedResponse;
     }
@@ -119,6 +159,49 @@ class HifiBridgeAdapter implements IProviderAdapter {
     }
 
     return DatabaseMappers.mapDatabaseUserToUnified(updatedUser);
+  }
+
+  //KYC
+  async listAllKycStatuses(
+    data: HifiBridgeInterfaces.ListAllKycStatusesRequestData
+  ): Promise<HifiBridgeInterfaces.KycStatusObject[]> {
+    const response = await this.hifiBridge.HifiBridgeRequests.listAllKycStatuses(data);
+    return response;
+  }
+  async retrieveKycInfo(userId: string): Promise<HifiBridgeInterfaces.RetrieveKycInfoResponse> {
+    const response = await this.hifiBridge.HifiBridgeRequests.retrieveKycInfo(userId);
+    return response;
+  }
+
+  async retrieveKycStatus(userId: string): Promise<UnifiedTypes.KycStatus> {
+    const response = await this.hifiBridge.HifiBridgeRequests.retrieveKycStatus(userId);
+    return response;
+  }
+
+  async retrieveKycRequirements(userId: string, rails: HifiBridgeInterfaces.RailsEnum): Promise<UnifiedTypes.KycRequirements> {
+    const response = await this.hifiBridge.HifiBridgeRequests.retrieveKycRequirements(userId, rails);
+    const unifiedResponse = HifiBridgeMappers.mapHifiBridgeKycRequirementsToUnifiedKycRequirements(response);
+    return unifiedResponse;
+  }
+
+  async updateKyc(
+    userId: string,
+    data: HifiBridgeInterfaces.IndividualKycUpdate | HifiBridgeInterfaces.BusinessKycUpdate
+  ): Promise<any> {
+    const response = await this.hifiBridge.HifiBridgeRequests.updateKyc(userId, data);
+  }
+
+  async submitKyc(userId: string, data: HifiBridgeInterfaces.SubmitKycRequest): Promise<HifiBridgeInterfaces.SubmitKycResponse> {
+    const response = await this.hifiBridge.HifiBridgeRequests.submitKyc(userId, data);
+    return response;
+  }
+
+  async upgradePersonKyc(
+    workspaceId: string,
+    userId: string,
+    data: GraphInterfaces.UpgradePersonKycRequestData
+  ): Promise<UnifiedTypes.UnifiedUser> {
+    throw new Error('HifiBridge does not support Upgrade Person Kyc functionality');
   }
 
   async createAccount(userId: string, data: any): Promise<UnifiedTypes.UnifiedAccount> {
@@ -214,7 +297,7 @@ class HifiBridgeAdapter implements IProviderAdapter {
       entityId,
       type: data.type,
       url: data.url,
-      status: 'pending',
+      status: UnifiedTypes.DocumentStatus.Pending,
       createdAt: new Date().toISOString()
     };
   }
@@ -236,16 +319,77 @@ class GraphAdapter implements IProviderAdapter {
   }
 
   async createUser(
-    data: UnifiedTypes.CreateUserInput
+    data: UnifiedTypes.CreateUserInput,
+    workspaceId: string
   ): Promise<UnifiedTypes.CreateUserResponse | UnifiedTypes.CreateBusinessResponse> {
     if (data.type === 'individual') {
       const requestData = GraphMappers.mapToGraphIndividualUser(data);
       const response = await this.graph.GraphRequests.createPerson(requestData);
-      return GraphMappers.mapGraphIndividualToUnifiedResponse(response);
+      const databaseUserData = GraphMappers.mapGraphToDatabaseUserAndKyc(requestData, response, new Types.ObjectId(workspaceId));
+      const session = await mongoose.startSession();
+      session.startTransaction();
+
+      try {
+        const createdUser = await IntegrationUserRepo.createIntegrationUser(databaseUserData.user, session);
+
+        if (databaseUserData.kyc) {
+          const kycDataWithUserId = {
+            ...databaseUserData.kyc,
+            userId: createdUser._id,
+            workspaceId: createdUser.workspaceId
+          };
+          await IntegrationKycRepo.createIntegrationKyc(kycDataWithUserId, session);
+        }
+
+        await session.commitTransaction();
+        return GraphMappers.mapGraphIndividualToUnifiedResponse(response);
+      } catch (error) {
+        await session.abortTransaction();
+        throw new Error('Failed to create individual user in database');
+      } finally {
+        session.endSession();
+      }
     } else {
       const requestData = GraphMappers.mapToGraphBusinessUser(data);
       const response = await this.graph.GraphRequests.createBusiness(requestData);
-      return GraphMappers.mapGraphBusinessToUnifiedResponse(response);
+      const databaseUserData = GraphMappers.mapGraphBusinessToDatabaseUserAndKyc(
+        requestData,
+        response,
+        new Types.ObjectId(workspaceId)
+      );
+      const session = await mongoose.startSession();
+      session.startTransaction();
+      try {
+        const createdUser = await IntegrationUserRepo.createIntegrationUser(databaseUserData.user, session);
+
+        if (databaseUserData.kyc) {
+          const kycDataWithUserId = {
+            ...databaseUserData.kyc,
+            userId: createdUser._id,
+            workspaceId: createdUser.workspaceId
+          };
+          await IntegrationKycRepo.createIntegrationKyc(kycDataWithUserId, session);
+        }
+
+        if (databaseUserData.kycDocuments && databaseUserData.kycDocuments.length > 0) {
+          for (const doc of databaseUserData.kycDocuments) {
+            const kycDocumentDataWithUserId = {
+              ...doc,
+              userId: createdUser._id,
+              workspaceId: createdUser.workspaceId
+            };
+            await IntegrationKycDocumentRepo.createIntegrationKycDocument(kycDocumentDataWithUserId, session);
+          }
+        }
+
+        await session.commitTransaction();
+        return GraphMappers.mapGraphBusinessToUnifiedResponse(response);
+      } catch (error) {
+        await session.abortTransaction();
+        throw new Error('Failed to create business user in database');
+      } finally {
+        session.endSession();
+      }
     }
   }
 
@@ -297,6 +441,109 @@ class GraphAdapter implements IProviderAdapter {
 
     const updatePayload = DatabaseMappers.parseUpdatePayload(data, unifiedResponse, existingUser);
     await IntegrationUserRepo.updateIntegrationUser(existingUser._id, updatePayload);
+
+    // Update or create KYC record if KYC data is present in response
+    const kycData = GraphMappers.extractGraphKycData(response, existingUser.workspaceId, existingUser._id);
+
+    if (kycData) {
+      const existingKyc = await IntegrationKycRepo.getIntegrationKycByUserAndProvider(
+        existingUser._id,
+        IntegrationProvider.Graph
+      );
+
+      if (existingKyc) {
+        await IntegrationKycRepo.updateIntegrationKyc(existingKyc._id, {
+          kycStatus: kycData.kycStatus,
+          kycLevel: kycData.kycLevel,
+          lastUpdated: kycData.lastUpdated,
+          raw: kycData.raw
+        });
+      } else {
+        await IntegrationKycRepo.createIntegrationKyc(kycData);
+      }
+    }
+
+    const updatedUser = await IntegrationUserRepo.getIntegrationUserById(existingUser._id);
+
+    if (!updatedUser) {
+      throw new Error(`Failed to retrieve updated user ${userId}`);
+    }
+
+    return DatabaseMappers.mapDatabaseUserToUnified(updatedUser);
+  }
+
+  listAllKycStatuses(data: HifiBridgeInterfaces.ListAllKycStatusesRequestData): Promise<HifiBridgeInterfaces.KycStatusObject[]> {
+    throw new Error('Graph does not provide list all KycStatus functionality');
+  }
+  retrieveKycInfo(userId: string): Promise<HifiBridgeInterfaces.RetrieveKycInfoResponse> {
+    throw new Error('Graph does not provide Retrieve KycInfo functionality');
+  }
+
+  retrieveKycStatus(userId: string): Promise<UnifiedTypes.KycStatus> {
+    throw new Error('Graph does not provide Retrieve KycStatus functionality');
+  }
+
+  async retrieveKycRequirements(userId: string, rails: HifiBridgeInterfaces.RailsEnum): Promise<UnifiedTypes.KycRequirements> {
+    throw new Error('Graph does not provide Retrieve KycRequirements functionality');
+  }
+
+  generateKycLink(
+    userId: HifiBridgeInterfaces.KycLinkForUserCreation | HifiBridgeInterfaces.KycLinkForUnlockingRails
+  ): Promise<string> {
+    throw new Error('Graph does not provide Generate KycLink functionality');
+  }
+
+  updateKyc(
+    userId: string,
+    data: HifiBridgeInterfaces.IndividualKycUpdate | HifiBridgeInterfaces.BusinessKycUpdate
+  ): Promise<HifiBridgeInterfaces.RetrieveKycInfoResponse> {
+    throw new Error('Graph does not provide Update Kyc functionality');
+  }
+  submitKyc(userId: string, data: HifiBridgeInterfaces.SubmitKycRequest): Promise<HifiBridgeInterfaces.SubmitKycResponse> {
+    throw new Error('Graph does not provide Submit Kyc functionality');
+  }
+
+  async upgradePersonKyc(
+    workspaceId: string,
+    userId: string,
+    data: GraphInterfaces.UpgradePersonKycRequestData
+  ): Promise<UnifiedTypes.UnifiedUser> {
+    const existingUser = await IntegrationUserRepo.getIntegrationUserByProvider(workspaceId, IntegrationProvider.Graph, userId);
+
+    if (!existingUser) {
+      throw new Error(`User ${userId} not found`);
+    }
+
+    const response = await this.graph.GraphRequests.upgradePersonKyc(userId, data, 'live');
+    const unifiedResponse = GraphMappers.mapGraphUpdateIndividualToUnifiedResponse(response);
+
+    // Update user record
+    const updatePayload = DatabaseMappers.parseUpdatePayload(response.data, unifiedResponse, existingUser);
+    await IntegrationUserRepo.updateIntegrationUser(existingUser._id, updatePayload);
+
+    // Update or create KYC record
+    const existingKyc = await IntegrationKycRepo.getIntegrationKycByUserAndProvider(existingUser._id, IntegrationProvider.Graph);
+
+    if (existingKyc) {
+      await IntegrationKycRepo.updateIntegrationKyc(existingKyc._id, {
+        kycStatus: response.data.kyc_status as IntegrationKycStatus,
+        kycLevel: response.data.kyc_level as IntegrationKycLevel,
+        lastUpdated: new Date(),
+        raw: response.data
+      });
+    } else {
+      await IntegrationKycRepo.createIntegrationKyc({
+        workspaceId: existingUser.workspaceId,
+        userId: existingUser._id,
+        provider: IntegrationProvider.Graph,
+        providerUserId: userId,
+        kycStatus: response.data.kyc_status as IntegrationKycStatus,
+        kycLevel: response.data.kyc_level as IntegrationKycLevel,
+        lastUpdated: new Date(),
+        raw: response.data
+      });
+    }
+
     const updatedUser = await IntegrationUserRepo.getIntegrationUserById(existingUser._id);
 
     if (!updatedUser) {
@@ -409,7 +656,7 @@ class GraphAdapter implements IProviderAdapter {
       entityId,
       type: data.type,
       url: data.url,
-      status: 'pending',
+      status: UnifiedTypes.DocumentStatus.Pending,
       createdAt: new Date().toISOString()
     };
   }
@@ -431,15 +678,36 @@ class BrailsAdapter implements IProviderAdapter {
     this.brail = new BrailIntegration();
   }
   async createUser(
-    data: UnifiedTypes.CreateUserInput
+    data: UnifiedTypes.CreateUserInput,
+    workspaceId: string
   ): Promise<UnifiedTypes.CreateUserResponse | UnifiedTypes.CreateBusinessResponse> {
     if (data.type === 'individual') {
       const requestData = BrailMappers.mapToBrailIndividualUser(data);
       const response = await this.brail.BrailRequests.createCustomer(requestData);
+      const databaseUserData = BrailMappers.mapBrailToDatabaseUser(
+        new Types.ObjectId(workspaceId),
+        requestData,
+        response,
+        'individual'
+      );
+      const databaseUser = await IntegrationUserRepo.createIntegrationUser(databaseUserData);
+      if (!databaseUser) {
+        throw new Error('Failed to create individual user in database');
+      }
       return BrailMappers.mapBrailIndividualToUnifiedResponse(response);
     } else {
       const requestData = BrailMappers.mapToBrailBusinessUser(data);
       const response = await this.brail.BrailRequests.createCustomer(requestData);
+      const databaseUserData = BrailMappers.mapBrailToDatabaseUser(
+        new Types.ObjectId(workspaceId),
+        requestData,
+        response,
+        'business'
+      );
+      const databaseUser = await IntegrationUserRepo.createIntegrationUser(databaseUserData);
+      if (!databaseUser) {
+        throw new Error('Failed to create business user in database');
+      }
       return BrailMappers.mapBrailBusinessToUnifiedResponse(response);
     }
   }
@@ -497,6 +765,39 @@ class BrailsAdapter implements IProviderAdapter {
     }
 
     return DatabaseMappers.mapDatabaseUserToUnified(updatedUser);
+  }
+
+  listAllKycStatuses(data: HifiBridgeInterfaces.ListAllKycStatusesRequestData): Promise<HifiBridgeInterfaces.KycStatusObject[]> {
+    throw new Error('Brails does not provide list all KycStatus functionality');
+  }
+  retrieveKycInfo(userId: string): Promise<HifiBridgeInterfaces.RetrieveKycInfoResponse> {
+    throw new Error('Brails does not provide Retrieve KycInfo functionality');
+  }
+  retrieveKycStatus(userId: string): Promise<UnifiedTypes.KycStatus> {
+    throw new Error('Brails does not provide Retrieve KycStatus functionality');
+  }
+
+  retrieveKycRequirements(userId: string, rails: HifiBridgeInterfaces.RailsEnum): Promise<UnifiedTypes.KycRequirements> {
+    throw new Error('Brails does not provide Retrieve KycRequirements functionality');
+  }
+
+  updateKyc(
+    userId: string,
+    data: HifiBridgeInterfaces.IndividualKycUpdate | HifiBridgeInterfaces.BusinessKycUpdate
+  ): Promise<HifiBridgeInterfaces.RetrieveKycInfoResponse> {
+    throw new Error('Brails does not provide Update Kyc functionality');
+  }
+
+  submitKyc(userId: string, data: HifiBridgeInterfaces.SubmitKycRequest): Promise<HifiBridgeInterfaces.SubmitKycResponse> {
+    throw new Error('Brails does not provide Submit Kyc functionality');
+  }
+
+  async upgradePersonKyc(
+    workspaceId: string,
+    userId: string,
+    data: GraphInterfaces.UpgradePersonKycRequestData
+  ): Promise<UnifiedTypes.UnifiedUser> {
+    throw new Error('Brails does not support Upgrade Person Kyc functionality');
   }
 
   async createAccount(userId: string, data: any): Promise<UnifiedTypes.UnifiedAccount> {
@@ -610,193 +911,194 @@ class BrailsAdapter implements IProviderAdapter {
 }
 
 // Main Unified Class
-export class UnifiedBankingAPI {
-  private adapters: Map<UnifiedTypes.ProviderType, IProviderAdapter> = new Map();
-  private activeProvider: UnifiedTypes.ProviderType = 'hifibridge';
+// export class UnifiedBankingAPI {
+//   private adapters: Map<UnifiedTypes.ProviderType, IProviderAdapter> = new Map();
+//   private activeProvider: UnifiedTypes.ProviderType = UnifiedTypes.ProviderType.HifiBridge;
 
-  constructor() {}
+//   constructor() {}
 
-  registerProvider(credentials: UnifiedTypes.ProviderCredentials): void {
-    const { provider } = credentials;
+//   registerProvider(credentials: UnifiedTypes.ProviderCredentials): void {
+//     const { provider } = credentials;
 
-    let adapter: IProviderAdapter;
-    switch (provider) {
-      case 'hifibridge':
-        adapter = new HifiBridgeAdapter();
-        break;
-      case 'graph':
-        adapter = new GraphAdapter();
-        break;
-      case 'brails':
-        adapter = new BrailsAdapter();
-        break;
-      default:
-        throw new Error(`Unknown provider: ${provider}`);
-    }
+//     let adapter: IProviderAdapter;
+//     switch (provider) {
+//       case 'hifibridge':
+//         adapter = new HifiBridgeAdapter();
+//         break;
+//       case 'graph':
+//         adapter = new GraphAdapter();
+//         break;
+//       case 'brails':
+//         adapter = new BrailsAdapter();
+//         break;
+//       default:
+//         throw new Error(`Unknown provider: ${provider}`);
+//     }
 
-    this.adapters.set(provider, adapter);
-  }
+//     this.adapters.set(provider as UnifiedTypes.ProviderType, adapter);
+//   }
 
-  setActiveProvider(provider: UnifiedTypes.ProviderType): void {
-    if (!this.adapters.has(provider)) {
-      throw new Error(`Provider ${provider} not registered`);
-    }
-    this.activeProvider = provider;
-  }
+//   setActiveProvider(provider: string): void {
+//     const providerKey = provider as UnifiedTypes.ProviderType;
+//     if (!this.adapters.has(providerKey)) {
+//       throw new Error(`Provider ${provider} not registered`);
+//     }
+//     this.activeProvider = providerKey;
+//   }
 
-  getActiveAdapter(): IProviderAdapter {
-    const adapter = this.adapters.get(this.activeProvider);
-    if (!adapter) {
-      throw new Error(`No adapter for provider: ${this.activeProvider}`);
-    }
-    return adapter;
-  }
+//   getActiveAdapter(): IProviderAdapter {
+//     const adapter = this.adapters.get(this.activeProvider);
+//     if (!adapter) {
+//       throw new Error(`No adapter for provider: ${this.activeProvider}`);
+//     }
+//     return adapter;
+//   }
 
-  // User Management
-  async createUser(data: any): Promise<UnifiedTypes.CreateUserResponse | UnifiedTypes.CreateBusinessResponse> {
-    return this.getActiveAdapter().createUser(data);
-  }
+//   // User Management
+//   // async createUser(data: any): Promise<UnifiedTypes.CreateUserResponse | UnifiedTypes.CreateBusinessResponse> {
+//   //   return this.getActiveAdapter().createUser(data);
+//   // }
 
-  async getUser(userId: string): Promise<UnifiedTypes.UnifiedUser> {
-    return this.getActiveAdapter().getUser(userId, ''); // workspaceId should be provided appropriately
-  }
+//   async getUser(userId: string): Promise<UnifiedTypes.UnifiedUser> {
+//     return this.getActiveAdapter().getUser(userId, ''); // workspaceId should be provided appropriately
+//   }
 
-  async listUsers(filters?: any): Promise<UnifiedTypes.UnifiedUser[]> {
-    return this.getActiveAdapter().listUsers(filters);
-  }
+//   async listUsers(filters?: any): Promise<UnifiedTypes.UnifiedUser[]> {
+//     return this.getActiveAdapter().listUsers(filters);
+//   }
 
-  async updateUser(userId: string, data: any): Promise<UnifiedTypes.UnifiedUser> {
-    return this.getActiveAdapter().updateUser('', userId, data);
-  }
+//   async updateUser(userId: string, data: any): Promise<UnifiedTypes.UnifiedUser> {
+//     return this.getActiveAdapter().updateUser('', userId, data);
+//   }
 
-  // Account Management
-  async createAccount(userId: string, data: any): Promise<UnifiedTypes.UnifiedAccount> {
-    return this.getActiveAdapter().createAccount(userId, data);
-  }
+//   // Account Management
+//   async createAccount(userId: string, data: any): Promise<UnifiedTypes.UnifiedAccount> {
+//     return this.getActiveAdapter().createAccount(userId, data);
+//   }
 
-  async getAccount(accountId: string): Promise<UnifiedTypes.UnifiedAccount> {
-    return this.getActiveAdapter().getAccount(accountId);
-  }
+//   async getAccount(accountId: string): Promise<UnifiedTypes.UnifiedAccount> {
+//     return this.getActiveAdapter().getAccount(accountId);
+//   }
 
-  async listAccounts(userId: string): Promise<UnifiedTypes.UnifiedAccount[]> {
-    return this.getActiveAdapter().listAccounts(userId);
-  }
+//   async listAccounts(userId: string): Promise<UnifiedTypes.UnifiedAccount[]> {
+//     return this.getActiveAdapter().listAccounts(userId);
+//   }
 
-  async deleteAccount(accountId: string): Promise<void> {
-    return this.getActiveAdapter().deleteAccount(accountId);
-  }
+//   async deleteAccount(accountId: string): Promise<void> {
+//     return this.getActiveAdapter().deleteAccount(accountId);
+//   }
 
-  // Card Management
-  async createCard(userId: string, data: any): Promise<UnifiedTypes.UnifiedCard> {
-    return this.getActiveAdapter().createCard(userId, data);
-  }
+//   // Card Management
+//   async createCard(userId: string, data: any): Promise<UnifiedTypes.UnifiedCard> {
+//     return this.getActiveAdapter().createCard(userId, data);
+//   }
 
-  async getCard(cardId: string): Promise<UnifiedTypes.UnifiedCard> {
-    return this.getActiveAdapter().getCard(cardId);
-  }
+//   async getCard(cardId: string): Promise<UnifiedTypes.UnifiedCard> {
+//     return this.getActiveAdapter().getCard(cardId);
+//   }
 
-  async listCards(userId: string): Promise<UnifiedTypes.UnifiedCard[]> {
-    return this.getActiveAdapter().listCards(userId);
-  }
+//   async listCards(userId: string): Promise<UnifiedTypes.UnifiedCard[]> {
+//     return this.getActiveAdapter().listCards(userId);
+//   }
 
-  async freezeCard(cardId: string): Promise<UnifiedTypes.UnifiedCard> {
-    return this.getActiveAdapter().freezeCard(cardId);
-  }
+//   async freezeCard(cardId: string): Promise<UnifiedTypes.UnifiedCard> {
+//     return this.getActiveAdapter().freezeCard(cardId);
+//   }
 
-  async unfreezeCard(cardId: string): Promise<UnifiedTypes.UnifiedCard> {
-    return this.getActiveAdapter().unfreezeCard(cardId);
-  }
+//   async unfreezeCard(cardId: string): Promise<UnifiedTypes.UnifiedCard> {
+//     return this.getActiveAdapter().unfreezeCard(cardId);
+//   }
 
-  async terminateCard(cardId: string): Promise<void> {
-    return this.getActiveAdapter().terminateCard(cardId);
-  }
+//   async terminateCard(cardId: string): Promise<void> {
+//     return this.getActiveAdapter().terminateCard(cardId);
+//   }
 
-  // Transaction Management
-  async addTransaction(data: any): Promise<UnifiedTypes.UnifiedTransaction> {
-    return this.getActiveAdapter().addTransaction(data);
-  }
+//   // Transaction Management
+//   async addTransaction(data: any): Promise<UnifiedTypes.UnifiedTransaction> {
+//     return this.getActiveAdapter().addTransaction(data);
+//   }
 
-  async getTransaction(transactionId: string): Promise<UnifiedTypes.UnifiedTransaction> {
-    return this.getActiveAdapter().getTransaction(transactionId);
-  }
+//   async getTransaction(transactionId: string): Promise<UnifiedTypes.UnifiedTransaction> {
+//     return this.getActiveAdapter().getTransaction(transactionId);
+//   }
 
-  async listTransactions(filters?: any): Promise<UnifiedTypes.UnifiedTransaction[]> {
-    return this.getActiveAdapter().listTransactions(filters);
-  }
+//   async listTransactions(filters?: any): Promise<UnifiedTypes.UnifiedTransaction[]> {
+//     return this.getActiveAdapter().listTransactions(filters);
+//   }
 
-  // Beneficiary Management
-  async addBeneficiary(data: any): Promise<UnifiedTypes.UnifiedBeneficiary> {
-    return this.getActiveAdapter().addBeneficiary(data);
-  }
+//   // Beneficiary Management
+//   async addBeneficiary(data: any): Promise<UnifiedTypes.UnifiedBeneficiary> {
+//     return this.getActiveAdapter().addBeneficiary(data);
+//   }
 
-  async getBeneficiary(beneficiaryId: string): Promise<UnifiedTypes.UnifiedBeneficiary> {
-    return this.getActiveAdapter().getBeneficiary(beneficiaryId);
-  }
+//   async getBeneficiary(beneficiaryId: string): Promise<UnifiedTypes.UnifiedBeneficiary> {
+//     return this.getActiveAdapter().getBeneficiary(beneficiaryId);
+//   }
 
-  async listBeneficiaries(): Promise<UnifiedTypes.UnifiedBeneficiary[]> {
-    return this.getActiveAdapter().listBeneficiaries();
-  }
+//   async listBeneficiaries(): Promise<UnifiedTypes.UnifiedBeneficiary[]> {
+//     return this.getActiveAdapter().listBeneficiaries();
+//   }
 
-  // Document Management
-  async addDocument(entityId: string, data: any): Promise<UnifiedTypes.UnifiedDocument> {
-    return this.getActiveAdapter().addDocument(entityId, data);
-  }
+//   // Document Management
+//   async addDocument(entityId: string, data: any): Promise<UnifiedTypes.UnifiedDocument> {
+//     return this.getActiveAdapter().addDocument(entityId, data);
+//   }
 
-  async getDocument(documentId: string): Promise<UnifiedTypes.UnifiedDocument> {
-    return this.getActiveAdapter().getDocument(documentId);
-  }
+//   async getDocument(documentId: string): Promise<UnifiedTypes.UnifiedDocument> {
+//     return this.getActiveAdapter().getDocument(documentId);
+//   }
 
-  async listDocuments(entityId: string): Promise<UnifiedTypes.UnifiedDocument[]> {
-    return this.getActiveAdapter().listDocuments(entityId);
-  }
-}
+//   async listDocuments(entityId: string): Promise<UnifiedTypes.UnifiedDocument[]> {
+//     return this.getActiveAdapter().listDocuments(entityId);
+//   }
+// }
 
-// Usage Example
-async function exampleUsage() {
-  const api = new UnifiedBankingAPI();
+// // Usage Example
+// async function exampleUsage() {
+//   const api = new UnifiedBankingAPI();
 
-  // Register providers
-  api.registerProvider({
-    provider: 'hifibridge',
-    baseUrl: 'https://api.hifibridge.com',
-    apiKey: 'hifi_key_xxx'
-  });
+//   // Register providers
+//   api.registerProvider({
+//     provider: 'hifibridge',
+//     baseUrl: 'https://api.hifibridge.com',
+//     apiKey: 'hifi_key_xxx'
+//   });
 
-  api.registerProvider({
-    provider: 'graph',
-    baseUrl: 'https://api.usegraph.com',
-    secretKey: 'graph_secret_xxx'
-  });
+//   api.registerProvider({
+//     provider: 'graph',
+//     baseUrl: 'https://api.usegraph.com',
+//     secretKey: 'graph_secret_xxx'
+//   });
 
-  api.registerProvider({
-    provider: 'brails',
-    baseUrl: 'https://api.brails.com',
-    secretKey: 'brails_secret_xxx'
-  });
+//   api.registerProvider({
+//     provider: 'brails',
+//     baseUrl: 'https://api.brails.com',
+//     secretKey: 'brails_secret_xxx'
+//   });
 
-  // Use HifiBridge
-  api.setActiveProvider('hifibridge');
-  const user = await api.createUser({
-    firstName: 'John',
-    lastName: 'Doe',
-    email: 'john@example.com',
-    type: 'individual'
-  });
-  console.log('Created user:', user);
+//   // Use HifiBridge
+//   api.setActiveProvider('hifibridge');
+//   const user = await api.createUser({
+//     firstName: 'John',
+//     lastName: 'Doe',
+//     email: 'john@example.com',
+//     type: 'individual'
+//   });
+//   console.log('Created user:', user);
 
-  // Switch to Graph for cards
-  api.setActiveProvider('graph');
-  const card = await api.createCard(user.id, {
-    cardNumber: '4111111111111111',
-    funding_amount: 1000
-  });
-  console.log('Created card:', card);
+//   // Switch to Graph for cards
+//   api.setActiveProvider('graph');
+//   const card = await api.createCard(user.id, {
+//     cardNumber: '4111111111111111',
+//     funding_amount: 1000
+//   });
+//   console.log('Created card:', card);
 
-  // Switch to Brails
-  api.setActiveProvider('brails');
-  const account = await api.createAccount(user.id, {
-    accountNumber: '1234567890',
-    currency: 'USD'
-  });
-  console.log('Created account:', account);
-}
+//   // Switch to Brails
+//   api.setActiveProvider('brails');
+//   const account = await api.createAccount(user.id, {
+//     accountNumber: '1234567890',
+//     currency: 'USD'
+//   });
+//   console.log('Created account:', account);
+// }
