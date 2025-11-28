@@ -136,7 +136,7 @@ export interface GetSupportedCountriesResponseData {
     dialCode: string;
     paymentMethods: string[];
     currencies: string[];
-  };
+  }[];
 }
 
 export interface GetCountryRequirementsData {

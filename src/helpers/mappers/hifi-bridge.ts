@@ -1,11 +1,16 @@
 import * as UnifiedTypes from '../../interfaces/unified';
 import * as HifiBridgeInterfaces from '../../interfaces/hifi-bridge';
 import { IntegrationUserAttributes } from '../../database/models/integrations/user';
+import { IntegrationKycDocumentAttributes } from '../../database/models/integrations/kyc-document';
 import {
   IntegrationProvider,
   IntegrationKycStatus,
   IntegrationKycLevel,
-  IntegrationUserType
+  IntegrationUserType,
+  IntegrationKycDocumentType,
+  IntegrationKycDocumentSubType,
+  IntegrationKycDocumentStatus,
+  IntegrationKycDocumentEntityType
 } from '../../constants/integrations';
 import { Types } from 'mongoose';
 
@@ -398,4 +403,110 @@ export function mapHifiBridgeToDatabaseUser(
       })
     };
   }
+}
+
+/**
+ * Maps unified CreateDocumentInput to HiFi Bridge DocumentAdd format
+ */
+export function mapToHifiBridgeDocument(data: UnifiedTypes.CreateDocumentInput): HifiBridgeInterfaces.DocumentAdd {
+  // Map document type - HiFi Bridge has specific enum values
+  const type = data.type.toUpperCase() as HifiBridgeInterfaces.DocumentType;
+
+  // Map subType - HiFi Bridge uses specific enum
+  let subType: HifiBridgeInterfaces.DocumentSubType = 'SINGLE_SIDE';
+  if (data.subType) {
+    const subTypeLower = data.subType.toLowerCase();
+    if (subTypeLower === 'front' || subTypeLower === 'front_side') {
+      subType = 'FRONT_SIDE';
+    } else if (subTypeLower === 'back' || subTypeLower === 'back_side') {
+      subType = 'BACK_SIDE';
+    }
+  }
+
+  return {
+    type,
+    subType,
+    issuedCountry: data.issuingCountry || '',
+    issuedDate: data.issueDate,
+    expiryDate: data.expiryDate,
+    number: data.documentNumber,
+    description: data.description,
+    url: data.url,
+    fileId: data.fileId,
+    uboId: data.uboId
+  };
+}
+
+/**
+ * Maps HiFi Bridge DocumentObject response to UnifiedDocument
+ */
+export function mapHifiBridgeDocumentToUnified(doc: HifiBridgeInterfaces.DocumentObject): UnifiedTypes.UnifiedDocument {
+  return {
+    id: doc.fileId || `doc_${Date.now()}`,
+    provider: 'hifibridge' as UnifiedTypes.ProviderType,
+    entityId: doc.uboId || '',
+    entityType: doc.uboId ? 'ubo' : 'person',
+    type: doc.type || 'OTHER',
+    subType: doc.subType,
+    url: doc.url,
+    fileId: doc.fileId,
+    documentNumber: doc.number,
+    issuingCountry: doc.issuedCountry,
+    issueDate: doc.issuedDate,
+    expiryDate: doc.expiryDate,
+    status: UnifiedTypes.DocumentStatus.Pending,
+    createdAt: new Date().toISOString(),
+    raw: doc
+  };
+}
+
+/**
+ * Maps HiFi Bridge DocumentObject to database IntegrationKycDocument format
+ */
+export function mapHifiBridgeToDatabaseKycDocument(
+  doc: HifiBridgeInterfaces.DocumentObject,
+  workspaceId: Types.ObjectId,
+  integrationUserId: Types.ObjectId
+): Partial<IntegrationKycDocumentAttributes> {
+  // Map document type from HiFi Bridge to our enum
+  const documentType = (doc.type?.toUpperCase() || 'OTHER') as IntegrationKycDocumentType;
+
+  // Map subType
+  let documentSubType: IntegrationKycDocumentSubType | undefined;
+  if (doc.subType) {
+    const subTypeLower = doc.subType.toLowerCase();
+    if (subTypeLower === 'front_side' || subTypeLower === 'front') {
+      documentSubType = IntegrationKycDocumentSubType.Front;
+    } else if (subTypeLower === 'back_side' || subTypeLower === 'back') {
+      documentSubType = IntegrationKycDocumentSubType.Back;
+    } else if (subTypeLower === 'single_side' || subTypeLower === 'single') {
+      documentSubType = IntegrationKycDocumentSubType.Single;
+    }
+  }
+
+  // Map entity type
+  let entityType: IntegrationKycDocumentEntityType | undefined;
+  if (doc.uboId) {
+    entityType = IntegrationKycDocumentEntityType.Ubo;
+  }
+
+  return {
+    workspaceId,
+    integrationUserId,
+    provider: IntegrationProvider.HifiBridge,
+    providerDocumentId: doc.fileId || `hifi_doc_${Date.now()}`,
+    documentType,
+    documentSubType,
+    entityType,
+    entityId: doc.uboId,
+    documentNumber: doc.number,
+    issuingCountry: doc.issuedCountry,
+    issueDate: doc.issuedDate,
+    expiryDate: doc.expiryDate,
+    fileUrl: doc.url,
+    status: IntegrationKycDocumentStatus.Pending,
+    isActive: true,
+    isDeleted: false,
+    raw: doc
+  };
 }

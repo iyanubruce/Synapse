@@ -13,9 +13,16 @@ export interface IntegrationKycAttributes extends Document {
   kycLevel?: IntegrationKycLevel;
   verificationStatus?: string;
 
+  // ID Verification fields (from Graph PersonRecord)
   idType?: string;
   idNumber?: string;
   idCountry?: string;
+  idUpload?: string;
+  idUploadType?: string;
+
+  // Bank ID verification (from Graph PersonRecord)
+  bankIdNumber?: string;
+  bankIdType?: string;
 
   // Rails (for HiFi Bridge)
   rails?: string[];
@@ -104,6 +111,10 @@ const integrationKycSchema = new Schema<IntegrationKycAttributes>(
     idType: String,
     idNumber: String,
     idCountry: String,
+    idUpload: String,
+    idUploadType: String,
+    bankIdNumber: String,
+    bankIdType: String,
     verificationStatus: String,
     rails: [String],
     submittedAt: Date,

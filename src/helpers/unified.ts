@@ -8,12 +8,20 @@ import BrailIntegration from 'src/integrations/brail';
 import * as IntegrationUserRepo from '../database/repositories/integrations/user';
 import * as IntegrationKycRepo from '../database/repositories/integrations/kyc';
 import * as DatabaseMappers from './mappers/database';
-import { IntegrationKycLevel, IntegrationKycStatus, IntegrationProvider, IntegrationUserType } from '../constants/integrations';
+import {
+  IntegrationKycLevel,
+  IntegrationKycStatus,
+  IntegrationProvider,
+  IntegrationUserType,
+  IntegrationKycDocumentStatus
+} from '../constants/integrations';
 import * as HifiBridgeInterfaces from '../interfaces/hifi-bridge';
 import * as GraphInterfaces from '../interfaces/graph';
 import { Types } from 'mongoose';
 import mongoose from 'mongoose';
 import * as IntegrationKycDocumentRepo from '../database/repositories/integrations/kyc-document';
+import { IntegrationKycAttributes } from '../database/models/integrations/kyc';
+import * as BrailInterfaces from '../interfaces/brail';
 
 interface IProviderAdapter {
   createUser(
@@ -43,6 +51,19 @@ interface IProviderAdapter {
     userId: string,
     data: GraphInterfaces.UpgradePersonKycRequestData
   ): Promise<UnifiedTypes.UnifiedUser>;
+
+  getSupportedCountries(): Promise<BrailInterfaces.GetSupportedCountriesResponseData>;
+  getCountryRequirements(countryCode: string): Promise<BrailInterfaces.GetCountryRequirementsResponseData>;
+
+  //DOCUMENTS & BENEFICIAL OWNERS
+  listAllDocuments(entityId: string): Promise<UnifiedTypes.UnifiedDocument[]>;
+  retrieveDocument(documentId: string, entityId: string): Promise<UnifiedTypes.UnifiedDocument>;
+  createDocument(
+    workspaceId: string,
+    entityId: string,
+    data: UnifiedTypes.CreateDocumentInput
+  ): Promise<UnifiedTypes.UnifiedDocument>;
+
   createAccount(userId: string, data: any): Promise<UnifiedTypes.UnifiedAccount>;
   getAccount(accountId: string): Promise<UnifiedTypes.UnifiedAccount>;
   listAccounts(userId: string): Promise<UnifiedTypes.UnifiedAccount[]>;
@@ -202,6 +223,66 @@ class HifiBridgeAdapter implements IProviderAdapter {
     data: GraphInterfaces.UpgradePersonKycRequestData
   ): Promise<UnifiedTypes.UnifiedUser> {
     throw new Error('HifiBridge does not support Upgrade Person Kyc functionality');
+  }
+
+  getSupportedCountries(): Promise<BrailInterfaces.GetSupportedCountriesResponseData> {
+    throw new Error('HifiBridge does not support Get Supported Countries functionality');
+  }
+  getCountryRequirements(countryCode: string): Promise<BrailInterfaces.GetCountryRequirementsResponseData> {
+    throw new Error('HifiBridge does not support Get Country Requirements functionality');
+  }
+
+  ///DOCUMENTS & BENEFICIAL OWNERS
+  async listAllDocuments(entityId: string): Promise<UnifiedTypes.UnifiedDocument[]> {
+    const existingUser = await IntegrationUserRepo.getIntegrationUserById(new Types.ObjectId(entityId));
+    if (!existingUser) {
+      throw new Error(`User ${entityId} not found`);
+    }
+
+    const userDocuments = await IntegrationKycDocumentRepo.getIntegrationKycDocumentsByUser(existingUser._id);
+    if (!userDocuments || userDocuments.length === 0) {
+      return [];
+    }
+    return userDocuments.map((doc) => DatabaseMappers.mapDatabaseDocumentToUnified(doc));
+  }
+
+  async retrieveDocument(documentId: string, entityId: string): Promise<UnifiedTypes.UnifiedDocument> {
+    const existingUser = await IntegrationUserRepo.getIntegrationUserById(new Types.ObjectId(entityId));
+    if (!existingUser) {
+      throw new Error(`User ${entityId} not found`);
+    }
+
+    const document = await IntegrationKycDocumentRepo.getIntegrationKycDocumentById(new Types.ObjectId(documentId));
+    if (!document) {
+      throw new Error(`Document ${documentId} not found`);
+    }
+
+    return DatabaseMappers.mapDatabaseDocumentToUnified(document);
+  }
+
+  async createDocument(
+    workspaceId: string,
+    entityId: string,
+    data: UnifiedTypes.CreateDocumentInput
+  ): Promise<UnifiedTypes.UnifiedDocument> {
+    const existingUser = await IntegrationUserRepo.getIntegrationUserById(new Types.ObjectId(entityId));
+    if (!existingUser || existingUser?.workspaceId.toString() !== workspaceId) {
+      throw new Error(`User ${entityId} not found`);
+    }
+    const requestData = HifiBridgeMappers.mapToHifiBridgeDocument(data);
+    const response = await this.hifiBridge.HifiBridgeRequests.addDocuments(existingUser.providerUserId, [requestData]);
+
+    // Save to database
+    const databaseDocumentData = HifiBridgeMappers.mapHifiBridgeToDatabaseKycDocument(
+      response.data[0],
+      existingUser.workspaceId,
+      existingUser._id
+    );
+    const document = await IntegrationKycDocumentRepo.createIntegrationKycDocument(databaseDocumentData);
+    if (!document) {
+      throw new Error('Failed to create document in database');
+    }
+    return DatabaseMappers.mapDatabaseDocumentToUnified(document);
   }
 
   async createAccount(userId: string, data: any): Promise<UnifiedTypes.UnifiedAccount> {
@@ -515,33 +596,43 @@ class GraphAdapter implements IProviderAdapter {
     }
 
     const response = await this.graph.GraphRequests.upgradePersonKyc(userId, data, 'live');
-    const unifiedResponse = GraphMappers.mapGraphUpdateIndividualToUnifiedResponse(response);
 
-    // Update user record
-    const updatePayload = DatabaseMappers.parseUpdatePayload(response.data, unifiedResponse, existingUser);
-    await IntegrationUserRepo.updateIntegrationUser(existingUser._id, updatePayload);
-
-    // Update or create KYC record
     const existingKyc = await IntegrationKycRepo.getIntegrationKycByUserAndProvider(existingUser._id, IntegrationProvider.Graph);
-
+    let kyc: IntegrationKycAttributes | null;
     if (existingKyc) {
-      await IntegrationKycRepo.updateIntegrationKyc(existingKyc._id, {
+      const updatedKyc = await IntegrationKycRepo.updateIntegrationKyc(existingKyc._id, {
+        idType: response.data.id_type,
+        idCountry: response.data.id_country,
+        idNumber: response.data.id_number,
+        idUpload: response.data.id_upload,
+        idUploadType: response.data.id_upload_type,
+        bankIdNumber: response.data.bank_id_number,
+        bankIdType: response.data.bank_id_type,
         kycStatus: response.data.kyc_status as IntegrationKycStatus,
         kycLevel: response.data.kyc_level as IntegrationKycLevel,
         lastUpdated: new Date(),
         raw: response.data
       });
+      kyc = updatedKyc;
     } else {
-      await IntegrationKycRepo.createIntegrationKyc({
+      const createdKyc = await IntegrationKycRepo.createIntegrationKyc({
         workspaceId: existingUser.workspaceId,
         userId: existingUser._id,
         provider: IntegrationProvider.Graph,
         providerUserId: userId,
+        idType: response.data.id_type,
+        idCountry: response.data.id_country,
+        idNumber: response.data.id_number,
+        idUpload: response.data.id_upload,
+        idUploadType: response.data.id_upload_type,
+        bankIdNumber: response.data.bank_id_number,
+        bankIdType: response.data.bank_id_type,
         kycStatus: response.data.kyc_status as IntegrationKycStatus,
         kycLevel: response.data.kyc_level as IntegrationKycLevel,
         lastUpdated: new Date(),
         raw: response.data
       });
+      kyc = createdKyc;
     }
 
     const updatedUser = await IntegrationUserRepo.getIntegrationUserById(existingUser._id);
@@ -550,7 +641,68 @@ class GraphAdapter implements IProviderAdapter {
       throw new Error(`Failed to retrieve updated user ${userId}`);
     }
 
-    return DatabaseMappers.mapDatabaseUserToUnified(updatedUser);
+    return DatabaseMappers.mapDatabaseUserToUnifiedKyc(updatedUser, kyc);
+  }
+
+  getSupportedCountries(): Promise<BrailInterfaces.GetSupportedCountriesResponseData> {
+    throw new Error('Graph does not support Get Supported Countries functionality');
+  }
+  getCountryRequirements(countryCode: string): Promise<BrailInterfaces.GetCountryRequirementsResponseData> {
+    throw new Error('Graph does not support Get Country Requirements functionality');
+  }
+  // DOCUMENTS & BENEFICIAL OWNERS
+  async listAllDocuments(entityId: string): Promise<UnifiedTypes.UnifiedDocument[]> {
+    const existingUser = await IntegrationUserRepo.getIntegrationUserById(new Types.ObjectId(entityId));
+    if (!existingUser) {
+      throw new Error(`User ${entityId} not found`);
+    }
+
+    const userDocuments = await IntegrationKycDocumentRepo.getIntegrationKycDocumentsByUser(existingUser._id);
+    if (!userDocuments || userDocuments.length === 0) {
+      return [];
+    }
+    return userDocuments.map((doc) => DatabaseMappers.mapDatabaseDocumentToUnified(doc));
+  }
+
+  async retrieveDocument(documentId: string, entityId: string): Promise<UnifiedTypes.UnifiedDocument> {
+    const existingUser = await IntegrationUserRepo.getIntegrationUserById(new Types.ObjectId(entityId));
+    if (!existingUser) {
+      throw new Error(`User ${entityId} not found`);
+    }
+
+    const document = await IntegrationKycDocumentRepo.getIntegrationKycDocumentById(new Types.ObjectId(documentId));
+    if (!document) {
+      throw new Error(`Document ${documentId} not found`);
+    }
+
+    return DatabaseMappers.mapDatabaseDocumentToUnified(document);
+  }
+
+  async createDocument(
+    workspaceId: string,
+    entityId: string,
+    data: UnifiedTypes.CreateDocumentInput
+  ): Promise<UnifiedTypes.UnifiedDocument> {
+    const existingUser = await IntegrationUserRepo.getIntegrationUserById(new Types.ObjectId(entityId));
+    if (!existingUser || existingUser?.workspaceId.toString() !== workspaceId) {
+      throw new Error(`User ${entityId} not found`);
+    }
+    const requestData = GraphMappers.mapToGraphDocument(data);
+    const response = await this.graph.GraphRequests.createDocument(requestData);
+
+    // Save to database
+    const databaseDocumentData = GraphMappers.mapGraphToDatabaseKycDocument(
+      response.data,
+      existingUser.workspaceId,
+      existingUser._id,
+      data
+    );
+    const document = await IntegrationKycDocumentRepo.createIntegrationKycDocument(databaseDocumentData);
+    if (!document) {
+      throw new Error('Failed to create document in database');
+    }
+
+    return DatabaseMappers.mapDatabaseDocumentToUnified(document);
   }
 
   async createAccount(userId: string, data: any): Promise<UnifiedTypes.UnifiedAccount> {
@@ -792,12 +944,38 @@ class BrailsAdapter implements IProviderAdapter {
     throw new Error('Brails does not provide Submit Kyc functionality');
   }
 
+  async getSupportedCountries(): Promise<BrailInterfaces.GetSupportedCountriesResponseData> {
+    const response = await this.brail.BrailRequests.getSupportedCountries();
+    return response;
+  }
+
+  async getCountryRequirements(countryCode: string): Promise<BrailInterfaces.GetCountryRequirementsResponseData> {
+    const response = await this.brail.BrailRequests.getCountryRequirements(countryCode);
+    return response;
+  }
+
   async upgradePersonKyc(
     workspaceId: string,
     userId: string,
     data: GraphInterfaces.UpgradePersonKycRequestData
   ): Promise<UnifiedTypes.UnifiedUser> {
     throw new Error('Brails does not support Upgrade Person Kyc functionality');
+  }
+
+  async listAllDocuments(entityId: string): Promise<UnifiedTypes.UnifiedDocument[]> {
+    throw new Error('Brails does not support documents');
+  }
+
+  async retrieveDocument(documentId: string, entityId: string): Promise<UnifiedTypes.UnifiedDocument> {
+    throw new Error('Brails does not support documents');
+  }
+
+  async createDocument(
+    workspaceId: string,
+    entityId: string,
+    data: UnifiedTypes.CreateDocumentInput
+  ): Promise<UnifiedTypes.UnifiedDocument> {
+    throw new Error('Brails does not support document uploads');
   }
 
   async createAccount(userId: string, data: any): Promise<UnifiedTypes.UnifiedAccount> {

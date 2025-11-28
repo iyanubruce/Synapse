@@ -432,6 +432,14 @@ export interface UnifiedUser {
   idLevel?: string;
   bankIdNumber?: string; // Graph: BVN for Nigeria
 
+  // KYC-related fields (when KYC data is embedded)
+  kycStatus?: string;
+  kycLevel?: string;
+  verificationStatus?: string;
+  idUpload?: string;
+  idUploadType?: string;
+  bankIdType?: string;
+
   // User status (not KYC status)
   status?: string;
 
@@ -545,13 +553,51 @@ export interface UnifiedBeneficiary {
   status: 'active' | 'inactive' | AccountStatus;
 }
 
+export interface CreateDocumentInput {
+  entityId: string;
+  entityType: 'person' | 'business' | 'ubo';
+  type: string;
+  subType?: string;
+  url?: string;
+  fileId?: string;
+  fileName?: string;
+  issuingCountry?: string;
+  issueDate?: string;
+  expiryDate?: string;
+  documentNumber?: string;
+  description?: string;
+  uboId?: string;
+}
+
 export interface UnifiedDocument {
   id: string;
+  provider?: ProviderType;
   entityId: string;
+  entityType?: 'person' | 'business' | 'ubo';
   type: string;
-  url: string;
+  subType?: string;
+  category?: string;
+  fileName?: string;
+  fileUrl?: string;
+  fileId?: string;
+  fileSize?: number;
+  mimeType?: string;
+  url?: string;
   status: DocumentStatus;
+  verificationStatus?: string;
+  verificationNotes?: string;
+  documentNumber?: string;
+  issuingCountry?: string;
+  issuingAuthority?: string;
+  issueDate?: string;
+  expiryDate?: string;
+  extractedData?: Record<string, any>;
+  uploadedAt?: string;
+  submittedAt?: string;
+  verifiedAt?: string;
   createdAt: string;
+  updatedAt?: string;
+  raw?: any;
 }
 
 export interface ProviderCredentials {

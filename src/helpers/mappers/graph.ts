@@ -4,7 +4,8 @@ import {
   IntegrationProvider,
   IntegrationKycStatus,
   IntegrationKycLevel,
-  IntegrationUserType
+  IntegrationUserType,
+  IntegrationKycDocumentStatus
 } from '../../constants/integrations';
 import { Types } from 'mongoose';
 import { IntegrationUserAttributes } from '../../database/models/integrations/user';
@@ -589,5 +590,84 @@ export function extractGraphKycData(
     kycLevel: data.kyc_level ? levelMap[data.kyc_level] : undefined,
     lastUpdated: new Date(),
     raw: response
+  };
+}
+
+/**
+ * Maps unified CreateDocumentInput to Graph CreateDocumentRequestData format
+ */
+export function mapToGraphDocument(data: UnifiedTypes.CreateDocumentInput): GraphInterfaces.CreateDocumentRequestData {
+  // Validate required fields
+  if (!data.url) {
+    throw new Error('Document URL is required for Graph');
+  }
+
+  const requestData: GraphInterfaces.CreateDocumentRequestData = {
+    entity_type: data.entityType === 'ubo' ? 'business' : data.entityType,
+    type: data.type,
+    url: data.url
+  };
+
+  // Add entity ID based on type
+  if (data.entityType === 'person') {
+    requestData.person_id = data.entityId;
+  } else if (data.entityType === 'business' || data.entityType === 'ubo') {
+    requestData.business_id = data.entityId;
+  }
+
+  // Add optional fields
+  if (data.issueDate) {
+    requestData.issuance_date = data.issueDate;
+  }
+  if (data.expiryDate) {
+    requestData.expiry_date = data.expiryDate;
+  }
+
+  return requestData;
+}
+
+/**
+ * Maps Graph Document response to UnifiedDocument
+ */
+export function mapGraphDocumentToUnified(doc: GraphInterfaces.Document): UnifiedTypes.UnifiedDocument {
+  return {
+    id: doc.id,
+    provider: 'graph' as UnifiedTypes.ProviderType,
+    entityId: doc.person_id || doc.business_id || '',
+    entityType: doc.entity_type as 'person' | 'business',
+    type: doc.type,
+    url: doc.url,
+    issueDate: doc.issuance_date,
+    expiryDate: doc.expiry_date,
+    status: UnifiedTypes.DocumentStatus.Pending,
+    createdAt: new Date().toISOString(),
+    raw: doc
+  };
+}
+
+/**
+ * Maps Graph Document response to database KYC document format
+ */
+export function mapGraphToDatabaseKycDocument(
+  doc: GraphInterfaces.Document,
+  workspaceId: Types.ObjectId,
+  integrationUserId: Types.ObjectId,
+  data: UnifiedTypes.CreateDocumentInput
+): Partial<IntegrationKycDocumentAttributes> {
+  return {
+    workspaceId,
+    integrationUserId,
+    provider: IntegrationProvider.Graph,
+    providerDocumentId: doc.id,
+    documentType: data.type as any,
+    entityType: data.entityType as any,
+    entityId: data.entityId,
+    fileUrl: data.url,
+    issueDate: data.issueDate,
+    expiryDate: data.expiryDate,
+    status: IntegrationKycDocumentStatus.Pending,
+    isActive: true,
+    isDeleted: false,
+    raw: doc
   };
 }
