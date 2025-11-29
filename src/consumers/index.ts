@@ -18,7 +18,8 @@ export const startConsumers = async () => {
     logger.info('All consumers started successfully.');
   } catch (error) {
     // Sentry.captureException(`Error starting consumers => ${JSON.stringify(error)}`);
-    logger.error('Error starting consumers => ', error);
+    const errorMessage = error instanceof Error ? error.message : String(error);
+    logger.error('Error starting consumers => ', errorMessage);
   }
 };
 
