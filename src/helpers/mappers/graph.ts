@@ -671,3 +671,162 @@ export function mapGraphToDatabaseKycDocument(
     raw: doc
   };
 }
+
+/**
+ * Maps unified UBO data to Graph CreateUboRequestData format
+ * Note: Graph UBO structure is simpler - only requires person_id and share
+ */
+export function mapToGraphUbo(data: UnifiedTypes.UnifiedUbo): GraphInterfaces.CreateUboRequestData {
+  // Validate required fields
+  if (!data.personId) {
+    throw new Error('personId is required for Graph UBO creation');
+  }
+
+  if (data.share === undefined || data.share === null) {
+    throw new Error('share (ownership percentage) is required for Graph UBO creation');
+  }
+
+  return {
+    person_id: data.personId,
+    share: data.share
+  };
+}
+
+/**
+ * Maps Graph UBO response and person data to database beneficial owner format
+ * Stores ALL data from Graph UBO and associated person record
+ */
+export function mapGraphToDatabaseUbo(
+  ubo: GraphInterfaces.Ubo,
+  personData: GraphInterfaces.PersonRecord | null,
+  workspaceId: Types.ObjectId,
+  integrationUserId: Types.ObjectId
+): Partial<import('../../database/models/integrations/beneficial-owner').IntegrationBeneficialOwnerAttributes> {
+  // Generate a unique provider UBO ID
+  const providerUboId = `graph_ubo_${ubo.id}_${Date.now()}`;
+
+  // Base UBO data from Graph
+  const baseData: Partial<import('../../database/models/integrations/beneficial-owner').IntegrationBeneficialOwnerAttributes> = {
+    workspaceId,
+    integrationUserId,
+    provider: IntegrationProvider.Graph,
+    providerUboId: ubo.id,
+    providerBusinessId: ubo.business_id,
+
+    // Ownership details from UBO record
+    ownershipPercentage: ubo.share,
+
+    // Status
+    isActive: true,
+    isDeleted: false,
+    isPrimary: ubo.share >= 25, // Consider >25% ownership as primary
+
+    // Store complete raw UBO response
+    raw: {
+      ubo,
+      person: personData || undefined
+    }
+  };
+
+  // If person data is available, enrich the UBO record
+  if (personData) {
+    return {
+      ...baseData,
+
+      // Personal information from person record
+      firstName: personData.name_first,
+      lastName: personData.name_last,
+      middleName: personData.name_other || undefined,
+      dateOfBirth: personData.dob,
+      nationality: personData.id_country,
+
+      // Contact information
+      email: personData.email || undefined,
+      phone: personData.phone || undefined,
+
+      // Address information
+      address: {
+        line1: personData.address_line1,
+        city: personData.address_city,
+        state: personData.address_state,
+        country: personData.address_country
+      },
+
+      // Identification
+      identificationType: personData.id_type,
+      identificationNumber: personData.id_number,
+
+      // Verification status
+      kycStatus: personData.kyc_status,
+
+      // Provider-specific data - store ALL Graph-specific fields
+      providerData: {
+        personId: ubo.person_id,
+        idLevel: personData.id_level,
+        idUploadType: personData.id_upload_type,
+        idUpload: personData.id_upload,
+        bankIdNumber: personData.bank_id_number,
+        bankIdType: personData.bank_id_type,
+        kycLevel: personData.kyc_level,
+        status: personData.status,
+        isDeleted: personData.is_deleted,
+        createdAt: personData.created_at,
+        updatedAt: personData.updated_at
+      }
+    };
+  }
+
+  // Return base data if person information is not available
+  return {
+    ...baseData,
+    providerData: {
+      personId: ubo.person_id,
+      note: 'Person data not fetched - only UBO relationship stored'
+    }
+  };
+}
+
+/**
+ * Maps Graph UBO to unified UBO format
+ * Can optionally include person data for complete representation
+ */
+export function mapGraphUboToUnified(
+  ubo: GraphInterfaces.Ubo,
+  personData?: GraphInterfaces.PersonRecord
+): UnifiedTypes.UnifiedUbo {
+  const unifiedUbo: UnifiedTypes.UnifiedUbo = {
+    id: ubo.id,
+    provider: IntegrationProvider.Graph,
+    businessId: ubo.business_id,
+    personId: ubo.person_id,
+    share: ubo.share,
+    raw: {
+      ubo,
+      person: personData
+    }
+  };
+
+  // Enrich with person data if available
+  if (personData) {
+    unifiedUbo.firstName = personData.name_first;
+    unifiedUbo.lastName = personData.name_last;
+    unifiedUbo.middleName = personData.name_other || undefined;
+    unifiedUbo.dateOfBirth = personData.dob;
+    unifiedUbo.nationality = personData.id_country;
+    unifiedUbo.email = personData.email || undefined;
+    unifiedUbo.phone = personData.phone || undefined;
+
+    unifiedUbo.address = {
+      line1: personData.address_line1,
+      city: personData.address_city,
+      state: personData.address_state,
+      country: personData.address_country
+    };
+
+    unifiedUbo.govIdType = personData.id_type as any;
+    unifiedUbo.govIdNumber = personData.id_number;
+    unifiedUbo.govIdCountry = personData.id_country;
+  }
+
+  return unifiedUbo;
+}

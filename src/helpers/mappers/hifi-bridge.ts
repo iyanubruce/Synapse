@@ -541,3 +541,271 @@ export function mapToHifiBridgeDocumentUpdate(
 /**
  * Maps HiFi Bridge UboObject to UnifiedUbo
  */
+export function mapHifiBridgeUboToUnifiedUbo(ubo: HifiBridgeInterfaces.UboObject, businessId: string): UnifiedTypes.UnifiedUbo {
+  return {
+    id: `hifi_ubo_${Date.now()}`,
+    provider: 'hifibridge' as UnifiedTypes.ProviderType,
+    businessId,
+    personId: undefined,
+    role: ubo.role,
+    roles: ubo.roles,
+    businessTitle: ubo.businessTitle,
+    firstName: ubo.firstName,
+    firstNameLocal: ubo.firstNameLocal,
+    middleName: ubo.middleName,
+    middleNameLocal: ubo.middleNameLocal,
+    lastName: ubo.lastName,
+    lastNameLocal: ubo.lastNameLocal,
+    dateOfBirth: ubo.dateOfBirth,
+    gender: ubo.gender,
+    email: ubo.email,
+    phone: ubo.phone,
+    address: ubo.address
+      ? {
+          line1: ubo.address.addressLine1,
+          line2: ubo.address.addressLine2,
+          city: ubo.address.city,
+          state: ubo.address.stateProvinceRegion,
+          country: ubo.address.country,
+          postalCode: ubo.address.postalCode
+        }
+      : undefined,
+    nationality: ubo.nationality,
+    countryOfBirth: ubo.countryOfBirth,
+    stateOfBirth: ubo.stateOfBirth,
+    placeOfBirth: ubo.placeOfBirth,
+    taxIdentificationNumber: ubo.taxIdentificationNumber,
+    taxResidenceCountry: ubo.taxResidenceCountry,
+    govIdType: ubo.govIdType,
+    govIdCountry: ubo.govIdCountry,
+    govIdNumber: ubo.govIdNumber,
+    govIdFrontUrl: ubo.govIdFrontUrl,
+    govIdBackUrl: ubo.govIdBackUrl,
+    govIdIssuanceDate: ubo.govIdIssuanceDate,
+    govIdExpirationDate: ubo.govIdExpirationDate,
+    govIdIssuanceAuthority: ubo.govIdIssuanceAuthority,
+    proofOfAddressType: ubo.proofOfAddressType,
+    proofOfAddressUrl: ubo.proofOfAddressUrl,
+    authLetterUrl: ubo.authLetterUrl,
+    supplementaryInfo: ubo.supplementaryInfo,
+    supplementaryUrl: ubo.supplementaryUrl,
+    shareProportion: ubo.shareProportion,
+    hasOwnership: ubo.hasOwnership,
+    hasControl: ubo.hasControl,
+    isSigner: ubo.isSigner,
+    relationshipEstablishedAt: ubo.relationshipEstablishedAt,
+    documents: ubo.documents?.map(mapHifiBridgeDocumentToUnified),
+    raw: ubo
+  };
+}
+
+/**
+ * Maps UnifiedUbo to HiFi Bridge UboAdd format
+ */
+export function mapToHifiBridgeUbo(data: UnifiedTypes.UnifiedUbo): HifiBridgeInterfaces.UboAdd {
+  const uboData: HifiBridgeInterfaces.UboAdd = {
+    firstName: data.firstName!,
+    lastName: data.lastName!,
+    roles: data.roles || []
+  };
+
+  if (data.role) uboData.role = data.role;
+  if (data.businessTitle) uboData.businessTitle = data.businessTitle;
+  if (data.firstNameLocal) uboData.firstNameLocal = data.firstNameLocal;
+  if (data.middleName) uboData.middleName = data.middleName;
+  if (data.middleNameLocal) uboData.middleNameLocal = data.middleNameLocal;
+  if (data.lastNameLocal) uboData.lastNameLocal = data.lastNameLocal;
+  if (data.nationality) uboData.nationality = data.nationality;
+  if (data.email) uboData.email = data.email;
+  if (data.phone) uboData.phone = data.phone;
+
+  if (data.address) {
+    uboData.address = {
+      addressLine1: data.address.line1!,
+      addressLine2: data.address.line2,
+      city: data.address.city!,
+      stateProvinceRegion: data.address.state || data.address.stateProvinceRegion!,
+      country: data.address.country!,
+      postalCode: data.address.postalCode!
+    };
+  }
+
+  if (data.dateOfBirth) uboData.dateOfBirth = data.dateOfBirth;
+  if (data.countryOfBirth) uboData.countryOfBirth = data.countryOfBirth;
+  if (data.stateOfBirth) uboData.stateOfBirth = data.stateOfBirth;
+  if (data.placeOfBirth) uboData.placeOfBirth = data.placeOfBirth;
+  if (data.gender) uboData.gender = data.gender;
+  if (data.taxIdentificationNumber) uboData.taxIdentificationNumber = data.taxIdentificationNumber;
+  if (data.taxResidenceCountry) uboData.taxResidenceCountry = data.taxResidenceCountry;
+  if (data.govIdType) uboData.govIdType = data.govIdType;
+  if (data.govIdCountry) uboData.govIdCountry = data.govIdCountry;
+  if (data.govIdNumber) uboData.govIdNumber = data.govIdNumber;
+  if (data.govIdFrontUrl) uboData.govIdFrontUrl = data.govIdFrontUrl;
+  if (data.govIdBackUrl) uboData.govIdBackUrl = data.govIdBackUrl;
+  if (data.govIdIssuanceDate) uboData.govIdIssuanceDate = data.govIdIssuanceDate;
+  if (data.govIdExpirationDate) uboData.govIdExpirationDate = data.govIdExpirationDate;
+  if (data.govIdIssuanceAuthority) uboData.govIdIssuanceAuthority = data.govIdIssuanceAuthority;
+  if (data.proofOfAddressType) uboData.proofOfAddressType = data.proofOfAddressType;
+  if (data.proofOfAddressUrl) uboData.proofOfAddressUrl = data.proofOfAddressUrl;
+  if (data.authLetterUrl) uboData.authLetterUrl = data.authLetterUrl;
+  if (data.supplementaryInfo) uboData.supplementaryInfo = data.supplementaryInfo;
+  if (data.supplementaryUrl) uboData.supplementaryUrl = data.supplementaryUrl;
+  if (data.shareProportion !== undefined) uboData.shareProportion = data.shareProportion;
+  if (data.hasOwnership !== undefined) uboData.hasOwnership = data.hasOwnership;
+  if (data.hasControl !== undefined) uboData.hasControl = data.hasControl;
+  if (data.isSigner !== undefined) uboData.isSigner = data.isSigner;
+  if (data.relationshipEstablishedAt) uboData.relationshipEstablishedAt = data.relationshipEstablishedAt;
+
+  return uboData;
+}
+
+/**
+ * Maps partial unified UBO data to HiFi Bridge UboAdd format for updates
+ * All fields are optional for updates
+ */
+export function mapToHifiBridgeUpdateUbo(data: Partial<UnifiedTypes.UnifiedUbo>): Partial<HifiBridgeInterfaces.UboAdd> {
+  const uboData: Partial<HifiBridgeInterfaces.UboAdd> = {};
+
+  // Only include fields that are provided in the update data
+  if (data.firstName !== undefined) uboData.firstName = data.firstName;
+  if (data.lastName !== undefined) uboData.lastName = data.lastName;
+  if (data.roles !== undefined) uboData.roles = data.roles;
+  if (data.role !== undefined) uboData.role = data.role;
+  if (data.businessTitle !== undefined) uboData.businessTitle = data.businessTitle;
+  if (data.firstNameLocal !== undefined) uboData.firstNameLocal = data.firstNameLocal;
+  if (data.middleName !== undefined) uboData.middleName = data.middleName;
+  if (data.middleNameLocal !== undefined) uboData.middleNameLocal = data.middleNameLocal;
+  if (data.lastNameLocal !== undefined) uboData.lastNameLocal = data.lastNameLocal;
+  if (data.nationality !== undefined) uboData.nationality = data.nationality;
+  if (data.email !== undefined) uboData.email = data.email;
+  if (data.phone !== undefined) uboData.phone = data.phone;
+
+  if (data.address) {
+    uboData.address = {
+      addressLine1: data.address.line1!,
+      addressLine2: data.address.line2,
+      city: data.address.city!,
+      stateProvinceRegion: data.address.state || data.address.stateProvinceRegion!,
+      country: data.address.country!,
+      postalCode: data.address.postalCode!
+    };
+  }
+
+  if (data.dateOfBirth !== undefined) uboData.dateOfBirth = data.dateOfBirth;
+  if (data.countryOfBirth !== undefined) uboData.countryOfBirth = data.countryOfBirth;
+  if (data.stateOfBirth !== undefined) uboData.stateOfBirth = data.stateOfBirth;
+  if (data.placeOfBirth !== undefined) uboData.placeOfBirth = data.placeOfBirth;
+  if (data.gender !== undefined) uboData.gender = data.gender;
+  if (data.taxIdentificationNumber !== undefined) uboData.taxIdentificationNumber = data.taxIdentificationNumber;
+  if (data.taxResidenceCountry !== undefined) uboData.taxResidenceCountry = data.taxResidenceCountry;
+  if (data.govIdType !== undefined) uboData.govIdType = data.govIdType;
+  if (data.govIdCountry !== undefined) uboData.govIdCountry = data.govIdCountry;
+  if (data.govIdNumber !== undefined) uboData.govIdNumber = data.govIdNumber;
+  if (data.govIdFrontUrl !== undefined) uboData.govIdFrontUrl = data.govIdFrontUrl;
+  if (data.govIdBackUrl !== undefined) uboData.govIdBackUrl = data.govIdBackUrl;
+  if (data.govIdIssuanceDate !== undefined) uboData.govIdIssuanceDate = data.govIdIssuanceDate;
+  if (data.govIdExpirationDate !== undefined) uboData.govIdExpirationDate = data.govIdExpirationDate;
+  if (data.govIdIssuanceAuthority !== undefined) uboData.govIdIssuanceAuthority = data.govIdIssuanceAuthority;
+  if (data.proofOfAddressType !== undefined) uboData.proofOfAddressType = data.proofOfAddressType;
+  if (data.proofOfAddressUrl !== undefined) uboData.proofOfAddressUrl = data.proofOfAddressUrl;
+  if (data.authLetterUrl !== undefined) uboData.authLetterUrl = data.authLetterUrl;
+  if (data.supplementaryInfo !== undefined) uboData.supplementaryInfo = data.supplementaryInfo;
+  if (data.supplementaryUrl !== undefined) uboData.supplementaryUrl = data.supplementaryUrl;
+  if (data.shareProportion !== undefined) uboData.shareProportion = data.shareProportion;
+  if (data.hasOwnership !== undefined) uboData.hasOwnership = data.hasOwnership;
+  if (data.hasControl !== undefined) uboData.hasControl = data.hasControl;
+  if (data.isSigner !== undefined) uboData.isSigner = data.isSigner;
+  if (data.relationshipEstablishedAt !== undefined) uboData.relationshipEstablishedAt = data.relationshipEstablishedAt;
+
+  return uboData;
+}
+
+/**
+ * Maps HiFi Bridge UboObject to database IntegrationBeneficialOwner format
+ * Stores comprehensive UBO data from HiFi Bridge provider
+ */
+export function mapHifiBridgeToDatabaseUbo(
+  ubo: HifiBridgeInterfaces.UboObject,
+  workspaceId: Types.ObjectId,
+  integrationUserId: Types.ObjectId,
+  providerBusinessId?: string
+): Partial<import('../../database/models/integrations/beneficial-owner').IntegrationBeneficialOwnerAttributes> {
+  return {
+    workspaceId,
+    integrationUserId,
+    provider: IntegrationProvider.HifiBridge,
+    providerUboId: `hifi_ubo_${Date.now()}_${Math.random().toString(36).substring(7)}`,
+    providerBusinessId,
+
+    // Personal information
+    firstName: ubo.firstName || '',
+    lastName: ubo.lastName || '',
+    middleName: ubo.middleName,
+    dateOfBirth: ubo.dateOfBirth || '',
+    nationality: ubo.nationality,
+
+    // Contact information
+    email: ubo.email,
+    phone: ubo.phone,
+
+    // Address
+    ...(ubo.address && {
+      address: {
+        line1: ubo.address.addressLine1,
+        line2: ubo.address.addressLine2,
+        city: ubo.address.city,
+        state: ubo.address.stateProvinceRegion,
+        country: ubo.address.country,
+        postalCode: ubo.address.postalCode
+      }
+    }),
+
+    // Ownership and control
+    ownershipPercentage: ubo.shareProportion ? ubo.shareProportion * 100 : undefined,
+    title: ubo.businessTitle,
+    role: ubo.role || (ubo.roles ? ubo.roles.join(', ') : undefined),
+
+    // Identification
+    identificationNumber: ubo.govIdNumber,
+    identificationType: ubo.govIdType,
+    taxId: ubo.taxIdentificationNumber,
+
+    // Provider-specific data stored in providerData
+    providerData: {
+      roles: ubo.roles,
+      firstNameLocal: ubo.firstNameLocal,
+      middleNameLocal: ubo.middleNameLocal,
+      lastNameLocal: ubo.lastNameLocal,
+      countryOfBirth: ubo.countryOfBirth,
+      stateOfBirth: ubo.stateOfBirth,
+      placeOfBirth: ubo.placeOfBirth,
+      gender: ubo.gender,
+      taxResidenceCountry: ubo.taxResidenceCountry,
+      govIdCountry: ubo.govIdCountry,
+      govIdFrontUrl: ubo.govIdFrontUrl,
+      govIdBackUrl: ubo.govIdBackUrl,
+      govIdIssuanceDate: ubo.govIdIssuanceDate,
+      govIdExpirationDate: ubo.govIdExpirationDate,
+      govIdIssuanceAuthority: ubo.govIdIssuanceAuthority,
+      proofOfAddressType: ubo.proofOfAddressType,
+      proofOfAddressUrl: ubo.proofOfAddressUrl,
+      authLetterUrl: ubo.authLetterUrl,
+      supplementaryInfo: ubo.supplementaryInfo,
+      supplementaryUrl: ubo.supplementaryUrl,
+      shareProportion: ubo.shareProportion,
+      hasOwnership: ubo.hasOwnership,
+      hasControl: ubo.hasControl,
+      isSigner: ubo.isSigner,
+      relationshipEstablishedAt: ubo.relationshipEstablishedAt,
+      documents: ubo.documents
+    },
+
+    // Store complete raw response from HiFi Bridge
+    raw: ubo,
+
+    // Status flags
+    isActive: true,
+    isDeleted: false,
+    isPrimary: ubo.hasControl || ubo.isSigner || false
+  };
+}

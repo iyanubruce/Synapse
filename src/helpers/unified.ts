@@ -23,6 +23,7 @@ import * as IntegrationKycDocumentRepo from '../database/repositories/integratio
 import { IntegrationKycAttributes } from '../database/models/integrations/kyc';
 import * as BrailInterfaces from '../interfaces/brail';
 import * as UboRepo from '../database/repositories/integrations/beneficial-owner';
+
 interface IProviderAdapter {
   createUser(
     data: UnifiedTypes.CreateUserInput,
@@ -69,6 +70,11 @@ interface IProviderAdapter {
     data: Partial<UnifiedTypes.UnifiedDocument>
   ): Promise<UnifiedTypes.UnifiedDocument>;
   listUbo(workspaceId: string, entityId: string): Promise<UnifiedTypes.UnifiedUbo[]>;
+  fetchUbo(workspaceId: string, uboId: string): Promise<UnifiedTypes.UnifiedUbo>;
+  createUbo(workspaceId: string, entityId: string, data: UnifiedTypes.UnifiedUbo): Promise<UnifiedTypes.UnifiedUbo>;
+  updateUbo(workspaceId: string, uboId: string, data: Partial<UnifiedTypes.UnifiedUbo>): Promise<UnifiedTypes.UnifiedUbo>;
+  deleteUbo(workspaceId: string, uboId: string): Promise<void>;
+  deleteDocument(workspaceId: string, documentId: string): Promise<void>;
 
   createAccount(userId: string, data: any): Promise<UnifiedTypes.UnifiedAccount>;
   getAccount(accountId: string): Promise<UnifiedTypes.UnifiedAccount>;
@@ -335,6 +341,85 @@ class HifiBridgeAdapter implements IProviderAdapter {
 
     const unifiedUbos = response.map((ubo) => DatabaseMappers.mapDatabaseUboToUnifiedUbo(ubo));
     return unifiedUbos;
+  }
+
+  async fetchUbo(workspaceId: string, uboId: string): Promise<UnifiedTypes.UnifiedUbo> {
+    const existingUbo = await UboRepo.getIntegrationBeneficialOwnerById(new Types.ObjectId(uboId));
+    if (!existingUbo) {
+      throw new Error(`Ubo ${uboId} not found`);
+    }
+
+    if (existingUbo.provider !== IntegrationProvider.HifiBridge) {
+      throw new Error(`Ubo ${uboId} is not a HifiBridge ubo`);
+    }
+
+    return DatabaseMappers.mapDatabaseUboToUnifiedUbo(existingUbo);
+  }
+
+  async createUbo(workspaceId: string, entityId: string, data: UnifiedTypes.UnifiedUbo): Promise<UnifiedTypes.UnifiedUbo> {
+    const existingUser = await IntegrationUserRepo.getIntegrationUserById(new Types.ObjectId(entityId));
+    if (!existingUser || existingUser?.workspaceId.toString() !== workspaceId) {
+      throw new Error(`User ${entityId} not found`);
+    }
+
+    if (existingUser.provider !== IntegrationProvider.HifiBridge) {
+      throw new Error(`User ${entityId} is not a HifiBridge user`);
+    }
+
+    const requestData = HifiBridgeMappers.mapToHifiBridgeUbo(data);
+    const response = await this.hifiBridge.HifiBridgeRequests.addUbo(existingUser.providerUserId, requestData);
+
+    const databaseUboData = HifiBridgeMappers.mapHifiBridgeToDatabaseUbo(
+      response,
+      new Types.ObjectId(workspaceId),
+      existingUser._id
+    );
+    const createdUbo = await UboRepo.createIntegrationBeneficialOwner(databaseUboData);
+    return DatabaseMappers.mapDatabaseUboToUnifiedUbo(createdUbo);
+  }
+
+  async updateUbo(workspaceId: string, uboId: string, data: Partial<UnifiedTypes.UnifiedUbo>): Promise<UnifiedTypes.UnifiedUbo> {
+    const existingUbo = await UboRepo.getIntegrationBeneficialOwnerById(new Types.ObjectId(uboId));
+    if (!existingUbo || existingUbo.workspaceId.toString() !== workspaceId) {
+      throw new Error(`Ubo ${uboId} not found`);
+    }
+
+    if (existingUbo.provider !== IntegrationProvider.HifiBridge) {
+      throw new Error(`Ubo ${uboId} is not a HifiBridge ubo`);
+    }
+
+    const businessUser = await IntegrationUserRepo.getIntegrationUserById(existingUbo.integrationUserId);
+    if (!businessUser) {
+      throw new Error(`Business user not found for UBO ${uboId}`);
+    }
+
+    const requestData = HifiBridgeMappers.mapToHifiBridgeUpdateUbo(data);
+    const response = await this.hifiBridge.HifiBridgeRequests.updateUbo(
+      businessUser.providerUserId,
+      existingUbo.providerUboId,
+      requestData as HifiBridgeInterfaces.UboAdd
+    );
+
+    const databaseUboData = HifiBridgeMappers.mapHifiBridgeToDatabaseUbo(
+      response,
+      new Types.ObjectId(workspaceId),
+      existingUbo.integrationUserId
+    );
+    const updatedUbo = await UboRepo.updateIntegrationBeneficialOwner(uboId, databaseUboData);
+
+    if (!updatedUbo) {
+      throw new Error(`Failed to update UBO ${uboId}`);
+    }
+
+    return DatabaseMappers.mapDatabaseUboToUnifiedUbo(updatedUbo);
+  }
+
+  async deleteUbo(workspaceId: string, uboId: string): Promise<void> {
+    throw new Error('HifiBridge does not support UBO deletion');
+  }
+
+  async deleteDocument(workspaceId: string, documentId: string): Promise<void> {
+    throw new Error('HifiBridge does not support document deletion');
   }
 
   async createAccount(userId: string, data: any): Promise<UnifiedTypes.UnifiedAccount> {
@@ -781,6 +866,81 @@ class GraphAdapter implements IProviderAdapter {
     return unifiedUbos;
   }
 
+  async fetchUbo(workspaceId: string, uboId: string): Promise<UnifiedTypes.UnifiedUbo> {
+    const existingUbo = await UboRepo.getIntegrationBeneficialOwnerById(new Types.ObjectId(uboId));
+    if (!existingUbo) {
+      throw new Error(`Ubo ${uboId} not found`);
+    }
+
+    if (existingUbo.provider !== IntegrationProvider.Graph) {
+      throw new Error(`Ubo ${uboId} is not a Graph ubo`);
+    }
+
+    return DatabaseMappers.mapDatabaseUboToUnifiedUbo(existingUbo);
+  }
+
+  async createUbo(workspaceId: string, entityId: string, data: UnifiedTypes.UnifiedUbo): Promise<UnifiedTypes.UnifiedUbo> {
+    const existingUser = await IntegrationUserRepo.getIntegrationUserById(new Types.ObjectId(entityId));
+    const uboUserExists = await IntegrationUserRepo.getIntegrationUserById(new Types.ObjectId(data.id));
+    if (!existingUser || existingUser?.workspaceId.toString() !== workspaceId) {
+      throw new Error(`User ${entityId} not found`);
+    }
+    if (existingUser.provider !== IntegrationProvider.Graph) {
+      throw new Error(`User ${entityId} is not a Graph user`);
+    }
+
+    if (!uboUserExists || uboUserExists.provider! !== IntegrationProvider.Graph) {
+      throw new Error(`Ubo User ${data.id} not found`);
+    }
+
+    const requestData = GraphMappers.mapToGraphUbo(data);
+    const response = await this.graph.GraphRequests.createUbo(existingUser.providerUserId, requestData);
+    const graphUboUser = await this.graph.GraphRequests.fetchPerson(data.id, 'live');
+    const databaseUboData = GraphMappers.mapGraphToDatabaseUbo(
+      response.data,
+      graphUboUser.data,
+      new Types.ObjectId(workspaceId),
+      existingUser._id
+    );
+    const createdUbo = await UboRepo.createIntegrationBeneficialOwner(databaseUboData);
+    return DatabaseMappers.mapDatabaseUboToUnifiedUbo(createdUbo);
+  }
+
+  async updateUbo(workspaceId: string, uboId: string, data: Partial<UnifiedTypes.UnifiedUbo>): Promise<UnifiedTypes.UnifiedUbo> {
+    throw new Error('updateUbo not yet implemented for Graph provider');
+  }
+
+  async deleteUbo(workspaceId: string, uboId: string): Promise<void> {
+    const existingUbo = await UboRepo.getIntegrationBeneficialOwnerById(new Types.ObjectId(uboId));
+    if (!existingUbo || existingUbo.workspaceId.toString() !== workspaceId) {
+      throw new Error(`Ubo ${uboId} not found`);
+    }
+
+    if (existingUbo.provider !== IntegrationProvider.Graph) {
+      throw new Error(`Ubo ${uboId} is not a Graph ubo`);
+    }
+    const businessUser = await IntegrationUserRepo.getIntegrationUserById(existingUbo.integrationUserId);
+    if (!businessUser) {
+      throw new Error(`Business user not found for UBO ${uboId}`);
+    }
+
+    const response = await this.graph.GraphRequests.deleteUbo(businessUser.providerUserId, existingUbo.providerUboId);
+
+    await UboRepo.deleteIntegrationBeneficialOwner(uboId);
+  }
+
+  async deleteDocument(workspaceId: string, documentId: string): Promise<void> {
+    const existingDocument = await IntegrationKycDocumentRepo.getIntegrationKycDocumentById(new Types.ObjectId(documentId));
+    if (!existingDocument || existingDocument.workspaceId.toString() !== workspaceId) {
+      throw new Error(`Document ${documentId} not found`);
+    }
+
+    const user = await IntegrationUserRepo.getIntegrationUserById(existingDocument.integrationUserId);
+
+    const response = await this.graph.GraphRequests.deleteDocument(existingDocument.providerDocumentId);
+
+    await IntegrationKycDocumentRepo.deleteIntegrationKycDocument(documentId);
+  }
   async createAccount(userId: string, data: any): Promise<UnifiedTypes.UnifiedAccount> {
     return {
       id: 'acc_' + Date.now(),
@@ -1064,6 +1224,26 @@ class BrailsAdapter implements IProviderAdapter {
 
   async listUbo(workspaceId: string, entityId: string): Promise<UnifiedTypes.UnifiedUbo[]> {
     throw new Error('Brails does not support UBOS');
+  }
+
+  async fetchUbo(workspaceId: string, uboId: string): Promise<UnifiedTypes.UnifiedUbo> {
+    throw new Error('Brails does not support UBOS');
+  }
+
+  createUbo(workspaceId: string, entityId: string, data: UnifiedTypes.UnifiedUbo): Promise<UnifiedTypes.UnifiedUbo> {
+    throw new Error('Brails does not support UBOS');
+  }
+
+  async updateUbo(workspaceId: string, uboId: string, data: Partial<UnifiedTypes.UnifiedUbo>): Promise<UnifiedTypes.UnifiedUbo> {
+    throw new Error('Brails does not support UBOS');
+  }
+
+  deleteUbo(workspaceId: string, uboId: string): Promise<void> {
+    throw new Error('Brails does not support UBOS');
+  }
+
+  deleteDocument(workspaceId: string, documentId: string): Promise<void> {
+    throw new Error('Brails does not support documents');
   }
   async createAccount(userId: string, data: any): Promise<UnifiedTypes.UnifiedAccount> {
     return {
