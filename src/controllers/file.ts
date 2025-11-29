@@ -42,7 +42,7 @@ export async function uploadFile(
           {
             public_id: publicId,
             resource_type: 'auto',
-            access_mode: 'authenticated', // 🔒 private
+            access_mode: 'public', // 🌐 public - accessible via URL
             folder: 'levi-finance', // optional top-level folder in Cloudinary
             overwrite: false
           },

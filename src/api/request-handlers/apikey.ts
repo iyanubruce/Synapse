@@ -20,7 +20,7 @@ export const getApiKeys: RequestHandler = async (req, res, next) => {
     next(error);
   }
 };
-//TODO::
+
 export const deleteApiKey: RequestHandler = async (req, res, next) => {
   try {
     await apiKeyController.deleteApiKey(res.locals.user.workspaceId, new ObjectId(req.params.keyId));

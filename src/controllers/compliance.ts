@@ -11,6 +11,8 @@ import { ComplianceProfileAttributes } from '../database/models/compliance-profi
 import { ApiKeyType } from '../constants/api-key';
 import logger from '../utils/logger';
 import { status as ComplianceStatus } from '../constants/compliance-profile';
+import { updateComplianceProfile } from '../database/repositories/compliance';
+
 const youverify = new Youverify();
 
 export const verifyBusiness = async (
@@ -78,7 +80,6 @@ export const verifyBusiness = async (
       logger.info(`API key created for workspace: ${workspaceId}`);
     } catch (error) {
       logger.error('Failed to create API key:', error);
-      // Continue without API key - don't fail the entire verification
     }
   }
 
@@ -105,4 +106,68 @@ export const getDetails = async (workspaceId: Types.ObjectId) => {
     throw new BadRequestError('No compliance profile exists. Verify your business first.');
   }
   return profile;
+};
+
+export const updateDetails = async (
+  workspaceId: Types.ObjectId,
+  data: Partial<FullComplianceSubmission>
+): Promise<ComplianceProfileAttributes> => {
+  const profile = await findExistingComplianceProfile({ workspaceId });
+  if (!profile) {
+    throw new BadRequestError('No compliance profile exists. Verify your business first.');
+  }
+
+  const updateData: Partial<ComplianceProfileAttributes> = {};
+
+  // Copy all fields except incorporationDocument
+  if (data.businessName) updateData.businessName = data.businessName;
+  if (data.registrationNumber) updateData.registrationNumber = data.registrationNumber;
+  if (data.incorporationCountry) updateData.incorporationCountry = data.incorporationCountry;
+  if (data.businessType) updateData.businessType = data.businessType;
+  if (data.contactEmail) updateData.contactEmail = data.contactEmail;
+  if (data.contactPhone) updateData.contactPhone = data.contactPhone;
+  if (data.supportEmail) updateData.supportEmail = data.supportEmail;
+  if (data.address) updateData.address = data.address;
+
+  // Handle incorporationDocument separately to ensure uploadedAt is always set
+  if (data.incorporationDocument) {
+    updateData.incorporationDocument = {
+      ...data.incorporationDocument,
+      uploadedAt: new Date()
+    };
+  }
+
+  // If critical business details are being updated, re-verify with Youverify
+  const shouldReVerify = data.businessName || data.registrationNumber || data.incorporationCountry;
+
+  if (shouldReVerify && profile.status !== ComplianceStatus.Verified) {
+    let verificationResponse: YouVerifyCompanyResponse | null = null;
+
+    try {
+      verificationResponse = await youverify.verifyBusiness({
+        businessName: data.businessName || profile.businessName,
+        registrationNumber: data.registrationNumber || profile.registrationNumber,
+        countryCode: data.incorporationCountry || profile.incorporationCountry,
+        isConsent: true
+      });
+
+      if (verificationResponse?.data) {
+        updateData.status = ComplianceStatus.Verified;
+        updateData.verifiedAt = new Date();
+        logger.info(`Business re-verified for workspace: ${workspaceId}`);
+      } else {
+        updateData.status = ComplianceStatus.Pending;
+        logger.info(`Business verification pending for workspace: ${workspaceId}`);
+      }
+    } catch (error) {
+      logger.warn('Youverify re-verification failed, keeping existing status:', error);
+    }
+  }
+
+  const updatedProfile = await updateComplianceProfile(workspaceId, updateData);
+  if (!updatedProfile) {
+    throw new BadRequestError('Failed to update compliance profile');
+  }
+
+  return updatedProfile;
 };

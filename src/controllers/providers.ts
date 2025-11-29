@@ -13,7 +13,6 @@ export const getProviders = () => {
 };
 
 export const connectProvider = async (user: UserAttributes, providerId: string): Promise<ProviderLinkAttributes> => {
-  // Validate provider existence
   const providerExists = await Provider.findById(providerId);
   if (!providerExists) {
     throw new BadRequestError('This Provider does not exist');
@@ -42,7 +41,7 @@ export const connectProvider = async (user: UserAttributes, providerId: string):
 
   return link;
 };
-// ::TODOS
+
 export const getConnectedProviders = async (workspaceId: Types.ObjectId) => {
   const links = await ProviderLink.find({
     workspaceId: workspaceId

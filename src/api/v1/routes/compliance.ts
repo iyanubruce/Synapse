@@ -9,4 +9,5 @@ complianceRouter.use(authenticate());
 complianceRouter.post('/verify-business', validate(verifyBusinessSchema), complianceRequestHandler.verifyBusiness);
 complianceRouter.get('/status', complianceRequestHandler.getKybStatus);
 complianceRouter.get('/details', complianceRequestHandler.getDetails);
+complianceRouter.patch('/details', validate(updateKybSchema), complianceRequestHandler.updateDetails);
 export default complianceRouter;

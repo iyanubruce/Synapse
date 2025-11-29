@@ -36,3 +36,12 @@ export const getDetails: RequestHandler = async (req, res, next) => {
     next(error);
   }
 };
+
+export const updateDetails: RequestHandler = async (req, res, next) => {
+  try {
+    const updatedProfile = await complianceController.updateDetails(res.locals.user.workspaceId, req.body);
+    res.send(utilities.itemResponse(updatedProfile, 200, 'Compliance details updated successfully'));
+  } catch (error) {
+    next(error);
+  }
+};

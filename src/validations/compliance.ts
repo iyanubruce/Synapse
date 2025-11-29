@@ -27,12 +27,33 @@ export const verifyBusinessSchema = {
   })
 };
 
-export const updateKybSchema = z.object({
+export const updateKybSchema = {
   body: z.object({
-    businessName: z.string().min(1, 'Business name is required'),
-    registrationNumber: z.string().min(1, 'Registration number is required'),
-    countryCode: z.string().min(2).max(2, 'Country must be ISO 3166-1 alpha-2 code'),
-    businessType: z.string().min(1, 'Business type is required'),
-    address: z.string().min(1, 'Address is required')
+    businessName: z.string().min(1).optional(),
+    registrationNumber: z.string().min(1).optional(),
+    incorporationCountry: z.string().min(1).optional(),
+    businessType: z.string().min(1).optional(),
+    contactEmail: z.email().optional(),
+    contactPhone: z.string().optional(),
+    supportEmail: z.email().optional(),
+    address: z
+      .object({
+        street: z.string().min(1).optional(),
+        city: z.string().min(1).optional(),
+        stateOrProvince: z.string().min(1).optional(),
+        postalCode: z.string().min(1).optional(),
+        country: z
+          .string()
+          .min(1)
+          .transform((val) => val.toUpperCase())
+          .optional()
+      })
+      .optional(),
+    incorporationDocument: z
+      .object({
+        fileName: z.string().min(1),
+        fileUrl: z.string().min(1)
+      })
+      .optional()
   })
-});
+};

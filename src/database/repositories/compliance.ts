@@ -22,3 +22,11 @@ export const findExistingComplianceProfile = async (
     session ? { session } : {}
   ).lean();
 };
+
+export const updateComplianceProfile = async (
+  workspaceId: Types.ObjectId,
+  data: Partial<ComplianceProfileAttributes>,
+  session?: ClientSession
+): Promise<ComplianceProfileAttributes | null> => {
+  return ComplianceProfile.findOneAndUpdate({ workspaceId }, { $set: data }, { new: true, ...(session && { session }) }).lean();
+};
