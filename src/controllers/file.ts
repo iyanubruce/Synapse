@@ -1,4 +1,3 @@
-// controllers/file.ts
 import { v4 as uuidv4 } from 'uuid';
 import { UserAttributes } from '../database/models/user';
 import { ComplianceItemType } from '../constants/compliance-profile';
@@ -8,6 +7,23 @@ import { UploadFileResponse } from '../interfaces/file';
 import cloudinary from '../config/cloudinary';
 import { allowedMimeTypes } from '../constants/file';
 import logger from '../utils/logger';
+
+export function getSignedUrl(publicId: string, resourceType: string, version: number): string {
+  const expiration = Math.floor(Date.now() / 1000) + 3600;
+
+  const deliveryType = resourceType === 'raw' ? 'download' : 'authenticated';
+
+  const signedUrl = cloudinary.url(publicId, {
+    resource_type: resourceType,
+    type: deliveryType, // <-- Dynamic delivery type based on resource type
+    secure: true,
+    sign_url: true,
+    expires_at: expiration,
+    version: version
+  });
+
+  return signedUrl;
+}
 
 export async function uploadFile(
   user: UserAttributes,
@@ -20,47 +36,48 @@ export async function uploadFile(
   const { designation, file_type } = validData;
   const allowedTypes = allowedMimeTypes[file_type];
 
-  if (!allowedTypes) {
-    throw new BadRequestError(`Unsupported document type: ${file_type}`);
-  }
+  // 1. Determine the correct extension
+  let ext = 'jpg'; // Default
+  if (file.mimetype === 'application/pdf') ext = 'pdf';
+  else if (file.mimetype === 'image/png') ext = 'png';
+  else if (file.mimetype === 'image/jpeg') ext = 'jpg';
 
-  if (!allowedTypes.includes(file.mimetype)) {
-    const allowed = allowedTypes.join(', ');
-    throw new BadRequestError(`Invalid file type for ${file_type}. Allowed: ${allowed}`);
-  }
-
-  // Generate public_id using designation for clear organization
-  const ext = file.mimetype === 'application/pdf' ? 'pdf' : 'jpg';
-  console.log(`File extension determined: ${ext} for MIME type: ${file.mimetype}`);
   const uniqueSuffix = uuidv4().split('-')[0].substring(0, 6);
-  const publicId = `${designation}/${user.id}/${file_type}/${uniqueSuffix}`;
+
+  // 2. Add the extension to the Public ID
+  const publicId = `${designation}/${user._id}/${file_type}/${uniqueSuffix}.${ext}`;
+
   console.log('Uploading file to Cloudinary with public ID:', publicId);
+
   try {
-    return new Promise((resolve, reject) => {
+    const uploadResult = await new Promise<any>((resolve, reject) => {
       cloudinary.uploader
         .upload_stream(
           {
             public_id: publicId,
-            resource_type: 'auto',
-            access_mode: 'public', // 🌐 public - accessible via URL
-            folder: 'levi-finance', // optional top-level folder in Cloudinary
-            overwrite: false
+            resource_type: 'auto', // Let Cloudinary auto-detect
+            access_mode: 'authenticated',
+            type: 'authenticated'
           },
           (error, result) => {
             if (error || !result) {
               reject(error);
               return;
             }
-            resolve({
-              url: result.secure_url,
-              publicId: result.public_id,
-              mimeType: result.resource_type === 'raw' ? 'application/pdf' : result.format,
-              size: result.bytes
-            });
+            resolve(result);
           }
         )
         .end(file.buffer);
     });
+
+    const signedUrl = getSignedUrl(uploadResult.public_id, uploadResult.resource_type, uploadResult.version);
+
+    return {
+      url: signedUrl,
+      publicId: uploadResult.public_id,
+      mimeType: uploadResult.resource_type === 'raw' ? 'application/pdf' : uploadResult.format,
+      size: uploadResult.bytes
+    } as UploadFileResponse;
   } catch (error) {
     logger.error('Cloudinary upload failed:', error);
     throw new BadRequestError('Failed to upload file. Please try again.');
