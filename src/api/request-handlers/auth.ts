@@ -21,7 +21,7 @@ export const login: RequestHandler = async (req, res, next) => {
 
 export const passwordReset: RequestHandler = async (req, res, next) => {
   try {
-    const email = await authController.passwordReset(req.body);
+    const email = await authController.passwordReset(req.params.email.toString());
     res.send(utilities.itemResponse(email, 200, 'Password Reset link sent'));
   } catch (error) {
     next(error);
@@ -32,6 +32,15 @@ export const resetPassword: RequestHandler = async (req, res, next) => {
   try {
     await authController.resetPassword(req.body);
     res.send(utilities.itemResponse(null, 200, 'Password updated successfully'));
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const validateAccessToken: RequestHandler = async (req, res, next) => {
+  try {
+    const isValid = await authController.validateAccessToken(req.body.token);
+    res.send(utilities.itemResponse(isValid, 200, 'Token is valid'));
   } catch (error) {
     next(error);
   }

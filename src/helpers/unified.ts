@@ -22,7 +22,7 @@ import mongoose from 'mongoose';
 import * as IntegrationKycDocumentRepo from '../database/repositories/integrations/kyc-document';
 import { IntegrationKycAttributes } from '../database/models/integrations/kyc';
 import * as BrailInterfaces from '../interfaces/brail';
-
+import * as UboRepo from '../database/repositories/integrations/beneficial-owner';
 interface IProviderAdapter {
   createUser(
     data: UnifiedTypes.CreateUserInput,
@@ -63,6 +63,12 @@ interface IProviderAdapter {
     entityId: string,
     data: UnifiedTypes.CreateDocumentInput
   ): Promise<UnifiedTypes.UnifiedDocument>;
+  updateDocument(
+    workspaceId: string,
+    id: string | Types.ObjectId,
+    data: Partial<UnifiedTypes.UnifiedDocument>
+  ): Promise<UnifiedTypes.UnifiedDocument>;
+  listUbo(workspaceId: string, entityId: string): Promise<UnifiedTypes.UnifiedUbo[]>;
 
   createAccount(userId: string, data: any): Promise<UnifiedTypes.UnifiedAccount>;
   getAccount(accountId: string): Promise<UnifiedTypes.UnifiedAccount>;
@@ -283,6 +289,52 @@ class HifiBridgeAdapter implements IProviderAdapter {
       throw new Error('Failed to create document in database');
     }
     return DatabaseMappers.mapDatabaseDocumentToUnified(document);
+  }
+
+  async updateDocument(
+    workspaceId: string,
+    id: string | Types.ObjectId,
+    data: Partial<UnifiedTypes.UnifiedDocument>
+  ): Promise<UnifiedTypes.UnifiedDocument> {
+    const existingDocument = await IntegrationKycDocumentRepo.getIntegrationKycDocumentById(id);
+    if (!existingDocument) {
+      throw new Error('Document does not exist');
+    }
+
+    const user = await IntegrationUserRepo.getIntegrationUserById(existingDocument.integrationUserId);
+    const updateData = HifiBridgeMappers.mapToHifiBridgeDocumentUpdate(data);
+    const response = await this.hifiBridge.HifiBridgeRequests.updateDocument(
+      user?.providerUserId!,
+      existingDocument.providerDocumentId,
+      updateData
+    );
+    const databaseUpdateData = HifiBridgeMappers.mapHifiBridgeToDatabaseKycDocument(
+      response,
+      new Types.ObjectId(workspaceId),
+      existingDocument.integrationUserId
+    );
+
+    const updatedDocument = await IntegrationKycDocumentRepo.updateIntegrationKycDocument(id, databaseUpdateData);
+    if (!updatedDocument) {
+      throw new Error('Failed to update document in database');
+    }
+    return DatabaseMappers.mapDatabaseDocumentToUnified(updatedDocument);
+  }
+
+  async listUbo(workspaceId: string, entityId: string): Promise<UnifiedTypes.UnifiedUbo[]> {
+    const existingUser = await IntegrationUserRepo.getIntegrationUserById(new Types.ObjectId(entityId));
+    if (!existingUser || existingUser?.workspaceId.toString() !== workspaceId) {
+      throw new Error(`User ${entityId} not found`);
+    }
+
+    if (existingUser.provider !== IntegrationProvider.HifiBridge) {
+      throw new Error(`User ${entityId} is not a HifiBridge user`);
+    }
+
+    const response = await UboRepo.getAllIntegrationBeneficialOwners(existingUser._id);
+
+    const unifiedUbos = response.map((ubo) => DatabaseMappers.mapDatabaseUboToUnifiedUbo(ubo));
+    return unifiedUbos;
   }
 
   async createAccount(userId: string, data: any): Promise<UnifiedTypes.UnifiedAccount> {
@@ -705,6 +757,30 @@ class GraphAdapter implements IProviderAdapter {
     return DatabaseMappers.mapDatabaseDocumentToUnified(document);
   }
 
+  updateDocument(
+    workspaceId: string,
+    id: string | Types.ObjectId,
+    data: Partial<UnifiedTypes.UnifiedDocument>
+  ): Promise<UnifiedTypes.UnifiedDocument> {
+    throw new Error('Graph Does not support Document Update functionality');
+  }
+
+  async listUbo(workspaceId: string, entityId: string): Promise<UnifiedTypes.UnifiedUbo[]> {
+    const existingUser = await IntegrationUserRepo.getIntegrationUserById(new Types.ObjectId(entityId));
+    if (!existingUser || existingUser?.workspaceId.toString() !== workspaceId) {
+      throw new Error(`User ${entityId} not found`);
+    }
+
+    if (existingUser.provider !== IntegrationProvider.Graph) {
+      throw new Error(`User ${entityId} is not a Graph user`);
+    }
+
+    const response = await UboRepo.getAllIntegrationBeneficialOwners(existingUser._id);
+
+    const unifiedUbos = response.map((ubo) => DatabaseMappers.mapDatabaseUboToUnifiedUbo(ubo));
+    return unifiedUbos;
+  }
+
   async createAccount(userId: string, data: any): Promise<UnifiedTypes.UnifiedAccount> {
     return {
       id: 'acc_' + Date.now(),
@@ -978,6 +1054,17 @@ class BrailsAdapter implements IProviderAdapter {
     throw new Error('Brails does not support document uploads');
   }
 
+  async updateDocument(
+    workspaceId: string,
+    id: string | Types.ObjectId,
+    data: Partial<UnifiedTypes.UnifiedDocument>
+  ): Promise<UnifiedTypes.UnifiedDocument> {
+    throw new Error('Brails does not support documents');
+  }
+
+  async listUbo(workspaceId: string, entityId: string): Promise<UnifiedTypes.UnifiedUbo[]> {
+    throw new Error('Brails does not support UBOS');
+  }
   async createAccount(userId: string, data: any): Promise<UnifiedTypes.UnifiedAccount> {
     return {
       id: 'acc_' + Date.now(),

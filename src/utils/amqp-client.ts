@@ -37,6 +37,7 @@ export const publishMessage = async (
     }
     const messageToSend = typeof message === 'object' ? JSON.stringify(message) : message;
     channel[amqpClient].assertQueue(queue, { durable: true });
+    console.log('Reached');
     channel[amqpClient].sendToQueue(queue, Buffer.from(messageToSend), { persistent: true });
     logger.info(` [x] Sent ${messageToSend} to ${queue}`);
   } catch (error) {

@@ -600,6 +600,92 @@ export interface UnifiedDocument {
   raw?: any;
 }
 
+export interface UnifiedUbo {
+  id: string;
+  provider: ProviderType | ProviderTypeString;
+  businessId: string;
+  personId?: string;
+
+  // Role and control information
+  role?: string;
+  roles?: ('UBO' | 'DIRECTOR' | 'REPRESENTATIVE' | 'SHAREHOLDER')[];
+  businessTitle?: string;
+
+  // Personal information
+  firstName?: string;
+  firstNameLocal?: string;
+  middleName?: string;
+  middleNameLocal?: string;
+  lastName?: string;
+  lastNameLocal?: string;
+  dateOfBirth?: string;
+  gender?: 'M' | 'F';
+
+  // Contact information
+  email?: string;
+  phone?: string;
+
+  // Address
+  address?: {
+    line1?: string;
+    line2?: string;
+    city?: string;
+    state?: string;
+    stateProvinceRegion?: string;
+    country?: string;
+    postalCode?: string;
+  };
+
+  // Nationality and place of birth
+  nationality?: string;
+  countryOfBirth?: string;
+  stateOfBirth?: string;
+  placeOfBirth?: string;
+
+  // Tax information
+  taxIdentificationNumber?: string;
+  taxResidenceCountry?: string;
+
+  // Government ID
+  govIdType?: 'PASSPORT' | 'ID_CARD' | 'DRIVERS';
+  govIdCountry?: string;
+  govIdNumber?: string;
+  govIdFrontUrl?: string;
+  govIdBackUrl?: string;
+  govIdIssuanceDate?: string;
+  govIdExpirationDate?: string;
+  govIdIssuanceAuthority?: string;
+
+  // Proof of address
+  proofOfAddressType?: 'UTILITY_BILL' | 'BANK_STATEMENT' | 'RENTAL_AGREEMENT' | 'TAX_DOCUMENT';
+  proofOfAddressUrl?: string;
+
+  // Authorization and supplementary documents
+  authLetterUrl?: string;
+  supplementaryInfo?: string;
+  supplementaryUrl?: string;
+
+  // Ownership and control
+  share?: number;
+  shareProportion?: number;
+  hasOwnership?: boolean;
+  hasControl?: boolean;
+  isSigner?: boolean;
+
+  // Relationship tracking
+  relationshipEstablishedAt?: string;
+
+  // Documents
+  documents?: UnifiedDocument[];
+
+  // Timestamps
+  createdAt?: string;
+  updatedAt?: string;
+
+  // Raw provider response
+  raw?: any;
+}
+
 export interface ProviderCredentials {
   provider: ProviderType | ProviderTypeString;
   apiKey?: string;

@@ -30,7 +30,6 @@ export async function sendMail(emailOptions: EmailOptions): Promise<any> {
   try {
     const { emailTo, emailFrom, subject, dynamicTemplateData } = emailOptions;
 
-    // Optional: Render HTML from a template (e.g., using a simple string replace or a lib like handlebars)
     const html = renderEmailTemplate(dynamicTemplateData);
 
     const msg = {
@@ -39,7 +38,6 @@ export async function sendMail(emailOptions: EmailOptions): Promise<any> {
       subject,
       html
     };
-
     const result = await resend.emails.send(msg);
     logger.info(`[EMAIL SENT] To: ${Array.isArray(emailTo) ? emailTo.join(', ') : emailTo}`);
     return result;

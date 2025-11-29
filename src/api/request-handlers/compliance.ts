@@ -7,7 +7,13 @@ export const verifyBusiness: RequestHandler = async (req, res, next) => {
   try {
     console.log(res.locals.user.workspaceId);
     const verificationResult = await complianceController.verifyBusiness(req.body, res.locals.user.workspaceId);
-    res.send(utilities.itemResponse(verificationResult, 200, 'Business verification successful'));
+    res.send(
+      utilities.itemResponse(
+        verificationResult,
+        200,
+        verificationResult.verified ? 'Business verification successful' : 'Business verification initiated'
+      )
+    );
   } catch (error) {
     next(error);
   }

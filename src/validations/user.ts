@@ -38,3 +38,9 @@ export const resetPasswordSchema = {
     newPassword: passwordSchema
   })
 };
+
+export const validateAccessTokenSchema = {
+  body: z.object({
+    token: z.string().min(1)
+  })
+};

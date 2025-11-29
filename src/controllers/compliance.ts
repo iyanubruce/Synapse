@@ -16,7 +16,7 @@ const youverify = new Youverify();
 export const verifyBusiness = async (
   data: FullComplianceSubmission,
   workspaceId: Types.ObjectId
-): Promise<{ verified: boolean; complianceProfile: ComplianceProfileAttributes }> => {
+): Promise<{ verified: boolean; complianceProfile: ComplianceProfileAttributes; apiKey?: string }> => {
   // Check if already exists
   const existing = await findExistingComplianceProfile({ workspaceId });
   if (existing) {
@@ -26,7 +26,6 @@ export const verifyBusiness = async (
     };
   }
 
-  // Call Youverify for automated verification
   let verificationResponse: YouVerifyCompanyResponse | null = null;
   let verificationStatus = ComplianceStatus.Pending;
 
@@ -44,12 +43,12 @@ export const verifyBusiness = async (
   } catch (error) {
     logger.warn('Youverify verification failed, defaulting to pending:', error);
   }
-  // Build full compliance profile
+
   const complianceProfileData: Partial<ComplianceProfileAttributes> = {
     workspaceId,
     ...data,
     status: verificationStatus,
-    verifiedAt: verificationStatus === 'verified' ? new Date() : undefined,
+    verifiedAt: verificationStatus === ComplianceStatus.Verified ? new Date() : undefined,
     incorporationDocument: data.incorporationDocument
       ? {
           ...data.incorporationDocument,
@@ -58,29 +57,37 @@ export const verifyBusiness = async (
       : undefined
   };
 
-  // If Youverify succeeded, enrich with their data (optional)
+  let plaintextApiKey: string | undefined;
+
   if (verificationResponse) {
-    const prefix = 'levi_sk';
-    const randomPart = crypto.randomBytes(24).toString('base64url');
-    const plaintextKey = `${prefix}_${randomPart}`;
-    const hashedKey = crypto.createHash('sha256').update(plaintextKey).digest('hex');
+    try {
+      const prefix = 'levi_sk';
+      const randomPart = crypto.randomBytes(24).toString('base64url');
+      plaintextApiKey = `${prefix}_${randomPart}`;
+      const hashedKey = crypto.createHash('sha256').update(plaintextApiKey).digest('hex');
 
-    await createApiKey({
-      workspace: workspaceId,
-      name: 'Levi API Key',
-      hashedKey,
-      permissions: ['admin'],
-      isActive: true,
-      type: ApiKeyType.sandbox
-    });
+      await createApiKey({
+        workspace: workspaceId,
+        name: 'Levi API Key',
+        hashedKey,
+        permissions: ['admin'],
+        isActive: true,
+        type: ApiKeyType.production
+      });
 
-    // TODO: Return plaintextKey to caller securely once (do not log)
+      logger.info(`API key created for workspace: ${workspaceId}`);
+    } catch (error) {
+      logger.error('Failed to create API key:', error);
+      // Continue without API key - don't fail the entire verification
+    }
   }
+
   const complianceProfile = await createComplianceProfile(complianceProfileData);
 
   return {
     verified: complianceProfile.status === 'verified',
-    complianceProfile
+    complianceProfile,
+    ...(plaintextApiKey && { apiKey: plaintextApiKey })
   };
 };
 

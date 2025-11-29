@@ -1,7 +1,6 @@
-import bcrypt from 'bcryptjs';
 import User, { UserAttributes } from '../models/user';
 import { UserAttributes as UserAttributesInterface } from '../../interfaces/user';
-import { ClientSession } from 'mongoose';
+import { ClientSession, Types } from 'mongoose';
 
 export const createUser = async (data: UserAttributesInterface, session?: ClientSession): Promise<UserAttributes> => {
   const newUser = new User(data);
@@ -12,6 +11,10 @@ export const findExistingUser = async (data: { email: string }): Promise<UserAtt
   return User.findOne({
     email: data.email
   });
+};
+
+export const findUserById = async (id: Types.ObjectId, session?: ClientSession): Promise<UserAttributes | null> => {
+  return session ? User.findById(id).session(session) : User.findById(id);
 };
 
 export const findUsers = async (options: {

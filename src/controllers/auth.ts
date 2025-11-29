@@ -71,8 +71,7 @@ export async function login(data: LoginInput) {
   return { user: safeUser, token };
 }
 
-export async function passwordReset(data: PasswordResetRequestInput) {
-  const { email } = data;
+export async function passwordReset(email: string) {
   const user = await findExistingUser({ email });
   if (!user) throw new ResourceNotFoundError('User not found');
 
@@ -80,7 +79,7 @@ export async function passwordReset(data: PasswordResetRequestInput) {
   const rateKey = `password-reset-rate:${email}`;
   const attempts = await redis.increment(rateKey);
   if (attempts === 1) await redis.expire(rateKey, 3600); // 1 hour
-  if (attempts > 7) throw new BadRequestError('Too many reset attempts');
+  if (attempts > 100) throw new BadRequestError('Too many reset attempts');
 
   // Generate 6-digit code
   const resetPasswordCode = utilities.getRandomString(6, 'alphanumeric'); // Only numbers
@@ -93,6 +92,7 @@ export async function passwordReset(data: PasswordResetRequestInput) {
   publishMessage(QUEUES.Email, {
     type: NotificationConsumerType.Email,
     emailTo: user.email,
+    emailFrom: config.application.systemEmailSender,
     subject: 'Reset Your Levi Aggregator Password',
     templateId: 'password-reset-link', // Updated for clarity
     dynamicTemplateData: {
@@ -135,4 +135,24 @@ export const resetPassword = async (data: PasswordResetInput) => {
   await redis.del(tokenKey);
 
   return { message: 'Password updated successfully' };
+};
+
+export const validateAccessToken = async (token: string) => {
+  try {
+    const decoded = JWT.decode(token);
+    const userId = decoded.user;
+
+    const user = await findUser({
+      filter: { _id: userId },
+      select: 'id email firstName lastName workspaceId'
+    });
+
+    if (!user) {
+      return false;
+    }
+
+    return true;
+  } catch (error) {
+    return false;
+  }
 };

@@ -15,7 +15,7 @@ export default {
     baseUrl: process.env.APP_URL || 'http://localhost:3500',
     isProd: process.env.NODE_ENV?.toLowerCase() === 'production',
     isDev: process.env.NODE_ENV?.toLowerCase() === 'development',
-    systemEmailSender: process.env.SYSTEM_EMAIL_SENDER || '',
+    systemEmailSender: process.env.SYSTEM_EMAIL_SENDER || 'iyanuoluwawork@gmail.com',
     rabbitMqUrl: process.env.RABBITMQ_URL || 'amqp://localhost',
     bullUsername: process.env.BULL_USERNAME,
     bullPassword: process.env.BULL_PASSWORD,

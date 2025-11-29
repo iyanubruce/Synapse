@@ -1,7 +1,8 @@
-import { IntegrationKycStatus } from 'src/constants/integrations';
+import { IntegrationKycStatus, IntegrationProvider } from 'src/constants/integrations';
 import { IntegrationUserAttributes } from '../../database/models/integrations/user';
 import { IntegrationKycAttributes } from '../../database/models/integrations/kyc';
 import { IntegrationKycDocumentAttributes } from '../../database/models/integrations/kyc-document';
+import { IntegrationBeneficialOwnerAttributes } from '../../database/models/integrations/beneficial-owner';
 import * as UnifiedTypes from '../../interfaces/unified';
 import { Doc } from 'zod/v4/core';
 import { DocumentStatus } from '../../interfaces/unified';
@@ -167,5 +168,102 @@ export function mapDatabaseDocumentToUnified(doc: IntegrationKycDocumentAttribut
     createdAt: doc.createdAt?.toISOString() || '',
     updatedAt: doc.updatedAt?.toISOString(),
     raw: doc.raw
+  };
+}
+
+/**
+ * Maps database IntegrationBeneficialOwner to UnifiedUbo format
+ */
+export function mapDatabaseUboToUnifiedUbo(ubo: IntegrationBeneficialOwnerAttributes): UnifiedTypes.UnifiedUbo {
+  return {
+    id: ubo._id.toString(),
+    provider: ubo.provider as UnifiedTypes.ProviderTypeString,
+    businessId: ubo.providerBusinessId || ubo.integrationUserId.toString(),
+    personId: ubo.providerData?.personId,
+
+    role: ubo.role,
+    roles: ubo.providerData?.roles as ('UBO' | 'DIRECTOR' | 'REPRESENTATIVE' | 'SHAREHOLDER')[] | undefined,
+    businessTitle: ubo.title,
+
+    firstName: ubo.firstName,
+    firstNameLocal: ubo.providerData?.firstNameLocal,
+    middleName: ubo.middleName,
+    middleNameLocal: ubo.providerData?.middleNameLocal,
+    lastName: ubo.lastName,
+    lastNameLocal: ubo.providerData?.lastNameLocal,
+    dateOfBirth: ubo.dateOfBirth,
+    gender: ubo.providerData?.gender as 'M' | 'F' | undefined,
+
+    // Contact information
+    email: ubo.email,
+    phone: ubo.phone,
+
+    // Address
+    address: ubo.address
+      ? {
+          line1: ubo.address.line1,
+          line2: ubo.address.line2,
+          city: ubo.address.city,
+          state: ubo.address.state,
+          stateProvinceRegion: ubo.address.state,
+          country: ubo.address.country,
+          postalCode: ubo.address.postalCode || ubo.address.zipCode
+        }
+      : undefined,
+
+    // Nationality and place of birth
+    nationality: ubo.nationality,
+    countryOfBirth: ubo.providerData?.countryOfBirth,
+    stateOfBirth: ubo.providerData?.stateOfBirth,
+    placeOfBirth: ubo.providerData?.placeOfBirth,
+
+    // Tax information
+    taxIdentificationNumber: ubo.taxId,
+    taxResidenceCountry: ubo.providerData?.taxResidenceCountry,
+
+    // Government ID
+    govIdType: ubo.identificationType as 'PASSPORT' | 'ID_CARD' | 'DRIVERS' | undefined,
+    govIdCountry: ubo.providerData?.govIdCountry,
+    govIdNumber: ubo.identificationNumber,
+    govIdFrontUrl: ubo.providerData?.govIdFrontUrl,
+    govIdBackUrl: ubo.providerData?.govIdBackUrl,
+    govIdIssuanceDate: ubo.providerData?.govIdIssuanceDate,
+    govIdExpirationDate: ubo.providerData?.govIdExpirationDate,
+    govIdIssuanceAuthority: ubo.providerData?.govIdIssuanceAuthority,
+
+    // Proof of address
+    proofOfAddressType: ubo.providerData?.proofOfAddressType as
+      | 'UTILITY_BILL'
+      | 'BANK_STATEMENT'
+      | 'RENTAL_AGREEMENT'
+      | 'TAX_DOCUMENT'
+      | undefined,
+    proofOfAddressUrl: ubo.providerData?.proofOfAddressUrl,
+
+    // Authorization and supplementary documents
+    authLetterUrl: ubo.providerData?.authLetterUrl,
+    supplementaryInfo: ubo.providerData?.supplementaryInfo,
+    supplementaryUrl: ubo.providerData?.supplementaryUrl,
+
+    // Ownership and control
+    share: ubo.ownershipPercentage,
+    shareProportion: ubo.ownershipPercentage,
+    hasOwnership:
+      ubo.providerData?.hasOwnership !== undefined ? ubo.providerData.hasOwnership : ubo.ownershipPercentage ? true : undefined,
+    hasControl: ubo.providerData?.hasControl,
+    isSigner: ubo.providerData?.isSigner,
+
+    // Relationship tracking
+    relationshipEstablishedAt: ubo.providerData?.relationshipEstablishedAt,
+
+    // Documents - would need to be loaded separately if needed
+    documents: undefined,
+
+    // Timestamps
+    createdAt: ubo.createdAt?.toISOString(),
+    updatedAt: ubo.updatedAt?.toISOString(),
+
+    // Raw provider response
+    raw: ubo.raw
   };
 }

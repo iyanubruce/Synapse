@@ -510,3 +510,34 @@ export function mapHifiBridgeToDatabaseKycDocument(
     raw: doc
   };
 }
+
+export function mapToHifiBridgeDocumentUpdate(
+  data: Partial<UnifiedTypes.UnifiedDocument>
+): Partial<HifiBridgeInterfaces.DocumentAdd> {
+  const updateData: Partial<HifiBridgeInterfaces.DocumentAdd> = {};
+
+  if (data.issuingCountry) {
+    updateData.issuedCountry = data.issuingCountry;
+  }
+  if (data.issueDate) {
+    updateData.issuedDate = data.issueDate;
+  }
+  if (data.expiryDate) {
+    updateData.expiryDate = data.expiryDate;
+  }
+  if (data.documentNumber) {
+    updateData.number = data.documentNumber;
+  }
+  if (data.url) {
+    updateData.url = data.url;
+  }
+  if (data.fileId) {
+    updateData.fileId = data.fileId;
+  }
+
+  return updateData;
+}
+
+/**
+ * Maps HiFi Bridge UboObject to UnifiedUbo
+ */

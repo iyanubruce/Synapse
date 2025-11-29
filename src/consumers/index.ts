@@ -9,7 +9,7 @@ import { init as initializeRedis } from '../utils/redis';
 
 initializeRedis(new Redis(env.redis));
 
-const startConsumers = async () => {
+export const startConsumers = async () => {
   logger.info('Starting consumers');
 
   try {
@@ -26,5 +26,3 @@ const startConsumers = async () => {
 //   logger.info('🚀 Initializing Cron Jobs...');
 //   initializeCron();
 // }
-
-// startConsumers();
