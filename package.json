@@ -5,7 +5,7 @@
   "main": "index.js",
   "scripts": {
     "test": "echo \"Error: no test specified\" && exit 1",
-    "start": "node build/src/server.js",
+    "start": "node build/src/database/seeds/run-seeds.js && node build/src/server.js",
     "cron": "node dist/src/cron/index.js",
     "dev": "ts-node-dev --respawn ./src/server.ts",
     "build": "tsc",
