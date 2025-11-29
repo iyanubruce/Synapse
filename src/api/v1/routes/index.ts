@@ -7,6 +7,7 @@ import providersRouter from './providers';
 import complianceRouter from './compliance';
 import workspaceRouter from './workspace';
 import routingRouter from './routing';
+import userRouter from './user';
 const v1Router = Router();
 
 v1Router.use('/auth', authRouter);
@@ -16,5 +17,6 @@ v1Router.use('/providers', providersRouter);
 v1Router.use('/compliance', complianceRouter);
 v1Router.use('/workspace', workspaceRouter);
 v1Router.use('/routing', routingRouter);
+v1Router.use('/user', userRouter);
 
 export default v1Router;
