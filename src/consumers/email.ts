@@ -34,7 +34,6 @@ export const emailConsumer = async () => {
 
       channel.ack(msg);
     } catch (error: any) {
-      // Sentry.captureException(error, { extra: { consumer: 'email' } });
       logger.error('[Email Consumer Error]', error);
       channel.nack(msg, false, false); // don't requeue failed emails
     }

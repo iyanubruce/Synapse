@@ -29,7 +29,6 @@ export interface EmailOptions {
 export async function sendMail(emailOptions: EmailOptions): Promise<any> {
   try {
     const { emailTo, emailFrom, subject, dynamicTemplateData } = emailOptions;
-
     const html = renderEmailTemplate(dynamicTemplateData);
 
     const msg = {
@@ -39,6 +38,7 @@ export async function sendMail(emailOptions: EmailOptions): Promise<any> {
       html
     };
     const result = await resend.emails.send(msg);
+    console.log(html);
     logger.info(`[EMAIL SENT] To: ${Array.isArray(emailTo) ? emailTo.join(', ') : emailTo}`);
     return result;
   } catch (error: any) {
@@ -51,11 +51,15 @@ export async function sendMail(emailOptions: EmailOptions): Promise<any> {
 function renderEmailTemplate(data: TemplateData): string {
   return `
     <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 20px auto;">
-      <h2>${data.heading}</h2>
+    ${data.heading ? ` <h2>${data.heading}</h2>` : ''}
       <p>Hi ${data.first_name},</p>
       <p>${data.text}</p>
-      ${data.otp ? `<p><strong>OTP:</strong> ${data.otp}</p>` : ''}
-      <hr />
+<a href="${data.resetLink}" 
+               style="background-color: #2563eb; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; font-weight: bold; display: inline-block;">
+              Reset Password
+            </a>
+            
+            <hr />
       <p>— Levi Aggregator Team</p>
     </div>
   `;
