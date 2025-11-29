@@ -3,9 +3,8 @@ import logger from '../utils/logger';
 import { Consumer } from './consumer';
 import { AMQP_CLIENT, QUEUES } from '../utils/amqp-client';
 import { sendMail } from '../interfaces/resend';
-
-// Lightweight validation (Zod preferred, but Joi kept per your stack)
 import joi from 'joi';
+
 const validatePayload = (payload: unknown) => {
   const schema = joi
     .object({

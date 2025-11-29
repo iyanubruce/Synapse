@@ -38,7 +38,6 @@ export async function sendMail(emailOptions: EmailOptions): Promise<any> {
       html
     };
     const result = await resend.emails.send(msg);
-    console.log(html);
     logger.info(`[EMAIL SENT] To: ${Array.isArray(emailTo) ? emailTo.join(', ') : emailTo}`);
     return result;
   } catch (error: any) {

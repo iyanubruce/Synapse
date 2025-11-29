@@ -72,6 +72,9 @@ export const countUsers = async (options: { filter?: Record<string, any> }): Pro
 
 export const updateUser = async (id: string, data: Partial<UserAttributes>): Promise<UserAttributes | null> => {
   const updateData: Partial<UserAttributes> = { ...data };
-
+  if (data.password) {
+    const bcrypt = await import('bcryptjs');
+    updateData.password = await bcrypt.hash(data.password, 12);
+  }
   return User.findByIdAndUpdate(id, updateData, { new: true });
 };

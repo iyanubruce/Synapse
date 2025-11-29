@@ -49,7 +49,7 @@ export async function login(data: LoginInput) {
   const { email, password } = data;
 
   const existingUser = await findExistingUser({ email });
-
+  console.log(existingUser);
   if (!existingUser) {
     throw new BadRequestError('Invalid credentials');
   }
