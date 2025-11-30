@@ -76,9 +76,10 @@ interface IProviderAdapter {
   deleteUbo(workspaceId: string, uboId: string): Promise<void>;
   deleteDocument(workspaceId: string, documentId: string): Promise<void>;
 
-  createAccount(userId: string, data: any): Promise<UnifiedTypes.UnifiedAccount>;
+  //ACCOUNTS
+  listBankAccounts(userId: string): Promise<UnifiedTypes.UnifiedAccount[]>;
+  createBankAccount(userId: string, data: any): Promise<UnifiedTypes.UnifiedAccount>;
   getAccount(accountId: string): Promise<UnifiedTypes.UnifiedAccount>;
-  listAccounts(userId: string): Promise<UnifiedTypes.UnifiedAccount[]>;
   deleteAccount(accountId: string): Promise<void>;
 
   createCard(userId: string, data: any): Promise<UnifiedTypes.UnifiedCard>;
@@ -422,6 +423,10 @@ class HifiBridgeAdapter implements IProviderAdapter {
     throw new Error('HifiBridge does not support document deletion');
   }
 
+  async listBankAccounts(userId: string): Promise<UnifiedTypes.UnifiedAccount[]> {
+    return [];
+  }
+
   async createAccount(userId: string, data: any): Promise<UnifiedTypes.UnifiedAccount> {
     return {
       id: 'acc_' + Date.now(),
@@ -436,10 +441,6 @@ class HifiBridgeAdapter implements IProviderAdapter {
 
   async getAccount(accountId: string): Promise<UnifiedTypes.UnifiedAccount> {
     return { id: accountId } as UnifiedTypes.UnifiedAccount;
-  }
-
-  async listAccounts(userId: string): Promise<UnifiedTypes.UnifiedAccount[]> {
-    return [];
   }
 
   async deleteAccount(accountId: string): Promise<void> {

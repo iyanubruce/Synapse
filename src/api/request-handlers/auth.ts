@@ -39,7 +39,7 @@ export const resetPassword: RequestHandler = async (req, res, next) => {
 
 export const validateAccessToken: RequestHandler = async (req, res, next) => {
   try {
-    const isValid = await authController.validateAccessToken(req.body.token);
+    const isValid = await authController.validateAccessToken(req.headers.authorization as string);
     res.send(utilities.itemResponse(isValid, 200, 'Token is valid'));
   } catch (error) {
     next(error);

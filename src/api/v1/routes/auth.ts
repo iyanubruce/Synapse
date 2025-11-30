@@ -25,5 +25,5 @@ authRouter.post('/password-reset/:email', validate(requestPasswordResetSchema), 
 
 authRouter.post('/reset-password', validate(resetPasswordSchema), AuthRequestHandler.resetPassword);
 
-authRouter.post('/validate-access-token', validate(validateAccessTokenSchema), AuthRequestHandler.validateAccessToken);
+authRouter.get('/validate-access-token', AuthRequestHandler.validateAccessToken);
 export default authRouter;
