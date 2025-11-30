@@ -54,8 +54,11 @@ export interface IntegrationAccountAttributes extends Document {
     itemId?: string;
     accountNumber?: string;
     accountName?: string;
+    bankId?: string;
     bankCode?: string;
     status?: string;
+    createdAt: Date;
+    updatedAt: Date;
   }>;
 
   // Balance information
@@ -175,8 +178,11 @@ const integrationAccountSchema = new Schema<IntegrationAccountAttributes>(
         itemId: String,
         accountNumber: String,
         accountName: String,
+        bankId: String,
         bankCode: String,
-        status: String
+        status: String,
+        createdAt: Date,
+        updatedAt: Date
       }
     ],
     balance: {

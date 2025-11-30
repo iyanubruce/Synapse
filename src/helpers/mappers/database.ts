@@ -1,4 +1,4 @@
-import { IntegrationKycStatus, IntegrationProvider } from 'src/constants/integrations';
+import { IntegrationAccountType, IntegrationKycStatus, IntegrationProvider } from '../../constants/integrations';
 import { IntegrationUserAttributes } from '../../database/models/integrations/user';
 import { IntegrationKycAttributes } from '../../database/models/integrations/kyc';
 import { IntegrationKycDocumentAttributes } from '../../database/models/integrations/kyc-document';
@@ -6,6 +6,7 @@ import { IntegrationBeneficialOwnerAttributes } from '../../database/models/inte
 import * as UnifiedTypes from '../../interfaces/unified';
 import { Doc } from 'zod/v4/core';
 import { DocumentStatus } from '../../interfaces/unified';
+import { Types } from 'mongoose';
 
 /**
  * Maps database IntegrationUser to UnifiedUser format
@@ -266,4 +267,164 @@ export function mapDatabaseUboToUnifiedUbo(ubo: IntegrationBeneficialOwnerAttrib
     // Raw provider response
     raw: ubo.raw
   };
+}
+
+/**
+ * Maps database IntegrationAccount to UnifiedBankAccount format
+ */
+export function mapDatabaseAccountToUnified(account: any): UnifiedTypes.UnifiedBankAccount {
+  return {
+    id: account.providerAccountId || account._id.toString(),
+    provider: account.provider as UnifiedTypes.ProviderType,
+    holderId: account.integrationUserId.toString(),
+    holderType: account.holderType || 'person',
+
+    // Account identification
+    accountNumber: account.accountNumber || '',
+    accountName: account.holderName,
+    routingNumber: account.routingNumber,
+    iban: account.iban,
+    swiftCode: account.swiftCode,
+
+    // Bank information
+    bankName: account.bankName,
+    bankCode: account.bankCode,
+
+    // Account details
+    label: account.providerData?.label,
+    currency: account.currency || 'USD',
+    currencySettlement: account.providerData?.currencySettlement,
+    balance: account.balance?.available || account.balance?.current,
+    creditPending: account.providerData?.creditPending,
+    debitPending: account.providerData?.debitPending,
+
+    // Account type and kind
+    accountType: account.providerData?.accountType,
+    type: account.accountType,
+    kind: account.providerData?.kind,
+
+    // Status and configuration
+    status: account.status as UnifiedTypes.AccountStatus,
+    statusDescription: account.providerData?.statusDescription,
+    blockExpiry: account.providerData?.blockExpiry,
+    autosweepEnabled: account.providerData?.autosweepEnabled,
+    whitelistEnabled: account.whitelisted,
+
+    // Whitelist destinations
+    whitelist: account.whitelistedAccounts?.map((item: any) => ({
+      id: item.itemId,
+      accountNumber: item.accountNumber,
+      accountName: item.accountName,
+      bankId: item.bankCode,
+      bankCode: item.bankCode
+    })),
+
+    // Flags
+    isDeleted: account.isDeleted,
+
+    // Timestamps
+    createdAt: account.createdAt?.toISOString() || new Date().toISOString(),
+    updatedAt: account.updatedAt?.toISOString(),
+
+    // Metadata
+    meta: account.providerData?.meta,
+
+    // Raw provider response
+    raw: account.raw
+  };
+}
+
+/**
+ * Maps database whitelist account to UnifiedWhitelistAccount format
+ */
+export function mapDatabaseWhitelistAccountToUnified(whitelistAccount: any): UnifiedTypes.WhitelistAccount {
+  return {
+    id: whitelistAccount.itemId,
+    accountNumber: whitelistAccount.accountNumber,
+    accountName: whitelistAccount.accountName,
+    bankId: whitelistAccount.bankId,
+    bankCode: whitelistAccount.bankCode
+  };
+}
+
+/**
+ * Maps ListBankAccountsRequestData filters to database query filter
+ */
+export function buildBankAccountFilter(
+  workspaceId: string,
+  provider: IntegrationProvider,
+  data: UnifiedTypes.ListBankAccountsRequestData,
+  userId?: string
+): any {
+  const filter: any = {
+    workspaceId: new Types.ObjectId(workspaceId),
+    provider,
+    type: IntegrationAccountType.Bank
+  };
+
+  // Add userId filter if provided
+  if (userId) {
+    filter.integrationUserId = new Types.ObjectId(userId);
+  }
+
+  // Apply optional filters from request data
+  if (data.status) {
+    filter.status = data.status;
+  }
+
+  if (data.currency) {
+    filter.currency = data.currency;
+  }
+
+  if (data.holder_type) {
+    filter.holderType = data.holder_type;
+  }
+
+  if (data.settlement_currency) {
+    filter['providerData.currencySettlement'] = data.settlement_currency;
+  }
+
+  if (data.label) {
+    filter['providerData.label'] = data.label;
+  }
+
+  if (data.kind) {
+    filter['providerData.kind'] = data.kind;
+  }
+
+  if (data.type) {
+    filter.accountType = data.type;
+  }
+
+  if (data.provider) {
+    filter['providerData.provider_type'] = data.provider;
+  }
+
+  if (data.autosweep_enabled !== undefined) {
+    filter.autosweepEnabled = data.autosweep_enabled;
+  }
+
+  // Filter by createdAt date range
+  if (data.created_at_from || data.created_at_to) {
+    filter.createdAt = {};
+    if (data.created_at_from) {
+      filter.createdAt.$gte = new Date(data.created_at_from);
+    }
+    if (data.created_at_to) {
+      filter.createdAt.$lte = new Date(data.created_at_to);
+    }
+  }
+
+  // Filter by updatedAt date range
+  if (data.updated_at_from || data.updated_at_to) {
+    filter.updatedAt = {};
+    if (data.updated_at_from) {
+      filter.updatedAt.$gte = new Date(data.updated_at_from);
+    }
+    if (data.updated_at_to) {
+      filter.updatedAt.$lte = new Date(data.updated_at_to);
+    }
+  }
+
+  return filter;
 }

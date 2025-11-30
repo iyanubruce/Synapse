@@ -830,3 +830,132 @@ export function mapGraphUboToUnified(
 
   return unifiedUbo;
 }
+
+/**
+ * Maps unified CreateBankAccountInput to Graph CreateAccountRequestData format
+ */
+export function mapToGraphBankAccount(data: UnifiedTypes.CreateBankAccountInput): GraphInterfaces.CreateAccountRequestData {
+  // Graph has a simpler account creation - mainly virtual accounts with labels
+  return {
+    person_id: data.accountHolder?.type === 'individual' ? undefined : undefined, // Should be set from context
+    business_id: data.accountHolder?.type === 'business' ? undefined : undefined, // Should be set from context
+    label: 'Bank Account', // Default label, can be customized
+    currency: (data.us?.currency ||
+      data.brazil?.currency ||
+      data.colombia?.currency ||
+      data.argentina?.currency ||
+      data.mexico?.currency ||
+      data.africa?.currency ||
+      'USD') as any,
+    autosweep_enabled: false,
+    whitelist_enabled: false
+  };
+}
+
+/**
+ * Maps unified bank account update data to Graph UpdateBankAccountRequestData format
+ * Note: Graph only supports updating the account status (active/inactive)
+ */
+export function mapToGraphBankAccountUpdate(
+  data: Partial<UnifiedTypes.UnifiedBankAccount>
+): GraphInterfaces.UpdateBankAccountRequestData {
+  // Graph API only allows updating the status field
+  const status: 'active' | 'inactive' = data.status === 'active' ? 'active' : 'inactive';
+  
+  return {
+    status
+  };
+}
+
+/**
+ * Maps Graph WhitelistAccount response to unified WhitelistAccount format
+ */
+export function mapGraphWhitelistAccountToUnified(
+  whitelistAccount: GraphInterfaces.WhitelistAccount,
+  inputData?: UnifiedTypes.AddWhitelistAccountsInput
+): UnifiedTypes.WhitelistAccount {
+  return {
+    id: whitelistAccount.id,
+    accountName: whitelistAccount.account_name || inputData?.accountName,
+    bankId: whitelistAccount.bank_id,
+    accountNumber: whitelistAccount.account_number
+  };
+}
+
+/**
+ * Maps Graph AccountRecord or BankAccountRecord to database IntegrationAccount format
+ */
+export function mapGraphToDatabaseAccount(
+  account: GraphInterfaces.AccountRecord | GraphInterfaces.BankAccountRecord,
+  workspaceId: Types.ObjectId,
+  integrationUserId: Types.ObjectId
+): Partial<import('../../database/models/integrations/account').IntegrationAccountAttributes> {
+  const { IntegrationAccountStatusDetailed, IntegrationHolderType } = require('../../constants/integrations');
+
+  return {
+    workspaceId,
+    integrationUserId,
+    provider: IntegrationProvider.Graph,
+    providerAccountId: account.id,
+    accountType: 'bank_account' as any,
+
+    // Account holder information
+    holderName: account.account_name,
+    holderType: account.holder_type === 'person' ? IntegrationHolderType.Individual : IntegrationHolderType.Business,
+
+    // Bank account details
+    bankName: account.bank_name,
+    bankCode: account.bank_code,
+    accountNumber: account.account_number,
+    routingNumber: account.routing_number,
+    iban: (account as any).iban || undefined,
+    swiftCode: (account as any).swift_code || undefined,
+
+    // Currency and location
+    currency: account.currency?.toUpperCase(),
+    country: account.bank_address?.country,
+
+    // Balance information
+    balance: {
+      available: account.balance - (account.debit_pending || 0),
+      current: account.balance,
+      currency: account.currency
+    },
+
+    // Status
+    status: account.status === 'active' ? IntegrationAccountStatusDetailed.Active : IntegrationAccountStatusDetailed.Inactive,
+    isActive: account.status === 'active',
+    isVerified: true,
+
+    // Whitelist information (Graph specific)
+    whitelisted: (account as any).whitelist_enabled || false,
+    whitelistedAccounts: (account as any).whitelist || [],
+
+    // Provider metadata
+    providerData: {
+      holderId: account.holder_id,
+      holderType: account.holder_type,
+      label: (account as any).label,
+      type: account.type,
+      kind: (account as any).kind,
+      creditPending: (account as any).credit_pending,
+      debitPending: (account as any).debit_pending,
+      autosweepEnabled: (account as any).autosweep_enabled,
+      whitelistEnabled: (account as any).whitelist_enabled,
+      currencySettlement: (account as any).currency_settlement,
+      routingOptions: (account as any).routing_options,
+      bankAddress: account.bank_address,
+      beneficiaryAddress: (account as any).beneficiary_address,
+      statusDescription: (account as any).status_description,
+      blockExpiry: (account as any).block_expiry,
+      checkNumber: (account as any).check_number,
+      createdAt: account.created_at,
+      updatedAt: account.updated_at
+    },
+
+    // Raw data
+    raw: account,
+    isDeleted: account.is_deleted || false,
+    isPrimary: false
+  };
+}

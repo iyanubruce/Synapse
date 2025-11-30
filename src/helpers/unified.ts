@@ -23,6 +23,7 @@ import * as IntegrationKycDocumentRepo from '../database/repositories/integratio
 import { IntegrationKycAttributes } from '../database/models/integrations/kyc';
 import * as BrailInterfaces from '../interfaces/brail';
 import * as UboRepo from '../database/repositories/integrations/beneficial-owner';
+import * as IntegrationAccountRepo from '../database/repositories/integrations/account';
 
 interface IProviderAdapter {
   createUser(
@@ -77,11 +78,36 @@ interface IProviderAdapter {
   deleteDocument(workspaceId: string, documentId: string): Promise<void>;
 
   //ACCOUNTS
-  listBankAccounts(workspaceId: string, userId: string): Promise<UnifiedTypes.UnifiedAccount[]>;
-  createBankAccount(userId: string, data: any): Promise<UnifiedTypes.UnifiedAccount>;
-  getAccount(accountId: string): Promise<UnifiedTypes.UnifiedAccount>;
-  deleteAccount(accountId: string): Promise<void>;
+  listBankAccounts(
+    workspaceId: string,
+    data: UnifiedTypes.ListBankAccountsRequestData,
+    userId?: string
+  ): Promise<UnifiedTypes.UnifiedBankAccount[]>;
+  getBankAccount(workspaceId: string, accountId: string): Promise<UnifiedTypes.UnifiedBankAccount>;
+  createBankAccount(
+    workspaceId: string,
+    userId: string,
+    data: UnifiedTypes.CreateBankAccountInput
+  ): Promise<UnifiedTypes.UnifiedBankAccount>;
 
+  deleteBankAccount(workspaceId: string, accountId: string): Promise<void>;
+  updateBankAccount(
+    workspaceId: string,
+    accountId: string,
+    data: Partial<UnifiedTypes.UnifiedBankAccount>
+  ): Promise<UnifiedTypes.UnifiedBankAccount>;
+
+  addWhitelistAccount(
+    workspaceId: string,
+    accountId: string,
+    data: UnifiedTypes.AddWhitelistAccountsInput
+  ): Promise<UnifiedTypes.WhitelistAccount>;
+  listWhitelistAccounts(workspaceId: string, accountId: string): Promise<UnifiedTypes.WhitelistAccount[]>;
+  removeWhitelistAccount(workspaceId: string, accountId: string, whitelistAccountId: string): Promise<void>;
+  resolveBankAccount(
+    data: GraphInterfaces.ResolveBankAccountRequestData
+  ): Promise<GraphInterfaces.ResolveBankAccountResponseData>;
+  clearWhitelistAccounts(workspaceId: string, accountId: string): Promise<void>;
   createCard(userId: string, data: any): Promise<UnifiedTypes.UnifiedCard>;
   getCard(cardId: string): Promise<UnifiedTypes.UnifiedCard>;
   listCards(userId: string): Promise<UnifiedTypes.UnifiedCard[]>;
@@ -423,34 +449,112 @@ class HifiBridgeAdapter implements IProviderAdapter {
     throw new Error('HifiBridge does not support document deletion');
   }
 
-  async listBankAccounts(workspaceId: string, userId: string): Promise<UnifiedTypes.UnifiedAccount[]> {
-    throw new Error('HifiBridge does not support bank accounts listing');
+  async listBankAccounts(
+    workspaceId: string,
+    data: UnifiedTypes.ListBankAccountsRequestData,
+    userId?: string
+  ): Promise<UnifiedTypes.UnifiedBankAccount[]> {
+    if (userId) {
+      const existingUser = await IntegrationUserRepo.getIntegrationUserById(new Types.ObjectId(userId));
+      if (!existingUser || existingUser?.workspaceId.toString() !== workspaceId) {
+        throw new Error(`User ${userId} not found`);
+      }
+    }
+
+    const filter = DatabaseMappers.buildBankAccountFilter(workspaceId, IntegrationProvider.HifiBridge, data, userId);
+
+    const accounts = await IntegrationAccountRepo.getAllIntegrationAccounts(filter, {
+      limit: data.per_page || 100,
+      skip: data.page ? (data.page - 1) * (data.per_page || 100) : 0,
+      sort: { createdAt: -1 }
+    });
+
+    return accounts.map((account) => DatabaseMappers.mapDatabaseAccountToUnified(account));
   }
 
-  async createBankAccount(userId: string, data: any): Promise<UnifiedTypes.UnifiedAccount> {
-    throw new Error('HifiBridge does not support bank account creation');
+  async getBankAccount(workspaceId: string, accountId: string): Promise<UnifiedTypes.UnifiedBankAccount> {
+    const existingAccount = await IntegrationAccountRepo.getIntegrationAccountById(new Types.ObjectId(accountId));
+    if (
+      !existingAccount ||
+      existingAccount.provider !== IntegrationProvider.HifiBridge ||
+      existingAccount.workspaceId !== new Types.ObjectId(workspaceId)
+    ) {
+      throw new Error(`Account ${accountId} not found`);
+    }
+    return DatabaseMappers.mapDatabaseAccountToUnified(existingAccount);
+  }
+  async createBankAccount(workspaceId: string, userId: string, data: any): Promise<UnifiedTypes.UnifiedBankAccount> {
+    const existingUser = await IntegrationUserRepo.getIntegrationUserById(new Types.ObjectId(userId));
+    if (!existingUser || existingUser.workspaceId.toString() !== workspaceId) {
+      throw new Error(`User ${userId} not found`);
+    }
+
+    const requestData = HifiBridgeMappers.mapToHifiBridgeBankAccount(data);
+    const createResponse = await this.hifiBridge.HifiBridgeRequests.createAccount(existingUser.providerUserId, requestData);
+
+    // Fetch the created account to get full details
+    const accountDetails = await this.hifiBridge.HifiBridgeRequests.retrieveAccount(
+      existingUser.providerUserId,
+      createResponse.id
+    );
+
+    const databaseAccountData = HifiBridgeMappers.mapHifiBridgeToDatabaseAccount(
+      accountDetails,
+      existingUser.workspaceId,
+      existingUser._id
+    );
+    const createdAccount = await IntegrationAccountRepo.createIntegrationAccount(databaseAccountData);
+    return DatabaseMappers.mapDatabaseAccountToUnified(createdAccount);
   }
 
-  async createAccount(userId: string, data: any): Promise<UnifiedTypes.UnifiedAccount> {
-    return {
-      id: 'acc_' + Date.now(),
-      userId,
-      accountNumber: data.accountNumber,
-      currency: data.currency,
-      balance: 0,
-      status: 'active',
-      createdAt: new Date().toISOString()
-    };
+  async deleteBankAccount(workspaceId: string, accountId: string): Promise<void> {
+    const existingAccount = await IntegrationAccountRepo.getIntegrationAccountById(new Types.ObjectId(accountId));
+    if (
+      !existingAccount ||
+      existingAccount.provider !== IntegrationProvider.HifiBridge ||
+      existingAccount.workspaceId.toString() !== workspaceId
+    ) {
+      throw new Error(`Account ${accountId} not found`);
+    }
+
+    const user = await IntegrationUserRepo.getIntegrationUserById(existingAccount.integrationUserId);
+    await this.hifiBridge.HifiBridgeRequests.deleteAccount(user?.providerUserId!, existingAccount.providerAccountId);
+    await IntegrationAccountRepo.deleteIntegrationAccount(accountId);
+
+    return;
+  }
+  async updateBankAccount(
+    workspaceId: string,
+    accountId: string,
+    data: Partial<UnifiedTypes.UnifiedBankAccount>
+  ): Promise<UnifiedTypes.UnifiedBankAccount> {
+    throw new Error('HifiBridge does not support bank account updates');
+  }
+  addWhitelistAccount(
+    workspaceId: string,
+    accountId: string,
+    data: UnifiedTypes.AddWhitelistAccountsInput
+  ): Promise<UnifiedTypes.WhitelistAccount> {
+    throw new Error('HifiBridge does not support adding whitelist accounts');
   }
 
-  async getAccount(accountId: string): Promise<UnifiedTypes.UnifiedAccount> {
-    return { id: accountId } as UnifiedTypes.UnifiedAccount;
+  listWhitelistAccounts(workspaceId: string, accountId: string): Promise<UnifiedTypes.WhitelistAccount[]> {
+    throw new Error('HifiBridge does not support whitelist accounts');
   }
 
-  async deleteAccount(accountId: string): Promise<void> {
-    // DELETE /v2/users/{userId}/accounts/{accountId}
+  removeWhitelistAccount(workspaceId: string, accountId: string, whitelistAccountId: string): Promise<void> {
+    throw new Error('HifiBridge does not support whitelist accounts');
   }
 
+  clearWhitelistAccounts(workspaceId: string, accountId: string): Promise<void> {
+    throw new Error('HifiBridge does not support whitelist accounts');
+  }
+
+  resolveBankAccount(
+    data: GraphInterfaces.ResolveBankAccountRequestData
+  ): Promise<GraphInterfaces.ResolveBankAccountResponseData> {
+    throw new Error('HifiBridge does not support bank account resolution');
+  }
   async createCard(userId: string, data: any): Promise<UnifiedTypes.UnifiedCard> {
     throw new Error('HifiBridge does not support card issuance');
   }
@@ -947,31 +1051,228 @@ class GraphAdapter implements IProviderAdapter {
     await IntegrationKycDocumentRepo.deleteIntegrationKycDocument(documentId);
   }
 
-  async listBankAccounts(workspaceId: string, userId: string): Promise<UnifiedTypes.UnifiedAccount[]> {
-    throw new Error('Graph does not support bank accounts listing');
+  async listBankAccounts(
+    workspaceId: string,
+    data: UnifiedTypes.ListBankAccountsRequestData,
+    userId?: string
+  ): Promise<UnifiedTypes.UnifiedBankAccount[]> {
+    // Validate user if userId is provided
+    if (userId) {
+      const existingUser = await IntegrationUserRepo.getIntegrationUserById(new Types.ObjectId(userId));
+      if (!existingUser || existingUser?.workspaceId.toString() !== workspaceId) {
+        throw new Error(`User ${userId} not found`);
+      }
+    }
+
+    const filter = DatabaseMappers.buildBankAccountFilter(workspaceId, IntegrationProvider.Graph, data, userId);
+
+    const accounts = await IntegrationAccountRepo.getAllIntegrationAccounts(filter, {
+      limit: data.per_page || 100,
+      skip: data.page ? (data.page - 1) * (data.per_page || 100) : 0,
+      sort: { createdAt: -1 }
+    });
+
+    return accounts.map((account) => DatabaseMappers.mapDatabaseAccountToUnified(account));
   }
 
-  async createBankAccount(userId: string, data: any): Promise<UnifiedTypes.UnifiedAccount> {
-    throw new Error('Graph does not support bank account creation');
+  async getBankAccount(workspaceId: string, accountId: string): Promise<UnifiedTypes.UnifiedBankAccount> {
+    const existingAccount = await IntegrationAccountRepo.getIntegrationAccountById(new Types.ObjectId(accountId));
+    if (
+      !existingAccount ||
+      existingAccount.provider !== IntegrationProvider.Graph ||
+      existingAccount.workspaceId !== new Types.ObjectId(workspaceId)
+    ) {
+      throw new Error(`Account ${accountId} not found`);
+    }
+    return DatabaseMappers.mapDatabaseAccountToUnified(existingAccount);
+  }
+  async createBankAccount(
+    workspaceId: string,
+    userId: string,
+    data: UnifiedTypes.CreateBankAccountInput
+  ): Promise<UnifiedTypes.UnifiedBankAccount> {
+    const existingUser = await IntegrationUserRepo.getIntegrationUserById(new Types.ObjectId(userId));
+    if (!existingUser || existingUser.workspaceId.toString() !== workspaceId) {
+      throw new Error(`User ${userId} not found`);
+    }
+    const requestData = GraphMappers.mapToGraphBankAccount(data);
+    const createResponse = await this.graph.GraphRequests.createAccount(requestData);
+
+    const accountDetails = await this.graph.GraphRequests.fetchBankAccount(createResponse.data.id);
+    const databaseAccountData = GraphMappers.mapGraphToDatabaseAccount(
+      accountDetails.data,
+      existingUser.workspaceId,
+      existingUser._id
+    );
+    const createdAccount = await IntegrationAccountRepo.createIntegrationAccount(databaseAccountData);
+    return DatabaseMappers.mapDatabaseAccountToUnified(createdAccount);
   }
 
-  async createAccount(userId: string, data: any): Promise<UnifiedTypes.UnifiedAccount> {
+  deleteBankAccount(workspaceId: string, accountId: string): Promise<void> {
+    throw new Error('Graph does not support account deletion');
+  }
+
+  async updateBankAccount(
+    workspaceId: string,
+    accountId: string,
+    data: Partial<UnifiedTypes.UnifiedBankAccount>
+  ): Promise<UnifiedTypes.UnifiedBankAccount> {
+    const existingAccount = await IntegrationAccountRepo.getIntegrationAccountById(new Types.ObjectId(accountId));
+    if (
+      !existingAccount ||
+      existingAccount.provider !== IntegrationProvider.Graph ||
+      existingAccount.workspaceId.toString() !== workspaceId
+    ) {
+      throw new Error(`Account ${accountId} not found`);
+    }
+
+    const requestData = GraphMappers.mapToGraphBankAccountUpdate(data);
+    const response = await this.graph.GraphRequests.updateBankAccount(existingAccount.providerAccountId, requestData);
+
+    // Fetch the updated account details to get complete data
+    const accountDetails = await this.graph.GraphRequests.fetchBankAccount(existingAccount.providerAccountId);
+    const databaseAccountData = GraphMappers.mapGraphToDatabaseAccount(
+      accountDetails.data,
+      existingAccount.workspaceId,
+      existingAccount.integrationUserId
+    );
+
+    const updatedAccount = await IntegrationAccountRepo.updateIntegrationAccount(accountId, databaseAccountData);
+    if (!updatedAccount) {
+      throw new Error(`Failed to update account ${accountId}`);
+    }
+
+    return DatabaseMappers.mapDatabaseAccountToUnified(updatedAccount);
+  }
+
+  async addWhitelistAccount(
+    workspaceId: string,
+    accountId: string,
+    data: UnifiedTypes.AddWhitelistAccountsInput
+  ): Promise<UnifiedTypes.WhitelistAccount> {
+    const existingAccount = await IntegrationAccountRepo.getIntegrationAccountById(new Types.ObjectId(accountId));
+    if (
+      !existingAccount ||
+      existingAccount.workspaceId.toString() !== workspaceId ||
+      existingAccount.provider !== IntegrationProvider.Graph
+    ) {
+      throw new Error(`Account ${accountId} not found`);
+    }
+    if (!data.accountName || !data.bankId) {
+      throw new Error('accountName and bankId are required to add a whitelist account');
+    }
+    const accountDetails = await this.graph.GraphRequests.addWhitelistAccount(existingAccount.providerAccountId, {
+      account_number: data.accountNumber,
+      bank_id: data.bankId
+    });
+    const updatedAccount = await IntegrationAccountRepo.updateIntegrationAccount(accountId, {
+      whitelistedAccounts: [
+        ...(existingAccount.whitelistedAccounts || []),
+        {
+          itemId: accountDetails.data.id,
+          accountName: data.accountName,
+          bankId: data.bankId,
+          accountNumber: data.accountNumber,
+          status: 'active',
+          createdAt: new Date(),
+          updatedAt: new Date()
+        }
+      ]
+    });
+
+    return DatabaseMappers.mapDatabaseWhitelistAccountToUnified({
+      itemId: accountDetails.data.id,
+      accountName: data.accountName,
+      bankId: data.bankId,
+      accountNumber: data.accountNumber,
+      status: 'active',
+      createdAt: new Date(),
+      updatedAt: new Date()
+    });
+  }
+
+  async listWhitelistAccounts(workspaceId: string, accountId: string): Promise<UnifiedTypes.WhitelistAccount[]> {
+    const existingAccount = await IntegrationAccountRepo.getIntegrationAccountById(new Types.ObjectId(accountId));
+    if (
+      !existingAccount ||
+      existingAccount.workspaceId.toString() !== workspaceId ||
+      existingAccount.provider !== IntegrationProvider.Graph
+    ) {
+      throw new Error(`Account ${accountId} not found`);
+    }
+
+    // Fetch from database instead of provider
+    if (!existingAccount.whitelistedAccounts || existingAccount.whitelistedAccounts.length === 0) {
+      return [];
+    }
+
+    return existingAccount.whitelistedAccounts.map((whitelistAccount) =>
+      DatabaseMappers.mapDatabaseWhitelistAccountToUnified(whitelistAccount)
+    );
+  }
+
+  async removeWhitelistAccount(workspaceId: string, accountId: string, whitelistAccountId: string): Promise<void> {
+    const existingAccount = await IntegrationAccountRepo.getIntegrationAccountById(new Types.ObjectId(accountId));
+    if (
+      !existingAccount ||
+      existingAccount.workspaceId.toString() !== workspaceId ||
+      existingAccount.provider !== IntegrationProvider.Graph
+    ) {
+      throw new Error(`Account ${accountId} not found`);
+    }
+
+    await this.graph.GraphRequests.removeWhitelistAccount(existingAccount.providerAccountId, whitelistAccountId);
+
+    const updatedWhitelistedAccounts = (existingAccount.whitelistedAccounts || []).filter(
+      (wa) => wa.itemId !== whitelistAccountId
+    );
+    await IntegrationAccountRepo.updateIntegrationAccount(accountId, {
+      whitelistedAccounts: updatedWhitelistedAccounts
+    });
+
+    return;
+  }
+
+  async clearWhitelistAccounts(workspaceId: string, accountId: string): Promise<void> {
+    const existingAccount = await IntegrationAccountRepo.getIntegrationAccountById(new Types.ObjectId(accountId));
+    if (
+      !existingAccount ||
+      existingAccount.workspaceId.toString() !== workspaceId ||
+      existingAccount.provider !== IntegrationProvider.Graph
+    ) {
+      throw new Error(`Account ${accountId} not found`);
+    }
+
+    await this.graph.GraphRequests.clearWhitelistAccounts(existingAccount.providerAccountId);
+
+    await IntegrationAccountRepo.updateIntegrationAccount(accountId, {
+      whitelistedAccounts: []
+    });
+    return;
+  }
+
+  async resolveBankAccount(
+    data: GraphInterfaces.ResolveBankAccountRequestData
+  ): Promise<GraphInterfaces.ResolveBankAccountResponseData> {
+    const response = await this.graph.GraphRequests.resolveBankAccount(data);
+    return response;
+  }
+
+  async createAccount(userId: string, data: any): Promise<UnifiedTypes.UnifiedBankAccount> {
     return {
       id: 'acc_' + Date.now(),
-      userId,
+      provider: 'graph',
+      holderId: userId,
+      holderType: 'person',
       accountNumber: data.account_number,
       currency: data.currency,
       balance: 0,
       status: 'active',
       createdAt: new Date().toISOString()
-    };
+    } as UnifiedTypes.UnifiedBankAccount;
   }
 
-  async getAccount(accountId: string): Promise<UnifiedTypes.UnifiedAccount> {
-    return { id: accountId } as UnifiedTypes.UnifiedAccount;
-  }
-
-  async listAccounts(userId: string): Promise<UnifiedTypes.UnifiedAccount[]> {
+  async listAccounts(userId: string): Promise<UnifiedTypes.UnifiedBankAccount[]> {
     return [];
   }
 
@@ -1047,7 +1348,6 @@ class GraphAdapter implements IProviderAdapter {
   async getBeneficiary(beneficiaryId: string): Promise<UnifiedTypes.UnifiedBeneficiary> {
     return { id: beneficiaryId } as UnifiedTypes.UnifiedBeneficiary;
   }
-
   async listBeneficiaries(): Promise<UnifiedTypes.UnifiedBeneficiary[]> {
     return [];
   }
@@ -1260,31 +1560,73 @@ class BrailsAdapter implements IProviderAdapter {
     throw new Error('Brails does not support documents');
   }
 
-  async listBankAccounts(workspaceId: string, userId: string): Promise<UnifiedTypes.UnifiedAccount[]> {
-    throw new Error('Brails does not support bank accounts listing');
+  listBankAccounts(
+    workspaceId: string,
+    data: UnifiedTypes.ListBankAccountsRequestData,
+    userId?: string
+  ): Promise<UnifiedTypes.UnifiedBankAccount[]> {
+    throw new Error('Brails does not support bank accounts');
   }
 
-  async createBankAccount(userId: string, data: any): Promise<UnifiedTypes.UnifiedAccount> {
+  getBankAccount(workspaceId: string, accountId: string): Promise<UnifiedTypes.UnifiedBankAccount> {
+    throw new Error('Brails does not support bank accounts');
+  }
+  async createBankAccount(workspaceId: string, userId: string, data: any): Promise<UnifiedTypes.UnifiedBankAccount> {
     throw new Error('Brails does not support bank account creation');
   }
 
-  async createAccount(userId: string, data: any): Promise<UnifiedTypes.UnifiedAccount> {
+  deleteBankAccount(workspaceId: string, accountId: string): Promise<void> {
+    throw new Error('Brails does not support bank accounts');
+  }
+
+  updateBankAccount(
+    workspaceId: string,
+    accountId: string,
+    data: Partial<UnifiedTypes.UnifiedBankAccount>
+  ): Promise<UnifiedTypes.UnifiedBankAccount> {
+    throw new Error('Brails does not support bank accounts');
+  }
+
+  addWhitelistAccount(
+    workspaceId: string,
+    accountId: string,
+    data: UnifiedTypes.AddWhitelistAccountsInput
+  ): Promise<UnifiedTypes.UnifiedBankAccount> {
+    throw new Error('Brails does not support whitelist accounts');
+  }
+
+  listWhitelistAccounts(workspaceId: string, accountId: string): Promise<UnifiedTypes.WhitelistAccount[]> {
+    throw new Error('Brails does not support whitelist accounts');
+  }
+
+  removeWhitelistAccount(workspaceId: string, accountId: string, whitelistAccountId: string): Promise<void> {
+    throw new Error('Brails does not support whitelist accounts');
+  }
+
+  clearWhitelistAccounts(workspaceId: string, accountId: string): Promise<void> {
+    throw new Error('Brails does not support whitelist accounts');
+  }
+
+  resolveBankAccount(
+    data: GraphInterfaces.ResolveBankAccountRequestData
+  ): Promise<GraphInterfaces.ResolveBankAccountResponseData> {
+    throw new Error('Brails does not support bank account resolution');
+  }
+  async createAccount(userId: string, data: any): Promise<UnifiedTypes.UnifiedBankAccount> {
     return {
       id: 'acc_' + Date.now(),
-      userId,
+      provider: 'brails',
+      holderId: userId,
+      holderType: 'person',
       accountNumber: data.accountNumber,
       currency: data.currency,
       balance: 0,
       status: 'active',
       createdAt: new Date().toISOString()
-    };
+    } as UnifiedTypes.UnifiedBankAccount;
   }
 
-  async getAccount(accountId: string): Promise<UnifiedTypes.UnifiedAccount> {
-    return { id: accountId } as UnifiedTypes.UnifiedAccount;
-  }
-
-  async listAccounts(userId: string): Promise<UnifiedTypes.UnifiedAccount[]> {
+  async listAccounts(userId: string): Promise<UnifiedTypes.UnifiedBankAccount[]> {
     return [];
   }
 

@@ -9,6 +9,8 @@ import {
   IntegrationUserType,
   IntegrationKycDocumentType,
   IntegrationKycDocumentSubType,
+  IntegrationAccountStatusDetailed,
+  IntegrationHolderType,
   IntegrationKycDocumentStatus,
   IntegrationKycDocumentEntityType
 } from '../../constants/integrations';
@@ -808,4 +810,257 @@ export function mapHifiBridgeToDatabaseUbo(
     isDeleted: false,
     isPrimary: ubo.hasControl || ubo.isSigner || false
   };
+}
+
+/**
+ * Maps unified bank account creation data to HiFi Bridge CreateAccountRequestData format
+ */
+export function mapToHifiBridgeBankAccount(
+  data: UnifiedTypes.CreateBankAccountInput
+): HifiBridgeInterfaces.CreateAccountRequestData {
+  const requestData: HifiBridgeInterfaces.CreateAccountRequestData = {
+    rail: data.rail,
+    type: data.type,
+    accountHolder: data.accountHolder
+      ? {
+          type: data.accountHolder.type,
+          name: data.accountHolder.name,
+          email: data.accountHolder.email,
+          phone: data.accountHolder.phone,
+          address: data.accountHolder.address
+            ? {
+                addressLine1: data.accountHolder.address.line1,
+                addressLine2: data.accountHolder.address.line2,
+                city: data.accountHolder.address.city,
+                stateProvinceRegion: data.accountHolder.address.state || '',
+                country: data.accountHolder.address.country,
+                postalCode: data.accountHolder.address.postalCode
+              }
+            : undefined,
+          idType: data.accountHolder.idType,
+          idNumber: data.accountHolder.idNumber,
+          dateOfBirth: data.accountHolder.dateOfBirth,
+          nationality: data.accountHolder.nationality,
+          formationDate: data.accountHolder.formationDate
+        }
+      : undefined
+  };
+
+  // Map type-specific account details
+  if (data.us) {
+    requestData.us = {
+      transferType: data.us.transferType || 'ach',
+      accountType: data.us.accountType,
+      accountNumber: data.us.accountNumber,
+      routingNumber: data.us.routingNumber,
+      iban: data.us.iban,
+      swiftCode: data.us.swiftCode,
+      bankName: data.us.bankName,
+      bankAddress: data.us.bankAddress
+        ? {
+            addressLine1: data.us.bankAddress.line1,
+            addressLine2: data.us.bankAddress.line2,
+            city: data.us.bankAddress.city,
+            stateProvinceRegion: data.us.bankAddress.state || '',
+            country: data.us.bankAddress.country,
+            postalCode: data.us.bankAddress.postalCode
+          }
+        : undefined,
+      currency: data.us.currency
+    };
+  } else if (data.brazil) {
+    requestData.brazil = {
+      pixKey: data.brazil.pixKey,
+      currency: data.brazil.currency
+    };
+  } else if (data.colombia) {
+    requestData.colombia = {
+      bankName: data.colombia.bankName,
+      bankCode: data.colombia.bankCode,
+      accountNumber: data.colombia.accountNumber,
+      accountType: data.colombia.accountType,
+      currency: data.colombia.currency
+    };
+  } else if (data.argentina) {
+    requestData.argentina = {
+      accountType: data.argentina.accountType,
+      accountNumber: data.argentina.accountNumber,
+      currency: data.argentina.currency
+    };
+  } else if (data.mexico) {
+    requestData.mexico = {
+      speiProtocol: data.mexico.speiProtocol || 'clabe',
+      speiInstitutionCode: data.mexico.speiInstitutionCode,
+      speiClabe: data.mexico.speiClabe,
+      currency: data.mexico.currency
+    };
+  } else if (data.africa) {
+    requestData.africa = {
+      financialInstitute: data.africa.financialInstitute,
+      accountType: data.africa.accountType,
+      accountNumber: data.africa.accountNumber,
+      currency: data.africa.currency,
+      country: data.africa.country
+    };
+  } else if (data.brazilGlobalNetwork) {
+    requestData.brazilGlobalNetwork = {
+      email: data.brazilGlobalNetwork.email,
+      phone: data.brazilGlobalNetwork.phone,
+      pix: data.brazilGlobalNetwork.pix,
+      currency: data.brazilGlobalNetwork.currency
+    };
+  } else if (data.nigeriaGlobalNetwork) {
+    requestData.nigeriaGlobalNetwork = {
+      bankName: data.nigeriaGlobalNetwork.bankName,
+      accountNumber: data.nigeriaGlobalNetwork.accountNumber,
+      currency: data.nigeriaGlobalNetwork.currency
+    };
+  } else if (data.mexicoGlobalNetwork) {
+    requestData.mexicoGlobalNetwork = {
+      speiClabe: data.mexicoGlobalNetwork.speiClabe,
+      currency: data.mexicoGlobalNetwork.currency
+    };
+  } else if (data.hongKongGlobalNetwork) {
+    requestData.hongKongGlobalNetwork = {
+      bankName: data.hongKongGlobalNetwork.bankName,
+      accountNumber: data.hongKongGlobalNetwork.accountNumber,
+      swiftCode: data.hongKongGlobalNetwork.swiftCode,
+      currency: data.hongKongGlobalNetwork.currency
+    };
+  } else if (data.chinaGlobalNetwork) {
+    requestData.chinaGlobalNetwork = {
+      bankName: data.chinaGlobalNetwork.bankName,
+      accountNumber: data.chinaGlobalNetwork.accountNumber,
+      swiftCode: data.chinaGlobalNetwork.swiftCode,
+      currency: data.chinaGlobalNetwork.currency
+    };
+  }
+
+  return requestData;
+}
+
+/**
+ * Maps HiFi Bridge AccountObject or VirtualAccountObject to database IntegrationAccount format
+ */
+export function mapHifiBridgeToDatabaseAccount(
+  account: HifiBridgeInterfaces.AccountObject | HifiBridgeInterfaces.VirtualAccountObject,
+  workspaceId: Types.ObjectId,
+  integrationUserId: Types.ObjectId
+): Partial<import('../../database/models/integrations/account').IntegrationAccountAttributes> {
+  // Check if it's a virtual account or bank account
+  const isVirtualAccount = 'destination' in account && 'depositInstructions' in account;
+
+  if (isVirtualAccount) {
+    const virtualAccount = account as HifiBridgeInterfaces.VirtualAccountObject;
+
+    return {
+      workspaceId,
+      integrationUserId,
+      provider: IntegrationProvider.HifiBridge,
+      providerAccountId: virtualAccount.id,
+      accountType: 'virtual_account' as any,
+
+      // Virtual account specific fields
+      virtualAccountNumber:
+        virtualAccount.depositInstructions?.ach?.accountNumber || virtualAccount.depositInstructions?.wire?.accountNumber,
+      virtualAccountType: virtualAccount.source?.paymentRail?.join(','),
+
+      // Bank details from deposit instructions
+      bankName: virtualAccount.depositInstructions?.bankName,
+      routingNumber:
+        virtualAccount.depositInstructions?.ach?.routingNumber || virtualAccount.depositInstructions?.wire?.routingNumber,
+      swiftCode: virtualAccount.depositInstructions?.swiftCode,
+      accountNumber:
+        virtualAccount.depositInstructions?.ach?.accountNumber || virtualAccount.depositInstructions?.wire?.accountNumber,
+
+      // Destination (crypto) details
+      chain: virtualAccount.destination?.chain,
+      walletAddress: virtualAccount.destination?.walletAddress,
+
+      // Currency information
+      currency: virtualAccount.source?.currency?.toUpperCase(),
+
+      // Status
+      status:
+        virtualAccount.status === 'activated'
+          ? IntegrationAccountStatusDetailed.Active
+          : IntegrationAccountStatusDetailed.Inactive,
+      isActive: virtualAccount.status === 'activated',
+
+      // Holder information from beneficiary
+      holderName: virtualAccount.depositInstructions?.beneficiary?.name,
+      holderType: IntegrationHolderType.Individual,
+
+      // Provider metadata
+      providerData: {
+        userId: virtualAccount.userId,
+        settlementRuleId: virtualAccount.settlementRuleId,
+        sourceCurrency: virtualAccount.source?.currency,
+        destinationCurrency: virtualAccount.destination?.currency,
+        destinationChain: virtualAccount.destination?.chain,
+        externalWalletId: virtualAccount.destination?.externalWalletId,
+        paymentRails: virtualAccount.source?.paymentRail,
+        reference: virtualAccount.depositInstructions?.reference,
+        depositBy: virtualAccount.depositInstructions?.depositBy,
+        instruction: virtualAccount.depositInstructions?.instruction,
+        microDeposits: virtualAccount.microDeposits,
+        createdAt: virtualAccount.createdAt,
+        updatedAt: virtualAccount.updatedAt
+      },
+
+      // Raw data
+      raw: virtualAccount,
+      isDeleted: false,
+      isPrimary: false
+    };
+  } else {
+    const bankAccount = account as HifiBridgeInterfaces.AccountObject;
+
+    return {
+      workspaceId,
+      integrationUserId,
+      provider: IntegrationProvider.HifiBridge,
+      providerAccountId: bankAccount.id,
+      accountType: 'bank_account' as any,
+
+      // Account holder information
+      holderName: bankAccount.accountHolder?.name,
+      holderType:
+        bankAccount.accountHolder?.type === 'individual' ? IntegrationHolderType.Individual : IntegrationHolderType.Business,
+
+      // US bank account details
+      bankName: bankAccount.us?.bankName,
+      bankCode: bankAccount.us?.bankCountry,
+      accountNumber: bankAccount.us?.accountNumber,
+      routingNumber: bankAccount.us?.routingNumber,
+      swiftCode: bankAccount.us?.swiftCode || undefined,
+      iban: bankAccount.us?.iban || undefined,
+
+      // Location and currency
+      country: bankAccount.us?.bankCountry,
+      currency: bankAccount.us?.currency?.toUpperCase() || bankAccount.rail?.currency?.toUpperCase(),
+
+      // Status - HiFi Bridge accounts are typically active when returned
+      status: IntegrationAccountStatusDetailed.Active,
+      isActive: true,
+      isVerified: true,
+
+      // Provider metadata
+      providerData: {
+        accountHolderAddress: bankAccount.accountHolder?.address,
+        bankAddress: bankAccount.us?.bankAddress,
+        accountType: bankAccount.us?.accountType,
+        railType: bankAccount.rail?.railType,
+        paymentRail: bankAccount.rail?.paymentRail,
+        railCurrency: bankAccount.rail?.currency,
+        createdAt: bankAccount.createdAt,
+        updatedAt: bankAccount.updatedAt
+      },
+
+      // Raw data
+      raw: bankAccount,
+      isDeleted: false,
+      isPrimary: false
+    };
+  }
 }

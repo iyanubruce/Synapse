@@ -131,7 +131,7 @@ export interface CreateAccountRequestData {
 export interface CreateAccountResponseData {
   status: string;
   message: string;
-  data: VirtualAccountRecord;
+  data: BankAccountRecord;
 }
 
 export interface CreateAccountData {

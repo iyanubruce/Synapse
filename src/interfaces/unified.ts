@@ -510,16 +510,6 @@ export interface UnifiedUser {
   // Store complete provider response
   raw?: any;
 }
-export interface UnifiedAccount {
-  id: string;
-  userId: string;
-  accountNumber: string;
-  routingNumber?: string;
-  currency: string;
-  balance: number;
-  status: 'active' | 'inactive' | AccountStatus;
-  createdAt: string;
-}
 
 export interface UnifiedCard {
   id: string;
@@ -553,6 +543,256 @@ export interface UnifiedBeneficiary {
   status: 'active' | 'inactive' | AccountStatus;
 }
 
+export interface ListBankAccountsRequestData {
+  page?: number;
+  per_page?: number;
+  from?: string;
+  to?: string;
+  settlement_currency?: 'USD' | 'NGN';
+  currency?: 'USD' | 'NGN' | 'GBP' | 'EUR';
+  label?: string;
+  status?: 'active' | 'inactive';
+  provider?: 'internal' | 'anchor';
+  kind?: 'standard';
+  type?: 'person' | 'business';
+  holder_type?: 'person' | 'business';
+  autosweep_enabled?: boolean;
+  created_at_from?: string;
+  created_at_to?: string;
+  updated_at_from?: string;
+  updated_at_to?: string;
+}
+
+export interface UnifiedBankAccount {
+  id: string;
+  provider: ProviderType | ProviderTypeString;
+  holderId: string;
+  holderType: 'person' | 'business';
+
+  // Account identification
+  accountNumber: string;
+  accountName?: string;
+  routingNumber?: string;
+  iban?: string;
+  swiftCode?: string;
+  checkNumber?: string;
+
+  // Bank information
+  bankName?: string;
+  bankCode?: string;
+  bankAddress?: {
+    line1?: string;
+    line2?: string;
+    city?: string;
+    state?: string;
+    country?: string;
+    postalCode?: string;
+    zipCode?: string;
+  };
+
+  // Beneficiary information (for external accounts)
+  beneficiaryAddress?: {
+    line1?: string;
+    line2?: string;
+    city?: string;
+    state?: string;
+    country?: string;
+    postalCode?: string;
+  };
+
+  // Account details
+  label?: string;
+  currency: string;
+  currencySettlement?: string;
+  balance?: number;
+  creditPending?: number;
+  debitPending?: number;
+
+  // Account type and kind
+  accountType?: 'checking' | 'savings' | string;
+  type?: string;
+  kind?: string;
+
+  // Routing options (Graph)
+  routingOptions?: Array<{
+    routingNumber: string;
+    supportedRails: string[];
+  }>;
+
+  // Status and configuration
+  status: AccountStatus | 'active' | 'inactive';
+  statusDescription?: string;
+  blockExpiry?: string;
+  autosweepEnabled?: boolean;
+  whitelistEnabled?: boolean;
+
+  // Whitelist destinations
+  whitelist?: Array<{
+    id?: string;
+    accountNumber: string;
+    accountName?: string;
+    bankId?: string;
+    bankCode?: string;
+  }>;
+
+  provider_type?: string;
+
+  isDeleted?: boolean;
+
+  createdAt: string;
+  updatedAt?: string;
+
+  meta?: string;
+
+  raw?: any;
+}
+
+export interface CreateBankAccountInput {
+  // Required fields
+  rail: 'onramp' | 'offramp';
+  type:
+    | 'us'
+    | 'brazil'
+    | 'colombia'
+    | 'argentina'
+    | 'mexico'
+    | 'africa'
+    | 'brazilGlobalNetwork'
+    | 'nigeriaGlobalNetwork'
+    | 'mexicoGlobalNetwork'
+    | 'hongKongGlobalNetwork'
+    | 'chinaGlobalNetwork';
+
+  // Account holder information (optional for some providers)
+  accountHolder?: {
+    type: 'individual' | 'business';
+    name: string;
+    email?: string;
+    phone?: string;
+    address?: {
+      line1: string;
+      line2?: string;
+      city: string;
+      state?: string;
+      country: string;
+      postalCode: string;
+    };
+    idType?: string;
+    idNumber?: string;
+    dateOfBirth?: string;
+    nationality?: string;
+    formationDate?: string;
+  };
+
+  // US account details
+  us?: {
+    transferType?: 'ach' | 'wire';
+    accountType: 'Checking' | 'Savings';
+    accountNumber?: string;
+    routingNumber?: string;
+    iban?: string;
+    swiftCode?: string;
+    bankName: string;
+    bankAddress?: {
+      line1: string;
+      line2?: string;
+      city: string;
+      state?: string;
+      country: string;
+      postalCode: string;
+    };
+    currency: 'usd';
+  };
+
+  // Brazil account details (PIX)
+  brazil?: {
+    pixKey: string;
+    currency: 'brl';
+  };
+
+  // Colombia account details
+  colombia?: {
+    bankName?: string;
+    bankCode?: string;
+    accountNumber: string;
+    accountType: 'checking' | 'savings';
+    currency: 'cop';
+  };
+
+  // Argentina account details
+  argentina?: {
+    accountType: 'CVU' | 'CBU' | 'ALIAS';
+    accountNumber: string;
+    currency: 'ars';
+  };
+
+  // Mexico account details (SPEI)
+  mexico?: {
+    speiProtocol?: 'clabe' | 'debitcard' | 'phonenum';
+    speiInstitutionCode?: string;
+    speiClabe: string;
+    currency: 'mxn';
+  };
+
+  // Africa account details
+  africa?: {
+    financialInstitute: string;
+    accountType: 'momo' | 'bank';
+    accountNumber?: string;
+    currency: string;
+    country: string;
+  };
+
+  // Brazil Global Network
+  brazilGlobalNetwork?: {
+    email?: string;
+    phone?: string;
+    pix?: string;
+    currency: 'brl';
+  };
+
+  // Nigeria Global Network
+  nigeriaGlobalNetwork?: {
+    bankName: string;
+    accountNumber: string;
+    currency: 'ngn';
+  };
+
+  // Mexico Global Network
+  mexicoGlobalNetwork?: {
+    speiClabe: string;
+    currency: 'mxn';
+  };
+
+  // Hong Kong Global Network
+  hongKongGlobalNetwork?: {
+    bankName: string;
+    accountNumber: string;
+    swiftCode: string;
+    currency: 'hkd' | 'usd';
+  };
+
+  // China Global Network
+  chinaGlobalNetwork?: {
+    bankName: string;
+    accountNumber: string;
+    swiftCode: string;
+    currency: 'usd' | 'cny';
+  };
+}
+
+export interface AddWhitelistAccountsInput {
+  accountNumber: string;
+  accountName?: string;
+  bankId?: string;
+}
+export interface WhitelistAccount {
+  id?: string;
+  accountNumber: string;
+  accountName?: string;
+  bankId?: string;
+  bankCode?: string;
+}
 export interface CreateDocumentInput {
   entityId: string;
   entityType: 'person' | 'business' | 'ubo';
