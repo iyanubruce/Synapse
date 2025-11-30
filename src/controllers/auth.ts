@@ -36,7 +36,7 @@ export async function signup(data: SignUpInput) {
 
   const token = JWT.encode({ user: user.id, workspace: workspace.id });
   const safeUser = {
-    id: user.id,
+    id: user._id,
     email: user.email,
     firstName: user.firstName,
     lastName: user.lastName,
@@ -57,10 +57,10 @@ export async function login(data: LoginInput) {
   if (!isMatch) {
     throw new BadRequestError('Invalid credentials');
   }
-  const token = JWT.encode({ user: existingUser.id, workspace: existingUser.workspaceId });
+  const token = JWT.encode({ user: existingUser._id, workspace: existingUser.workspaceId });
 
   const safeUser = {
-    id: existingUser.id,
+    id: existingUser._id,
     email: existingUser.email,
     firstName: existingUser.firstName,
     lastName: existingUser.lastName,
@@ -85,7 +85,7 @@ export async function passwordReset(email: string) {
 
   // Store: token → userId, 10 min expiry
   const tokenKey = `password-reset:${resetPasswordCode}`;
-  await redis.set(tokenKey, user.id, 600);
+  await redis.set(tokenKey, user._id, 600);
 
   const resetLink = `${config.application.frontendUrl}/reset-password?token=${resetPasswordCode}`;
   publishMessage(QUEUES.Email, {

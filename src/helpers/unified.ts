@@ -13,7 +13,8 @@ import {
   IntegrationKycStatus,
   IntegrationProvider,
   IntegrationUserType,
-  IntegrationKycDocumentStatus
+  IntegrationKycDocumentStatus,
+  IntegrationAccountStatusDetailed
 } from '../constants/integrations';
 import * as HifiBridgeInterfaces from '../interfaces/hifi-bridge';
 import * as GraphInterfaces from '../interfaces/graph';
@@ -24,7 +25,7 @@ import { IntegrationKycAttributes } from '../database/models/integrations/kyc';
 import * as BrailInterfaces from '../interfaces/brail';
 import * as UboRepo from '../database/repositories/integrations/beneficial-owner';
 import * as IntegrationAccountRepo from '../database/repositories/integrations/account';
-
+import * as IntegrationTransactionRepo from '../database/repositories/integrations/transaction';
 interface IProviderAdapter {
   createUser(
     data: UnifiedTypes.CreateUserInput,
@@ -108,6 +109,30 @@ interface IProviderAdapter {
     data: GraphInterfaces.ResolveBankAccountRequestData
   ): Promise<GraphInterfaces.ResolveBankAccountResponseData>;
   clearWhitelistAccounts(workspaceId: string, accountId: string): Promise<void>;
+
+  // Virtual Accounts
+  getAllVirtualAccounts(
+    workspaceId: string,
+    filters?: UnifiedTypes.ListVirtualAccountsRequestData
+  ): Promise<UnifiedTypes.UnifiedVirtualAccount[]>;
+  getVirtualAccount(workspaceId: string, accountId: string): Promise<UnifiedTypes.UnifiedVirtualAccount>;
+  createVirtualAccount(
+    workspaceId: string,
+    userId: string,
+    data: UnifiedTypes.CreateVirtualAccountInput
+  ): Promise<UnifiedTypes.UnifiedVirtualAccount>;
+  updateVirtualAccount(
+    workspaceId: string,
+    accountId: string,
+    data: Partial<UnifiedTypes.UnifiedVirtualAccount>
+  ): Promise<UnifiedTypes.UnifiedVirtualAccount>;
+  deactivateVirtualAccount(workspaceId: string, accountId: string): Promise<void>;
+  reactivateVirtualAccount(workspaceId: string, accountId: string): Promise<void>;
+  //TODO:getAllVirtualAccountTransactions amount: number): Promise<void>;
+  getAllVirtualAccountTransactions(
+    workspaceId: string,
+    data: UnifiedTypes.ListVirtualAccountTransactionsRequestData
+  ): Promise<UnifiedTypes.UnifiedVirtualAccountTransaction[]>;
   createCard(userId: string, data: any): Promise<UnifiedTypes.UnifiedCard>;
   getCard(cardId: string): Promise<UnifiedTypes.UnifiedCard>;
   listCards(userId: string): Promise<UnifiedTypes.UnifiedCard[]>;
@@ -555,10 +580,165 @@ class HifiBridgeAdapter implements IProviderAdapter {
   ): Promise<GraphInterfaces.ResolveBankAccountResponseData> {
     throw new Error('HifiBridge does not support bank account resolution');
   }
+
+  // Virtual Accounts
+
+  async getAllVirtualAccounts(
+    workspaceId: string,
+    filters?: UnifiedTypes.ListVirtualAccountsRequestData
+  ): Promise<UnifiedTypes.UnifiedVirtualAccount[]> {
+    const filter = DatabaseMappers.buildVirtualAccountFilter(workspaceId, IntegrationProvider.HifiBridge, filters);
+
+    const limitValue = filters?.limit || 100;
+    const limit = typeof limitValue === 'string' ? parseInt(limitValue, 10) : limitValue;
+    const skip = filters?.page ? (filters.page - 1) * limit : 0;
+
+    const accounts = await IntegrationAccountRepo.getAllIntegrationAccounts(filter, {
+      limit,
+      skip,
+      sort: filters?.sort || { createdAt: -1 }
+    });
+
+    return accounts.map((account) => DatabaseMappers.mapDatabaseAccountToUnifiedVirtualAccount(account));
+  }
+
+  async getVirtualAccount(workspaceId: string, accountId: string): Promise<UnifiedTypes.UnifiedVirtualAccount> {
+    const existingAccount = await IntegrationAccountRepo.getIntegrationAccountById(new Types.ObjectId(accountId));
+    if (
+      !existingAccount ||
+      existingAccount.provider !== IntegrationProvider.HifiBridge ||
+      existingAccount.workspaceId.toString() !== workspaceId
+    ) {
+      throw new Error(`Virtual Account ${accountId} not found`);
+    }
+    return DatabaseMappers.mapDatabaseAccountToUnifiedVirtualAccount(existingAccount);
+  }
+
+  async createVirtualAccount(
+    workspaceId: string,
+    userId: string,
+    data: UnifiedTypes.CreateVirtualAccountInput
+  ): Promise<UnifiedTypes.UnifiedVirtualAccount> {
+    const existingUser = await IntegrationUserRepo.getIntegrationUserById(new Types.ObjectId(userId));
+    if (
+      !existingUser ||
+      existingUser.workspaceId.toString() !== workspaceId ||
+      existingUser.provider !== IntegrationProvider.HifiBridge
+    ) {
+      throw new Error(`User ${userId} not found`);
+    }
+    const requestData = HifiBridgeMappers.mapToHifiBridgeVirtualAccount(data);
+    const createResponse = await this.hifiBridge.HifiBridgeRequests.createVirtualAccount(
+      existingUser.providerUserId,
+      requestData
+    );
+
+    const databaseAccountData = HifiBridgeMappers.mapHifiBridgeVirtualAccountToDatabaseAccount(
+      createResponse.accountInfo,
+      existingUser.workspaceId,
+      existingUser._id
+    );
+    const createdAccount = await IntegrationAccountRepo.createIntegrationAccount(databaseAccountData);
+    return DatabaseMappers.mapDatabaseAccountToUnifiedVirtualAccount(createdAccount);
+  }
+
+  async updateVirtualAccount(
+    workspaceId: string,
+    accountId: string,
+    data: Partial<UnifiedTypes.UnifiedVirtualAccount>
+  ): Promise<UnifiedTypes.UnifiedVirtualAccount> {
+    const existingAccount = await IntegrationAccountRepo.getIntegrationAccountById(new Types.ObjectId(accountId));
+
+    if (
+      !existingAccount ||
+      existingAccount.workspaceId.toString() !== workspaceId ||
+      existingAccount.provider !== IntegrationProvider.HifiBridge
+    ) {
+      throw new Error(`Virtual Account ${accountId} not found`);
+    }
+    const user = await IntegrationUserRepo.getIntegrationUserById(existingAccount.integrationUserId);
+    const requestData = HifiBridgeMappers.mapToHifiBridgeVirtualAccountUpdate(data);
+    const response = await this.hifiBridge.HifiBridgeRequests.updateVirtualAccount(
+      user?.providerUserId!,
+      existingAccount.providerAccountId,
+      requestData
+    );
+
+    const databaseAccountData = HifiBridgeMappers.mapHifiBridgeVirtualAccountToDatabaseAccount(
+      response.accountInfo,
+      existingAccount.workspaceId,
+      existingAccount.integrationUserId
+    );
+    const updatedAccount = await IntegrationAccountRepo.updateIntegrationAccount(accountId, databaseAccountData);
+    if (!updatedAccount) {
+      throw new Error(`Failed to update Virtual Account ${accountId}`);
+    }
+    return DatabaseMappers.mapDatabaseAccountToUnifiedVirtualAccount(updatedAccount);
+  }
+
+  async deactivateVirtualAccount(workspaceId: string, accountId: string): Promise<void> {
+    const existingAccount = await IntegrationAccountRepo.getIntegrationAccountById(new Types.ObjectId(accountId));
+    if (
+      !existingAccount ||
+      existingAccount.workspaceId.toString() !== workspaceId ||
+      existingAccount.provider !== IntegrationProvider.HifiBridge
+    ) {
+      throw new Error(`Virtual Account ${accountId} not found`);
+    }
+    const user = await IntegrationUserRepo.getIntegrationUserById(existingAccount.integrationUserId);
+    const response = await this.hifiBridge.HifiBridgeRequests.deactivateVirtualAccount(
+      user?.providerUserId!,
+      existingAccount.providerAccountId
+    );
+
+    await IntegrationAccountRepo.updateIntegrationAccount(existingAccount._id, {
+      status: IntegrationAccountStatusDetailed.Deactivated
+    });
+
+    return;
+  }
+
+  async reactivateVirtualAccount(workspaceId: string, accountId: string): Promise<void> {
+    const existingAccount = await IntegrationAccountRepo.getIntegrationAccountById(new Types.ObjectId(accountId));
+    if (
+      !existingAccount ||
+      existingAccount.workspaceId.toString() !== workspaceId ||
+      existingAccount.provider !== IntegrationProvider.HifiBridge
+    ) {
+      throw new Error(`Virtual Account ${accountId} not found`);
+    }
+    const user = await IntegrationUserRepo.getIntegrationUserById(existingAccount.integrationUserId);
+    const response = await this.hifiBridge.HifiBridgeRequests.reactivateVirtualAccount(
+      user?.providerUserId!,
+      existingAccount.providerAccountId
+    );
+
+    await IntegrationAccountRepo.updateIntegrationAccount(existingAccount._id, {
+      status: IntegrationAccountStatusDetailed.Active
+    });
+
+    return;
+  }
+
+  async getAllVirtualAccountTransactions(
+    workspaceId: string,
+    data: UnifiedTypes.ListVirtualAccountTransactionsRequestData
+  ): Promise<UnifiedTypes.UnifiedVirtualAccountTransaction[]> {
+    const filter = DatabaseMappers.buildVirtualAccountTransactionsFilter(workspaceId, IntegrationProvider.HifiBridge, data);
+
+    const options = {
+      limit: data.limit || data.per_page || data.take || 100,
+      skip: data.skip || ((data.page || 1) - 1) * (data.per_page || data.take || 100),
+      sort: data.order === 'asc' ? { createdAt: 1 } : { createdAt: -1 }
+    };
+
+    const transactions = await IntegrationTransactionRepo.getAllIntegrationTransactions(filter, options);
+
+    return transactions.map((txn) => DatabaseMappers.mapDatabaseTransactionToUnifiedVirtualAccountTransaction(txn));
+  }
   async createCard(userId: string, data: any): Promise<UnifiedTypes.UnifiedCard> {
     throw new Error('HifiBridge does not support card issuance');
   }
-
   async getCard(cardId: string): Promise<UnifiedTypes.UnifiedCard> {
     throw new Error('HifiBridge does not support cards');
   }
@@ -1258,6 +1438,46 @@ class GraphAdapter implements IProviderAdapter {
     return response;
   }
 
+  getAllVirtualAccounts(
+    workspaceId: string,
+    filters?: UnifiedTypes.ListVirtualAccountsRequestData
+  ): Promise<UnifiedTypes.UnifiedVirtualAccount[]> {
+    throw new Error('Graph does not support Virtual Accounts');
+  }
+
+  getVirtualAccount(workspaceId: string, accountId: string): Promise<UnifiedTypes.UnifiedVirtualAccount> {
+    throw new Error('Graph does not support Virtual Accounts');
+  }
+  createVirtualAccount(
+    workspaceId: string,
+    userId: string,
+    data: UnifiedTypes.CreateVirtualAccountInput
+  ): Promise<UnifiedTypes.UnifiedVirtualAccount> {
+    throw new Error('Graph does not support Virtual Accounts');
+  }
+
+  async updateVirtualAccount(
+    workspaceId: string,
+    accountId: string,
+    data: Partial<UnifiedTypes.UnifiedVirtualAccount>
+  ): Promise<UnifiedTypes.UnifiedVirtualAccount> {
+    throw new Error('Graph does not support Virtual Accounts');
+  }
+
+  deactivateVirtualAccount(workspaceId: string, accountId: string): Promise<void> {
+    throw new Error('Graph does not support Virtual Accounts');
+  }
+
+  reactivateVirtualAccount(workspaceId: string, accountId: string): Promise<void> {
+    throw new Error('Graph does not support Virtual Accounts');
+  }
+
+  async getAllVirtualAccountTransactions(
+    workspaceId: string,
+    data: UnifiedTypes.ListVirtualAccountTransactionsRequestData
+  ): Promise<UnifiedTypes.UnifiedVirtualAccountTransaction[]> {
+    throw new Error('Graph does not support Virtual Accounts');
+  }
   async createAccount(userId: string, data: any): Promise<UnifiedTypes.UnifiedBankAccount> {
     return {
       id: 'acc_' + Date.now(),
@@ -1611,6 +1831,96 @@ class BrailsAdapter implements IProviderAdapter {
     data: GraphInterfaces.ResolveBankAccountRequestData
   ): Promise<GraphInterfaces.ResolveBankAccountResponseData> {
     throw new Error('Brails does not support bank account resolution');
+  }
+
+  async getAllVirtualAccounts(
+    workspaceId: string,
+    filters?: UnifiedTypes.ListVirtualAccountsRequestData
+  ): Promise<UnifiedTypes.UnifiedVirtualAccount[]> {
+    const filter = DatabaseMappers.buildVirtualAccountFilter(workspaceId, IntegrationProvider.Brail, filters);
+
+    const limitValue = filters?.limit || 100;
+    const limit = typeof limitValue === 'string' ? parseInt(limitValue, 10) : limitValue;
+    const skip = filters?.page ? (filters.page - 1) * limit : 0;
+
+    const accounts = await IntegrationAccountRepo.getAllIntegrationAccounts(filter, {
+      limit,
+      skip,
+      sort: filters?.sort || { createdAt: -1 }
+    });
+
+    return accounts.map((account) => DatabaseMappers.mapDatabaseAccountToUnifiedVirtualAccount(account));
+  }
+
+  async getVirtualAccount(workspaceId: string, accountId: string): Promise<UnifiedTypes.UnifiedVirtualAccount> {
+    const existingAccount = await IntegrationAccountRepo.getIntegrationAccountById(new Types.ObjectId(accountId));
+    if (
+      !existingAccount ||
+      existingAccount.provider !== IntegrationProvider.Brail ||
+      existingAccount.workspaceId.toString() !== workspaceId
+    ) {
+      throw new Error(`Virtual Account ${accountId} not found`);
+    }
+    return DatabaseMappers.mapDatabaseAccountToUnifiedVirtualAccount(existingAccount);
+  }
+
+  async createVirtualAccount(
+    workspaceId: string,
+    userId: string,
+    data: UnifiedTypes.CreateVirtualAccountInput
+  ): Promise<UnifiedTypes.UnifiedVirtualAccount> {
+    const existingUser = await IntegrationUserRepo.getIntegrationUserById(new Types.ObjectId(userId));
+    if (
+      !existingUser ||
+      existingUser.workspaceId.toString() !== workspaceId ||
+      existingUser.provider !== IntegrationProvider.Brail
+    ) {
+      throw new Error(`User ${userId} not found`);
+    }
+
+    const requestData = BrailMappers.mapToBrailVirtualAccount(data);
+    const response = await this.brail.BrailRequests.createVirtualAccount(requestData);
+
+    const databaseAccountData = BrailMappers.mapBrailToDatabaseVirtualAccount(
+      response,
+      existingUser.workspaceId,
+      existingUser._id
+    );
+    const createdAccount = await IntegrationAccountRepo.createIntegrationAccount(databaseAccountData);
+    return DatabaseMappers.mapDatabaseAccountToUnifiedVirtualAccount(createdAccount);
+  }
+
+  async updateVirtualAccount(
+    workspaceId: string,
+    accountId: string,
+    data: Partial<UnifiedTypes.UnifiedVirtualAccount>
+  ): Promise<UnifiedTypes.UnifiedVirtualAccount> {
+    throw new Error('Brails does not provide Virtual Account update functionality');
+  }
+
+  async deactivateVirtualAccount(workspaceId: string, accountId: string): Promise<void> {
+    throw new Error('Brails does not provide Virtual Account deactivation and reactivation functionality');
+  }
+
+  async reactivateVirtualAccount(workspaceId: string, accountId: string): Promise<void> {
+    throw new Error('Brails does not provide Virtual Account deactivation and reactivation functionality');
+  }
+
+  async getAllVirtualAccountTransactions(
+    workspaceId: string,
+    data: UnifiedTypes.ListVirtualAccountTransactionsRequestData
+  ): Promise<UnifiedTypes.UnifiedVirtualAccountTransaction[]> {
+    const filter = DatabaseMappers.buildVirtualAccountTransactionsFilter(workspaceId, IntegrationProvider.Brail, data);
+
+    const options = {
+      limit: data.limit || data.per_page || data.take || 100,
+      skip: data.skip || ((data.page || 1) - 1) * (data.per_page || data.take || 100),
+      sort: data.order === 'asc' ? { createdAt: 1 } : { createdAt: -1 }
+    };
+
+    const transactions = await IntegrationTransactionRepo.getAllIntegrationTransactions(filter, options);
+
+    return transactions.map((txn) => DatabaseMappers.mapDatabaseTransactionToUnifiedVirtualAccountTransaction(txn));
   }
   async createAccount(userId: string, data: any): Promise<UnifiedTypes.UnifiedBankAccount> {
     return {

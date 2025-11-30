@@ -12,7 +12,7 @@ apiKeyRouter.use(authenticate());
 apiKeyRouter.post(
   '/',
   validate(createApiKeySchema),
-  rateLimiter(60 * 60 * 1000, 5, (req) => req.res?.locals.user.id),
+  rateLimiter(60 * 60 * 1000, 5, (req) => req.res?.locals.user._id),
   apiKeyRequestHandler.createApiKey
 );
 
@@ -20,7 +20,7 @@ apiKeyRouter.get('/', apiKeyRequestHandler.getApiKeys);
 
 apiKeyRouter.delete(
   '/:keyId',
-  rateLimiter(60 * 60 * 1000, 10, (req) => req.res?.locals.user.id),
+  rateLimiter(60 * 60 * 1000, 10, (req) => req.res?.locals.user._id),
   apiKeyRequestHandler.deleteApiKey
 );
 

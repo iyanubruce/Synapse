@@ -3,6 +3,8 @@ import { IntegrationUserAttributes } from '../../database/models/integrations/us
 import { IntegrationKycAttributes } from '../../database/models/integrations/kyc';
 import { IntegrationKycDocumentAttributes } from '../../database/models/integrations/kyc-document';
 import { IntegrationBeneficialOwnerAttributes } from '../../database/models/integrations/beneficial-owner';
+import { IntegrationAccountAttributes } from '../../database/models/integrations/account';
+import { IntegrationTransactionAttributes } from '../../database/models/integrations/transaction';
 import * as UnifiedTypes from '../../interfaces/unified';
 import { Doc } from 'zod/v4/core';
 import { DocumentStatus } from '../../interfaces/unified';
@@ -423,6 +425,437 @@ export function buildBankAccountFilter(
     }
     if (data.updated_at_to) {
       filter.updatedAt.$lte = new Date(data.updated_at_to);
+    }
+  }
+
+  return filter;
+}
+
+/**
+ * Maps ListVirtualAccountsRequestData filters to database query filter
+ */
+export function buildVirtualAccountFilter(
+  workspaceId: string,
+  provider: IntegrationProvider,
+  filters?: UnifiedTypes.ListVirtualAccountsRequestData
+): any {
+  const filter: any = {
+    workspaceId: new Types.ObjectId(workspaceId),
+    provider,
+    accountType: IntegrationAccountType.Virtual,
+    isDeleted: false
+  };
+
+  if (!filters) return filter;
+
+  // User filters
+  if (filters.userId) {
+    filter.integrationUserId = new Types.ObjectId(filters.userId);
+  }
+
+  if (filters.integrationUserId) {
+    filter.integrationUserId = new Types.ObjectId(filters.integrationUserId);
+  }
+
+  // Account filters
+  if (filters.accountNumber) {
+    filter.accountNumber = filters.accountNumber;
+  }
+
+  if (filters.accountName) {
+    filter['providerData.accountName'] = filters.accountName;
+  }
+
+  if (filters.reference) {
+    filter['providerData.reference'] = filters.reference;
+  }
+
+  if (filters.currency) {
+    filter.currency = filters.currency;
+  }
+
+  if (filters.status) {
+    filter.status = filters.status;
+  }
+
+  // Virtual account specific filters
+  if (filters.virtualAccountType) {
+    filter.virtualAccountType = filters.virtualAccountType;
+  }
+
+  // HiFi Bridge specific filters
+  if (filters.sourceCurrency) {
+    filter['providerData.source.currency'] = filters.sourceCurrency;
+  }
+
+  if (filters.destinationCurrency) {
+    filter['providerData.destination.currency'] = filters.destinationCurrency;
+  }
+
+  if (filters.destinationChain) {
+    filter['providerData.destination.chain'] = filters.destinationChain;
+  }
+
+  // Bank filters
+  if (filters.bankName) {
+    filter.bankName = filters.bankName;
+  }
+
+  if (filters.bankCode) {
+    filter.bankCode = filters.bankCode;
+  }
+
+  // Status filters
+  if (filters.isActive !== undefined) {
+    filter.isActive = filters.isActive;
+  }
+
+  if (filters.isDeleted !== undefined) {
+    filter.isDeleted = filters.isDeleted;
+  }
+
+  if (filters.isPrimary !== undefined) {
+    filter.isPrimary = filters.isPrimary;
+  }
+
+  // Date range filters
+  if (filters.createdBefore) {
+    filter.createdAt = { ...filter.createdAt, $lte: new Date(filters.createdBefore) };
+  }
+
+  if (filters.createdAfter) {
+    filter.createdAt = { ...filter.createdAt, $gte: new Date(filters.createdAfter) };
+  }
+
+  if (filters.createdAtFrom) {
+    filter.createdAt = {
+      ...filter.createdAt,
+      $gte: typeof filters.createdAtFrom === 'string' ? new Date(filters.createdAtFrom) : filters.createdAtFrom
+    };
+  }
+
+  if (filters.createdAtTo) {
+    filter.createdAt = {
+      ...filter.createdAt,
+      $lte: typeof filters.createdAtTo === 'string' ? new Date(filters.createdAtTo) : filters.createdAtTo
+    };
+  }
+
+  if (filters.updatedAtFrom) {
+    filter.updatedAt = {
+      ...filter.updatedAt,
+      $gte: typeof filters.updatedAtFrom === 'string' ? new Date(filters.updatedAtFrom) : filters.updatedAtFrom
+    };
+  }
+
+  if (filters.updatedAtTo) {
+    filter.updatedAt = {
+      ...filter.updatedAt,
+      $lte: typeof filters.updatedAtTo === 'string' ? new Date(filters.updatedAtTo) : filters.updatedAtTo
+    };
+  }
+
+  return filter;
+}
+
+/**
+ * Maps database IntegrationAccount to UnifiedVirtualAccount format
+ */
+export function mapDatabaseAccountToUnifiedVirtualAccount(
+  account: IntegrationAccountAttributes
+): UnifiedTypes.UnifiedVirtualAccount {
+  // Extract deposit instructions from raw data if available
+  const depositInstructions = account.raw?.depositInstructions
+    ? {
+        bankName: account.raw.depositInstructions.bankName,
+        bankAddress: account.raw.depositInstructions.bankAddress,
+        swiftCode: account.raw.depositInstructions.swiftCode,
+        beneficiary: account.raw.depositInstructions.beneficiary,
+        routing: {
+          ach: account.raw.depositInstructions.ach,
+          wire: account.raw.depositInstructions.wire,
+          rtp: account.raw.depositInstructions.rtp
+        },
+        reference: account.raw.depositInstructions.reference,
+        depositBy: account.raw.depositInstructions.depositBy,
+        instruction: account.raw.depositInstructions.instruction
+      }
+    : undefined;
+
+  // Extract payment rails from raw data
+  const paymentRails = account.raw?.source?.paymentRail
+    ? Array.isArray(account.raw.source.paymentRail)
+      ? account.raw.source.paymentRail
+      : [account.raw.source.paymentRail]
+    : undefined;
+
+  return {
+    id: account.providerAccountId,
+    provider: account.provider as UnifiedTypes.ProviderTypeString,
+    userId: account.integrationUserId.toString(),
+    providerUserId: account.providerData?.userId || account.providerData?.customerId,
+
+    // Account identifiers
+    accountNumber: account.accountNumber || account.virtualAccountNumber || '',
+    accountName: account.holderName || account.providerData?.accountName,
+    reference: account.providerData?.reference,
+
+    // Bank information
+    bankName: account.bankName,
+    bankCode: account.bankCode,
+    bankAddress: account.providerData?.bankAddress,
+    swiftCode: account.swiftCode,
+
+    // Currency and payment rails
+    currency: account.currency || account.raw?.source?.currency || '',
+    paymentRails,
+
+    // Account status
+    status: account.status as unknown as UnifiedTypes.AccountStatus,
+
+    // Routing information (for HiFi Bridge ACH/Wire/RTP)
+    routingInformation: account.raw?.depositInstructions
+      ? {
+          ach: account.raw.depositInstructions.ach
+            ? {
+                routingNumber: account.raw.depositInstructions.ach.routingNumber,
+                accountNumber: account.raw.depositInstructions.ach.accountNumber
+              }
+            : undefined,
+          wire: account.raw.depositInstructions.wire
+            ? {
+                routingNumber: account.raw.depositInstructions.wire.routingNumber,
+                accountNumber: account.raw.depositInstructions.wire.accountNumber
+              }
+            : undefined,
+          rtp: account.raw.depositInstructions.rtp
+            ? {
+                routingNumber: account.raw.depositInstructions.rtp.routingNumber,
+                accountNumber: account.raw.depositInstructions.rtp.accountNumber
+              }
+            : undefined
+        }
+      : undefined,
+
+    // Beneficiary information (for HiFi Bridge)
+    beneficiary: account.raw?.depositInstructions?.beneficiary,
+
+    // Destination information (for crypto conversion - HiFi Bridge)
+    destination: account.raw?.destination
+      ? {
+          chain: account.raw.destination.chain,
+          currency: account.raw.destination.currency,
+          walletAddress: account.raw.destination.walletAddress,
+          externalWalletId: account.raw.destination.externalWalletId
+        }
+      : undefined,
+
+    // Deposit instructions
+    depositInstructions,
+
+    // Micro deposits tracking (HiFi Bridge)
+    microDeposits: account.raw?.microDeposits,
+
+    // Settlement rule (HiFi Bridge)
+    settlementRuleId: account.raw?.settlementRuleId,
+
+    // Balance information
+    balance: account.balance,
+
+    // Metadata
+    customerId: account.providerData?.customerId,
+    isActive: account.isActive,
+    isDeleted: account.isDeleted,
+
+    // Timestamps
+    createdAt: account.createdAt?.toISOString() || '',
+    updatedAt: account.updatedAt?.toISOString(),
+
+    // Raw provider response
+    raw: account.raw
+  };
+}
+
+/**
+ * Maps a database transaction document to UnifiedVirtualAccountTransaction
+ * @param transaction - IntegrationTransactionAttributes document from the database
+ * @returns UnifiedVirtualAccountTransaction object
+ */
+export function mapDatabaseTransactionToUnifiedVirtualAccountTransaction(
+  transaction: IntegrationTransactionAttributes
+): UnifiedTypes.UnifiedVirtualAccountTransaction {
+  return {
+    id: transaction._id.toString(),
+    provider: transaction.provider,
+    workspaceId: transaction.workspaceId.toString(),
+
+    // Related entities
+    integrationUserId: transaction.integrationUserId?.toString(),
+    integrationAccountId: transaction.integrationAccountId?.toString(),
+    integrationCardId: transaction.integrationCardId?.toString(),
+    virtualAccountId: transaction.virtualAccountId,
+
+    // Provider identification
+    providerTransactionId: transaction.providerTransactionId,
+
+    // Transaction classification
+    transactionType: transaction.transactionType,
+    transactionCategory: transaction.transactionCategory,
+    transactionMethod: transaction.transactionMethod,
+
+    // Status
+    status: transaction.status,
+
+    // Amount details
+    amount: transaction.amount,
+    currency: transaction.currency,
+    fee: transaction.fee,
+    netAmount: transaction.netAmount,
+
+    // Exchange/conversion details
+    sourceAmount: transaction.sourceAmount,
+    sourceCurrency: transaction.sourceCurrency,
+    destinationAmount: transaction.destinationAmount,
+    destinationCurrency: transaction.destinationCurrency,
+    exchangeRate: transaction.exchangeRate,
+
+    // Transaction parties
+    sender: transaction.sender,
+    recipient: transaction.recipient,
+
+    // Transaction details
+    description: transaction.description,
+    reference: transaction.reference,
+    externalReference: transaction.externalReference,
+    narration: transaction.narration,
+
+    // Card transaction specific fields
+    cardDetails: transaction.cardDetails,
+
+    // Payout/Beneficiary specific fields
+    beneficiaryId: transaction.beneficiaryId,
+    payoutDestinationId: transaction.payoutDestinationId,
+
+    // Wallet specific fields
+    walletDetails: transaction.walletDetails,
+
+    // Location and metadata
+    country: transaction.country,
+    ipAddress: transaction.ipAddress,
+    userAgent: transaction.userAgent,
+
+    // Provider-specific data
+    providerData: transaction.providerData,
+
+    // Reconciliation
+    isReconciled: transaction.isReconciled,
+    reconciledAt: transaction.reconciledAt?.toISOString(),
+
+    // Timestamps
+    initiatedAt: transaction.initiatedAt?.toISOString(),
+    completedAt: transaction.completedAt?.toISOString(),
+    failedAt: transaction.failedAt?.toISOString(),
+    createdAt: transaction.createdAt?.toISOString() || '',
+    updatedAt: transaction.updatedAt?.toISOString(),
+
+    // Raw provider response
+    raw: transaction.raw
+  };
+}
+
+/**
+ * Maps ListVirtualAccountTransactionsRequestData filters to database query filter
+ */
+export function buildVirtualAccountTransactionsFilter(
+  workspaceId: string,
+  provider: IntegrationProvider,
+  filters?: UnifiedTypes.ListVirtualAccountTransactionsRequestData
+): any {
+  const filter: any = {
+    workspaceId: new Types.ObjectId(workspaceId),
+    provider
+  };
+
+  if (!filters) {
+    return filter;
+  }
+
+  // Account ID filter
+  if (filters.accountId) {
+    filter.integrationAccountId = new Types.ObjectId(filters.accountId);
+  }
+
+  // Status filter
+  if (filters.status) {
+    filter.status = filters.status;
+  }
+
+  // Transaction type filter
+  if (filters.transactionType) {
+    filter.transactionType = filters.transactionType;
+  }
+
+  // Transaction category filter
+  if (filters.transactionCategory) {
+    filter.transactionCategory = filters.transactionCategory;
+  }
+
+  // Transaction method filter
+  if (filters.transactionMethod) {
+    filter.transactionMethod = filters.transactionMethod;
+  }
+
+  // Currency filter
+  if (filters.currency) {
+    filter.currency = filters.currency;
+  }
+
+  // Amount range filters
+  if (filters.min_amount !== undefined || filters.max_amount !== undefined) {
+    filter.amount = {};
+    if (filters.min_amount !== undefined) {
+      filter.amount.$gte = filters.min_amount;
+    }
+    if (filters.max_amount !== undefined) {
+      filter.amount.$lte = filters.max_amount;
+    }
+  }
+
+  // Reference filters
+  if (filters.reference) {
+    filter.reference = filters.reference;
+  }
+
+  if (filters.external_reference) {
+    filter.externalReference = filters.external_reference;
+  }
+
+  if (filters.provider_transaction_id) {
+    filter.providerTransactionId = filters.provider_transaction_id;
+  }
+
+  // Date range filters - created_at
+  if (filters.created_at_from || filters.created_at_to || filters.from || filters.to) {
+    filter.createdAt = {};
+    const fromDate = filters.created_at_from || filters.from;
+    const toDate = filters.created_at_to || filters.to;
+
+    if (fromDate) {
+      filter.createdAt.$gte = new Date(fromDate);
+    }
+    if (toDate) {
+      filter.createdAt.$lte = new Date(toDate);
+    }
+  }
+
+  // Date range filters - completed_at
+  if (filters.completed_at_from || filters.completed_at_to) {
+    filter.completedAt = {};
+    if (filters.completed_at_from) {
+      filter.completedAt.$gte = new Date(filters.completed_at_from);
+    }
+    if (filters.completed_at_to) {
+      filter.completedAt.$lte = new Date(filters.completed_at_to);
     }
   }
 

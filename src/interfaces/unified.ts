@@ -1,4 +1,10 @@
-import { IntegrationProvider } from '../constants/integrations';
+import {
+  IntegrationProvider,
+  IntegrationTransactionType,
+  IntegrationTransactionCategory,
+  IntegrationTransactionMethod,
+  IntegrationTransactionStatus
+} from '../constants/integrations';
 import * as GraphTypes from './graph';
 
 // Enums for type safety
@@ -1045,5 +1051,373 @@ export interface UnifiedKyc {
   updatedAt?: string;
 
   // Raw provider KYC response
+  raw?: any;
+}
+
+export interface ListVirtualAccountsRequestData {
+  // Provider filter
+  provider?: ProviderType | ProviderTypeString;
+
+  // User filters
+  userId?: string;
+  integrationUserId?: string;
+
+  // Account filters
+  accountNumber?: string;
+  accountName?: string;
+  reference?: string;
+  currency?: string;
+  status?: AccountStatus | string;
+
+  // Virtual account specific filters
+  virtualAccountType?: string;
+
+  // HiFi Bridge specific filters
+  sourceCurrency?: 'usd' | string;
+  destinationCurrency?: 'usdc' | 'usdt' | string;
+  destinationChain?: 'POLYGON' | 'ETHEREUM' | 'SOLANA' | 'BASE' | string;
+
+  // Bank filters
+  bankName?: string;
+  bankCode?: string;
+
+  // Status filters
+  isActive?: boolean;
+  isDeleted?: boolean;
+  isPrimary?: boolean;
+
+  // Date range filters
+  createdBefore?: string;
+  createdAfter?: string;
+  createdAtFrom?: Date | string;
+  createdAtTo?: Date | string;
+  updatedAtFrom?: Date | string;
+  updatedAtTo?: Date | string;
+
+  // Pagination
+  page?: number;
+  limit?: number;
+
+  // Sorting
+  order?: 'asc' | 'desc' | string;
+  sort?: string | Record<string, 1 | -1>;
+  sortBy?: string;
+
+  // Cursor pagination (for HiFi Bridge)
+  nextCursor?: string;
+}
+
+export interface ListVirtualAccountTransactionsRequestData {
+  // Virtual account identifier (required in implementation)
+  accountId?: string;
+
+  // Pagination
+  page?: number;
+  per_page?: number;
+  take?: number;
+  limit?: number;
+  skip?: number;
+
+  // Sorting
+  order?: 'asc' | 'desc';
+  sort?: string;
+
+  // Filtering by date range
+  from?: string;
+  to?: string;
+  created_at_from?: string;
+  created_at_to?: string;
+  completed_at_from?: string;
+  completed_at_to?: string;
+
+  // Transaction filters
+  status?: IntegrationTransactionStatus | string;
+  transactionType?: IntegrationTransactionType | 'credit' | 'debit';
+  transactionCategory?: IntegrationTransactionCategory | string;
+  transactionMethod?: IntegrationTransactionMethod | string;
+  currency?: string;
+
+  // Amount filters
+  min_amount?: number;
+  max_amount?: number;
+
+  // Reference/ID filters
+  reference?: string;
+  external_reference?: string;
+  provider_transaction_id?: string;
+
+  // Provider-specific
+  provider?: IntegrationProvider | string;
+}
+
+export interface CreateVirtualAccountInput {
+  // User identifier (required)
+
+  // HiFi Bridge fields
+  sourceCurrency?: 'usd' | string;
+  destinationCurrency?: 'usdc' | 'usdt' | string;
+  destinationChain?: 'POLYGON' | 'ETHEREUM' | 'SOLANA' | 'BASE' | BlockchainType | string;
+  externalWalletId?: string;
+
+  // Brail fields
+  firstName?: string;
+  lastName?: string;
+  bvn?: string;
+  dateOfBirth?: string;
+  customerEmail?: string;
+  reference?: string;
+  bank?: string;
+  phoneNumber?: string;
+
+  // Common fields
+  currency?: string;
+  accountName?: string;
+  customerId?: string;
+}
+
+export interface UnifiedVirtualAccount {
+  id: string;
+  provider: ProviderType | ProviderTypeString;
+  userId: string; // Reference to user who owns this virtual account
+  providerUserId?: string; // Provider's user ID
+
+  // Account identifiers
+  accountNumber: string;
+  accountName?: string;
+  reference?: string;
+
+  // Bank information
+  bankName?: string;
+  bankCode?: string;
+  bankAddress?: string;
+  swiftCode?: string;
+
+  // Currency and payment rails
+  currency: string;
+  paymentRails?: string[]; // e.g., ['ach', 'wire', 'rtp']
+
+  // Account status
+  status: AccountStatus | string;
+
+  // Routing information (for HiFi Bridge ACH/Wire/RTP)
+  routingInformation?: {
+    ach?: {
+      routingNumber: string;
+      accountNumber: string;
+    };
+    wire?: {
+      routingNumber: string;
+      accountNumber: string;
+    };
+    rtp?: {
+      routingNumber: string;
+      accountNumber: string;
+    };
+  };
+
+  // Beneficiary information (for HiFi Bridge)
+  beneficiary?: {
+    name: string;
+    address: string;
+  };
+
+  // Destination information (for crypto conversion - HiFi Bridge)
+  destination?: {
+    chain?: string; // e.g., 'POLYGON', 'ETHEREUM'
+    currency?: string; // e.g., 'usdc', 'usdt'
+    walletAddress?: string;
+    externalWalletId?: string | null;
+  };
+
+  // Deposit instructions
+  depositInstructions?: {
+    bankName?: string;
+    bankAddress?: string;
+    swiftCode?: string;
+    beneficiary?: {
+      name: string;
+      address: string;
+    };
+    routing?: {
+      ach?: {
+        routingNumber: string;
+        accountNumber: string;
+      };
+      wire?: {
+        routingNumber: string;
+        accountNumber: string;
+      };
+      rtp?: {
+        routingNumber: string;
+        accountNumber: string;
+      };
+    };
+    reference?: string;
+    depositBy?: string;
+    instruction?: string;
+  };
+
+  // Micro deposits tracking (HiFi Bridge)
+  microDeposits?: {
+    count: number;
+    data: Array<{
+      createdAt: string;
+      currency: string;
+      amount: number;
+      sourceBankInfo?: {
+        bankName?: string;
+        senderName?: string;
+        routingNumber?: string;
+        accountNumber?: string;
+        accountType?: string;
+        fedBatchId?: string;
+        imad?: string;
+        omad?: string;
+        traceNumber?: string;
+        bankAddress?: string;
+        description?: string;
+        paymentRail?: string;
+      };
+    }>;
+  };
+
+  // Settlement rule (HiFi Bridge)
+  settlementRuleId?: string | null;
+
+  // Balance information
+  balance?: {
+    available?: number;
+    current?: number;
+    currency?: string;
+  };
+
+  // Metadata
+  customerId?: string; // Brail customer ID
+  isActive?: boolean;
+  isDeleted?: boolean;
+
+  // Timestamps
+  createdAt: string;
+  updatedAt?: string;
+
+  // Raw provider response
+  raw?: any;
+}
+
+export interface UnifiedVirtualAccountTransaction {
+  id: string;
+  provider: IntegrationProvider;
+  workspaceId: string;
+
+  // Related entities
+  integrationUserId?: string;
+  integrationAccountId?: string;
+  integrationCardId?: string;
+  virtualAccountId?: string;
+
+  // Provider identification
+  providerTransactionId: string;
+
+  // Transaction classification
+  transactionType: IntegrationTransactionType;
+  transactionCategory: IntegrationTransactionCategory;
+  transactionMethod?: IntegrationTransactionMethod;
+
+  // Status
+  status: IntegrationTransactionStatus;
+
+  // Amount details
+  amount: number;
+  currency: string;
+  fee?: number;
+  netAmount?: number;
+
+  // Exchange/conversion details
+  sourceAmount?: number;
+  sourceCurrency?: string;
+  destinationAmount?: number;
+  destinationCurrency?: string;
+  exchangeRate?: number;
+
+  // Transaction parties
+  sender?: {
+    name?: string;
+    accountNumber?: string;
+    accountName?: string;
+    bankCode?: string;
+    bankName?: string;
+    email?: string;
+    phone?: string;
+  };
+
+  recipient?: {
+    name?: string;
+    accountNumber?: string;
+    accountName?: string;
+    bankCode?: string;
+    bankName?: string;
+    email?: string;
+    phone?: string;
+  };
+
+  // Transaction details
+  description?: string;
+  reference?: string;
+  externalReference?: string;
+  narration?: string;
+
+  // Card transaction specific fields
+  cardDetails?: {
+    cardId?: string;
+    last4Digits?: string;
+    merchant?: string;
+    merchantCategory?: string;
+    merchantCity?: string;
+    merchantCountry?: string;
+    authorizationCode?: string;
+  };
+
+  // Payout/Beneficiary specific fields
+  beneficiaryId?: string;
+  payoutDestinationId?: string;
+
+  // Wallet specific fields
+  walletDetails?: {
+    chain?: string;
+    walletAddress?: string;
+    transactionHash?: string;
+    blockNumber?: string;
+  };
+
+  // Location and metadata
+  country?: string;
+  ipAddress?: string;
+  userAgent?: string;
+
+  // Provider-specific data
+  providerData?: {
+    createdAt?: string;
+    updatedAt?: string;
+    completedAt?: string;
+    failedAt?: string;
+    accountId?: string;
+    personId?: string;
+    businessId?: string;
+    customerId?: string;
+    [key: string]: any;
+  };
+
+  // Reconciliation
+  isReconciled?: boolean;
+  reconciledAt?: string;
+
+  // Timestamps
+  initiatedAt?: string;
+  completedAt?: string;
+  failedAt?: string;
+  createdAt: string;
+  updatedAt?: string;
+
+  // Raw provider response
   raw?: any;
 }

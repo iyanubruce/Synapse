@@ -234,7 +234,8 @@ export enum IntegrationAccountStatusDetailed {
   Suspended = 'suspended',
   Closed = 'closed',
   Verified = 'verified',
-  Unverified = 'unverified'
+  Unverified = 'unverified',
+  Deactivated = 'deactivated'
 }
 
 // Conversion types

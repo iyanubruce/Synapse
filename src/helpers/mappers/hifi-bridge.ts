@@ -940,6 +940,103 @@ export function mapToHifiBridgeBankAccount(
 }
 
 /**
+ * Maps unified CreateVirtualAccountInput to HiFi Bridge CreateVirtualAccountRequestData format
+ */
+export function mapToHifiBridgeVirtualAccount(
+  data: UnifiedTypes.CreateVirtualAccountInput
+): HifiBridgeInterfaces.CreateVirtualAccountRequestData {
+  return {
+    sourceCurrency: 'usd',
+    destinationCurrency: (data.destinationCurrency || 'usdc') as 'usdc' | 'usdt',
+    destinationChain: data.destinationChain as 'POLYGON' | 'ETHEREUM' | 'SOLANA' | 'BASE' | undefined,
+    externalWalletId: data.externalWalletId
+  };
+}
+
+/**
+ * Maps partial unified UnifiedVirtualAccount to HiFi Bridge UpdateVirtualAccountRequestData format
+ */
+export function mapToHifiBridgeVirtualAccountUpdate(
+  data: Partial<UnifiedTypes.UnifiedVirtualAccount>
+): HifiBridgeInterfaces.UpdateVirtualAccountRequestData {
+  return {
+    sourceCurrency: 'usd',
+    destinationCurrency: ((data as any).destinationCurrency || 'usdc') as 'usdc' | 'usdt',
+    destinationChain: (data as any).destinationChain as 'POLYGON' | 'ETHEREUM' | 'SOLANA' | 'BASE' | undefined,
+    externalWalletId: (data as any).externalWalletId
+  };
+}
+
+/**
+ * Maps HiFi Bridge VirtualAccountObject to database IntegrationAccount format
+ * Specifically for virtual account creation/updates
+ */
+export function mapHifiBridgeVirtualAccountToDatabaseAccount(
+  virtualAccount: HifiBridgeInterfaces.VirtualAccountObject,
+  workspaceId: Types.ObjectId,
+  integrationUserId: Types.ObjectId
+): Partial<import('../../database/models/integrations/account').IntegrationAccountAttributes> {
+  return {
+    workspaceId,
+    integrationUserId,
+    provider: IntegrationProvider.HifiBridge,
+    providerAccountId: virtualAccount.id,
+    accountType: 'virtual_account' as any,
+
+    // Virtual account specific fields
+    virtualAccountNumber:
+      virtualAccount.depositInstructions?.ach?.accountNumber || virtualAccount.depositInstructions?.wire?.accountNumber,
+    virtualAccountType: virtualAccount.source?.paymentRail?.join(','),
+
+    // Bank details from deposit instructions
+    bankName: virtualAccount.depositInstructions?.bankName,
+    routingNumber:
+      virtualAccount.depositInstructions?.ach?.routingNumber || virtualAccount.depositInstructions?.wire?.routingNumber,
+    swiftCode: virtualAccount.depositInstructions?.swiftCode,
+    accountNumber:
+      virtualAccount.depositInstructions?.ach?.accountNumber || virtualAccount.depositInstructions?.wire?.accountNumber,
+
+    // Destination (crypto) details
+    chain: virtualAccount.destination?.chain,
+    walletAddress: virtualAccount.destination?.walletAddress,
+
+    // Currency information
+    currency: virtualAccount.source?.currency?.toUpperCase(),
+
+    // Status
+    status:
+      virtualAccount.status === 'activated' ? IntegrationAccountStatusDetailed.Active : IntegrationAccountStatusDetailed.Inactive,
+    isActive: virtualAccount.status === 'activated',
+
+    // Holder information from beneficiary
+    holderName: virtualAccount.depositInstructions?.beneficiary?.name,
+    holderType: IntegrationHolderType.Individual,
+
+    // Provider metadata
+    providerData: {
+      userId: virtualAccount.userId,
+      settlementRuleId: virtualAccount.settlementRuleId,
+      sourceCurrency: virtualAccount.source?.currency,
+      destinationCurrency: virtualAccount.destination?.currency,
+      destinationChain: virtualAccount.destination?.chain,
+      externalWalletId: virtualAccount.destination?.externalWalletId,
+      paymentRails: virtualAccount.source?.paymentRail,
+      reference: virtualAccount.depositInstructions?.reference,
+      depositBy: virtualAccount.depositInstructions?.depositBy,
+      instruction: virtualAccount.depositInstructions?.instruction,
+      microDeposits: virtualAccount.microDeposits,
+      createdAt: virtualAccount.createdAt,
+      updatedAt: virtualAccount.updatedAt
+    },
+
+    // Raw data
+    raw: virtualAccount,
+    isDeleted: false,
+    isPrimary: false
+  };
+}
+
+/**
  * Maps HiFi Bridge AccountObject or VirtualAccountObject to database IntegrationAccount format
  */
 export function mapHifiBridgeToDatabaseAccount(

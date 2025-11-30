@@ -16,7 +16,7 @@ fileRouter.post(
   fileUpload.single('file'),
   fileRequired, // ← this checks if req.file exists
   validate(uploadFileSchema), // validates req.body
-  rateLimiter(60 * 60 * 1000, 10, (req) => req.res?.locals.user.id),
+  rateLimiter(60 * 60 * 1000, 10, (req) => req.res?.locals.user._id),
   FileRequestHandler.uploadFile
 );
 

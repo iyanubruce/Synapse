@@ -236,3 +236,107 @@ export function extractBrailKycData(
   // Return null to indicate no KYC data available from this response
   return null;
 }
+
+/**
+ * Maps unified CreateVirtualAccountInput to Brail CreateVirtualAccountRequestData format
+ */
+export function mapToBrailVirtualAccount(
+  data: UnifiedTypes.CreateVirtualAccountInput
+): BrailInterfaces.CreateVirtualAccountRequestData {
+  // Validate required fields for Brail virtual account
+  const errors: string[] = [];
+
+  if (!data.firstName) {
+    errors.push('firstName is required for Brail virtual account');
+  }
+
+  if (!data.lastName) {
+    errors.push('lastName is required for Brail virtual account');
+  }
+
+  if (!data.bvn) {
+    errors.push('bvn (Bank Verification Number) is required for Brail virtual account');
+  }
+
+  if (!data.customerEmail) {
+    errors.push('customerEmail is required for Brail virtual account');
+  }
+
+  if (!data.reference) {
+    errors.push('reference is required for Brail virtual account');
+  }
+
+  if (!data.bank) {
+    errors.push('bank is required for Brail virtual account');
+  }
+
+  if (!data.phoneNumber) {
+    errors.push('phoneNumber is required for Brail virtual account');
+  }
+
+  if (errors.length > 0) {
+    throw new Error(`Brail virtual account validation failed:\n- ${errors.join('\n- ')}`);
+  }
+
+  return {
+    firstName: data.firstName!,
+    lastName: data.lastName!,
+    bvn: data.bvn!,
+    dateOfBirth: data.dateOfBirth,
+    customerEmail: data.customerEmail!,
+    reference: data.reference!,
+    bank: data.bank!,
+    phoneNumber: data.phoneNumber!
+  };
+}
+
+/**
+ * Maps Brail VirtualAccount to database IntegrationAccount format
+ */
+export function mapBrailToDatabaseVirtualAccount(
+  response: BrailInterfaces.CreateVirtualAccountResponseData,
+  workspaceId: Types.ObjectId,
+  integrationUserId: Types.ObjectId
+): Partial<import('../../database/models/integrations/account').IntegrationAccountAttributes> {
+  const account = response.data;
+
+  return {
+    workspaceId,
+    integrationUserId,
+    provider: IntegrationProvider.Brail,
+    providerAccountId: account.id,
+    accountType: 'virtual' as any,
+
+    // Virtual account details
+    virtualAccountNumber: account.accountNumber,
+    accountNumber: account.accountNumber,
+    holderName: account.accountName,
+    bankName: account.bankName,
+
+    // Bank information
+    bankCode: account.bank,
+
+    // Currency and location
+    currency: account.currency?.toUpperCase(),
+
+    // Status mapping
+    status: account.status === 'active' ? ('active' as any) : ('inactive' as any),
+    isActive: account.status === 'active',
+    isVerified: account.status === 'active',
+
+    // Provider metadata
+    providerData: {
+      customerId: account.customerId,
+      reference: account.reference,
+      bank: account.bank,
+      bankName: account.bankName,
+      createdAt: account.createdAt,
+      updatedAt: account.updatedAt
+    },
+
+    // Raw data
+    raw: response,
+    isDeleted: false,
+    isPrimary: false
+  };
+}
