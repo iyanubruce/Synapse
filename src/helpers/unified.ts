@@ -77,7 +77,7 @@ interface IProviderAdapter {
   deleteDocument(workspaceId: string, documentId: string): Promise<void>;
 
   //ACCOUNTS
-  listBankAccounts(userId: string): Promise<UnifiedTypes.UnifiedAccount[]>;
+  listBankAccounts(workspaceId: string, userId: string): Promise<UnifiedTypes.UnifiedAccount[]>;
   createBankAccount(userId: string, data: any): Promise<UnifiedTypes.UnifiedAccount>;
   getAccount(accountId: string): Promise<UnifiedTypes.UnifiedAccount>;
   deleteAccount(accountId: string): Promise<void>;
@@ -423,8 +423,12 @@ class HifiBridgeAdapter implements IProviderAdapter {
     throw new Error('HifiBridge does not support document deletion');
   }
 
-  async listBankAccounts(userId: string): Promise<UnifiedTypes.UnifiedAccount[]> {
-    return [];
+  async listBankAccounts(workspaceId: string, userId: string): Promise<UnifiedTypes.UnifiedAccount[]> {
+    throw new Error('HifiBridge does not support bank accounts listing');
+  }
+
+  async createBankAccount(userId: string, data: any): Promise<UnifiedTypes.UnifiedAccount> {
+    throw new Error('HifiBridge does not support bank account creation');
   }
 
   async createAccount(userId: string, data: any): Promise<UnifiedTypes.UnifiedAccount> {
@@ -942,6 +946,15 @@ class GraphAdapter implements IProviderAdapter {
 
     await IntegrationKycDocumentRepo.deleteIntegrationKycDocument(documentId);
   }
+
+  async listBankAccounts(workspaceId: string, userId: string): Promise<UnifiedTypes.UnifiedAccount[]> {
+    throw new Error('Graph does not support bank accounts listing');
+  }
+
+  async createBankAccount(userId: string, data: any): Promise<UnifiedTypes.UnifiedAccount> {
+    throw new Error('Graph does not support bank account creation');
+  }
+
   async createAccount(userId: string, data: any): Promise<UnifiedTypes.UnifiedAccount> {
     return {
       id: 'acc_' + Date.now(),
@@ -1246,6 +1259,15 @@ class BrailsAdapter implements IProviderAdapter {
   deleteDocument(workspaceId: string, documentId: string): Promise<void> {
     throw new Error('Brails does not support documents');
   }
+
+  async listBankAccounts(workspaceId: string, userId: string): Promise<UnifiedTypes.UnifiedAccount[]> {
+    throw new Error('Brails does not support bank accounts listing');
+  }
+
+  async createBankAccount(userId: string, data: any): Promise<UnifiedTypes.UnifiedAccount> {
+    throw new Error('Brails does not support bank account creation');
+  }
+
   async createAccount(userId: string, data: any): Promise<UnifiedTypes.UnifiedAccount> {
     return {
       id: 'acc_' + Date.now(),
