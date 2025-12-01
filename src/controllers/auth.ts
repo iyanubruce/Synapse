@@ -139,6 +139,7 @@ export const resetPassword = async (data: PasswordResetInput) => {
 export const validateAccessToken = async (token: string) => {
   try {
     const decoded = JWT.decode(token);
+
     const userId = decoded.user;
 
     const user = await findUser({

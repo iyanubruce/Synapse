@@ -39,8 +39,15 @@ export const resetPassword: RequestHandler = async (req, res, next) => {
 
 export const validateAccessToken: RequestHandler = async (req, res, next) => {
   try {
-    const isValid = await authController.validateAccessToken(req.headers.authorization as string);
-    res.send(utilities.itemResponse(isValid, 200, 'Token is valid'));
+    res.set({
+      'Cache-Control': 'no-cache, no-store, must-revalidate',
+      Pragma: 'no-cache',
+      Expires: '0',
+      ETag: '' // or omit ETag entirely; Express may auto-generate it
+    });
+
+    const isValid = await authController.validateAccessToken(req.headers.authorization?.toString() || '');
+    return res.status(200).json({ success: true, valid: isValid });
   } catch (error) {
     next(error);
   }
