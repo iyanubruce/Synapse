@@ -5,6 +5,7 @@ import { IntegrationKycDocumentAttributes } from '../../database/models/integrat
 import { IntegrationAccountAttributes } from '../../database/models/integrations/account';
 import { IntegrationBeneficialOwnerAttributes } from '../../database/models/integrations/beneficial-owner';
 import { IntegrationTransactionAttributes } from '../../database/models/integrations/transaction';
+import { IntegrationExchangeRateAttributes } from '../../database/models/integrations/exchange-rate';
 import {
   IntegrationProvider,
   IntegrationKycStatus,
@@ -1334,9 +1335,7 @@ export function mapHifiBridgeBatchCryptoTransferToDatabase(
   };
 }
 
-export function mapDatabaseTransactionToUnified(
-  transaction: IntegrationTransactionAttributes
-): UnifiedTypes.UnifiedTransaction {
+export function mapDatabaseTransactionToUnified(transaction: IntegrationTransactionAttributes): UnifiedTypes.UnifiedTransaction {
   return {
     id: transaction._id.toString(),
     provider: 'hifibridge' as UnifiedTypes.ProviderTypeString,
@@ -1598,9 +1597,7 @@ export function mapHifiBridgeSwapToDatabase(
   };
 }
 
-export function mapDatabaseSwapToUnified(
-  transaction: IntegrationTransactionAttributes
-): UnifiedTypes.UnifiedSwap {
+export function mapDatabaseSwapToUnified(transaction: IntegrationTransactionAttributes): UnifiedTypes.UnifiedSwap {
   return {
     id: transaction.providerTransactionId,
     requestId: transaction.reference || transaction.providerTransactionId,
@@ -1784,13 +1781,38 @@ export function mapHifiBridgeOfframpRateToUnified(
   rate: HifiBridgeInterfaces.OfframpConversionRateObject
 ): UnifiedTypes.UnifiedOfframpRate {
   return {
-    provider: IntegrationProvider.HifiBridge,
+    provider: IntegrationProvider.HifiBridge as UnifiedTypes.ProviderTypeString,
     fromCurrency: rate.fromCurrency,
     toCurrency: rate.toCurrency,
     conversionRate: rate.conversionRate,
     rate: parseFloat(rate.conversionRate),
     conversionRates: rate.conversionRates,
     timestamp: new Date().toISOString()
+  };
+}
+
+/**
+ * Maps HiFi Bridge offramp rate to database IntegrationExchangeRate format
+ */
+export function mapHifiOfframpRateToDatabase(
+  rate: HifiBridgeInterfaces.OfframpConversionRateObject,
+  workspaceId: Types.ObjectId
+): Partial<IntegrationExchangeRateAttributes> {
+  return {
+    workspaceId,
+    provider: IntegrationProvider.HifiBridge,
+    sourceCurrency: rate.fromCurrency.toUpperCase(),
+    destinationCurrency: rate.toCurrency.toUpperCase(),
+    rate: parseFloat(rate.conversionRate),
+    inverseRate: 1 / parseFloat(rate.conversionRate),
+    validFrom: new Date(),
+    validUntil: new Date(Date.now() + 24 * 60 * 60 * 1000), // Valid for 24 hours
+    isActive: true,
+    providerData: {
+      conversionRates: rate.conversionRates,
+      quotedAt: new Date().toISOString()
+    },
+    raw: rate
   };
 }
 

@@ -38,6 +38,8 @@ import {
   IntegrationTransactionMethod
 } from '../constants/integrations';
 import { map } from 'zod';
+import * as IntegrationExchangeRateRepo from '../database/repositories/integrations/exchange-rate';
+import { NotImplementedError } from '../errors';
 interface IProviderAdapter {
   createUser(
     data: UnifiedTypes.CreateUserInput,
@@ -252,9 +254,103 @@ interface IProviderAdapter {
   getBeneficiary(beneficiaryId: string): Promise<UnifiedTypes.UnifiedBeneficiary>;
   listBeneficiaries(): Promise<UnifiedTypes.UnifiedBeneficiary[]>;
 
+  // Payout/Offramp methods
+  listOfframps(workspaceId: string, filters?: UnifiedTypes.ListPayoutsRequestData): Promise<UnifiedTypes.UnifiedPayout[]>;
+  retrieveOfframp(workspaceId: string, transferId: string): Promise<UnifiedTypes.UnifiedPayout>;
+  retrieveOfframpRate(data: UnifiedTypes.RetrieveOfframpRateInput): Promise<UnifiedTypes.UnifiedOfframpRate>;
+  createOfframp(
+    workspaceId: string,
+    integrationUserId: string,
+    data: UnifiedTypes.CreatePayoutInput
+  ): Promise<UnifiedTypes.UnifiedPayout>;
+  acceptOfframpQuote(workspaceId: string, transferId: string): Promise<UnifiedTypes.UnifiedPayout>;
+  createPayoutDestination(
+    workspaceId: string,
+    integrationUserId: string,
+    data: UnifiedTypes.CreatePayoutDestinationInput
+  ): Promise<UnifiedTypes.UnifiedPayoutDestination>;
+  fetchPayoutDestination(workspaceId: string, destinationId: string): Promise<UnifiedTypes.UnifiedPayoutDestination>;
+  listPayoutDestinations(workspaceId: string, userId?: string): Promise<UnifiedTypes.UnifiedPayoutDestination[]>;
+  createPayout(
+    workspaceId: string,
+    integrationUserId: string,
+    data: UnifiedTypes.CreatePayoutInput
+  ): Promise<UnifiedTypes.UnifiedPayout>;
+  fetchPayout(workspaceId: string, payoutId: string): Promise<UnifiedTypes.UnifiedPayout>;
+  listPayouts(workspaceId: string, filters?: UnifiedTypes.ListPayoutsRequestData): Promise<UnifiedTypes.UnifiedPayout[]>;
+  finalizePayout(workspaceId: string, transactionId: string): Promise<UnifiedTypes.UnifiedPayout>;
+  attachPayoutDocument(payoutId: string, fileBuffer: Buffer, fileName: string, name: string, type: string): Promise<void>;
+  listSupportedBanks(country: string, currency: string): Promise<UnifiedTypes.UnifiedSupportedBank[]>;
+
+  // Exchange rate methods
+  getAllExchangeRates(workspaceId: string): Promise<UnifiedTypes.UnifiedExchangeRates>;
+  getExchangeRateByCurrency(
+    workspaceId: string,
+    fromCurrency: string,
+    toCurrency: string
+  ): Promise<UnifiedTypes.UnifiedOfframpRate>;
+
   addDocument(entityId: string, data: any): Promise<UnifiedTypes.UnifiedDocument>;
   getDocument(documentId: string): Promise<UnifiedTypes.UnifiedDocument>;
   listDocuments(entityId: string): Promise<UnifiedTypes.UnifiedDocument[]>;
+
+  // HiFi Bridge-specific methods (transfer approvals and settlement rules)
+  listPendingTransferApprovals(
+    workspaceId: string,
+    filters?: HifiBridgeInterfaces.ListPendingTransferApprovalsRequestData
+  ): Promise<HifiBridgeInterfaces.ListPendingTransferApprovalsResponseData>;
+  getTransferApproval(workspaceId: string, approvalId: string): Promise<HifiBridgeInterfaces.GetTransferApprovalResponseData>;
+  approveTransfer(
+    workspaceId: string,
+    approvalId: string,
+    data: HifiBridgeInterfaces.ApproveTransferRequestData
+  ): Promise<HifiBridgeInterfaces.ApproveTransferResponseData>;
+  rejectTransfer(
+    workspaceId: string,
+    approvalId: string,
+    data: HifiBridgeInterfaces.RejectTransferRequestData
+  ): Promise<HifiBridgeInterfaces.RejectTransferResponseData>;
+  listSettlementRules(
+    workspaceId: string,
+    filters?: HifiBridgeInterfaces.ListSettlementRulesRequestData
+  ): Promise<HifiBridgeInterfaces.ListSettlementRulesResponseData>;
+  retrieveSettlementRule(workspaceId: string, ruleId: string): Promise<HifiBridgeInterfaces.SettlementRuleResponse>;
+  createSettlementRule(
+    workspaceId: string,
+    data: HifiBridgeInterfaces.CreateSettlementRuleRequestData
+  ): Promise<HifiBridgeInterfaces.SettlementRuleResponse>;
+  updateSettlementRule(
+    workspaceId: string,
+    ruleId: string,
+    data: HifiBridgeInterfaces.UpdateSettlementRuleRequestData
+  ): Promise<HifiBridgeInterfaces.SettlementRuleResponse>;
+  applySettlementRule(
+    workspaceId: string,
+    userId: string,
+    accountId: string,
+    ruleId: string
+  ): Promise<HifiBridgeInterfaces.ApplySettlementRuleResponseData>;
+  deleteSettlementRule(workspaceId: string, ruleId: string): Promise<HifiBridgeInterfaces.DeleteSettlementRuleResponseData>;
+  removeSettlementRule(
+    workspaceId: string,
+    userId: string,
+    accountId: string
+  ): Promise<HifiBridgeInterfaces.ApplySettlementRuleResponseData>;
+
+  // HiFi Bridge UNIQUE methods
+  uploadFile(file: File): Promise<HifiBridgeInterfaces.FileUploadResult>;
+  generateTosLink(data: HifiBridgeInterfaces.ToSLink): Promise<HifiBridgeInterfaces.ToSLinkObject>;
+  retrieveTosLinkStatus(signedAgreementId: string): Promise<HifiBridgeInterfaces.ToSLinkRecordStatusObject>;
+
+  // Graph UNIQUE methods
+  listBanks(): Promise<GraphInterfaces.ListBanksResponseData>;
+  createConversion(data: GraphInterfaces.CreateConversionRequestData): Promise<GraphInterfaces.CreateConversionResponseData>;
+  fetchConversion(conversionId: string): Promise<GraphInterfaces.FetchConversionResponseData>;
+
+  // Address methods (MATCHED across providers)
+  createAddress(workspaceId: string, data: any): Promise<any>;
+  fetchAddress(workspaceId: string, addressId: string): Promise<any>;
+  listAddresses(workspaceId: string, filters?: any): Promise<any>;
 }
 
 // HifiBridge Adapter
@@ -1679,6 +1775,183 @@ export class HifiBridgeAdapter implements IProviderAdapter {
 
   async listDocuments(entityId: string): Promise<UnifiedTypes.UnifiedDocument[]> {
     return [];
+  }
+
+  async finalizePayout(workspaceId: string, transactionId: string): Promise<UnifiedTypes.UnifiedPayout> {
+    throw new Error('HiFi Bridge does not support finalizePayout');
+  }
+
+  async attachPayoutDocument(payoutId: string, fileBuffer: Buffer, fileName: string, name: string, type: string): Promise<void> {
+    throw new Error('HiFi Bridge does not support attachPayoutDocument');
+  }
+
+  async getAllExchangeRates(workspaceId: string): Promise<UnifiedTypes.UnifiedExchangeRates> {
+    // HiFi Bridge provides retrieveOfframpRate for specific currency pairs
+    // For getAllExchangeRates, we could call retrieveOfframpRate for common pairs
+    // or throw NotImplementedError since it's not a direct mapping
+    throw new Error('HiFi Bridge does not support getAllExchangeRates - use getExchangeRateByCurrency for specific pairs');
+  }
+
+  async getExchangeRateByCurrency(
+    workspaceId: string,
+    fromCurrency: string,
+    toCurrency: string
+  ): Promise<UnifiedTypes.UnifiedOfframpRate> {
+    const response = await this.hifiBridge.HifiBridgeRequests.retrieveOfframpRate({
+      fromCurrency: fromCurrency as 'usdc',
+      toCurrency: toCurrency as
+        | 'usd'
+        | 'brl'
+        | 'mxn'
+        | 'ugx'
+        | 'ngn'
+        | 'kes'
+        | 'tzs'
+        | 'mwk'
+        | 'xaf'
+        | 'bwp'
+        | 'zar'
+        | 'usd-hka'
+        | 'usd-chn'
+        | 'cny'
+        | 'hkd'
+    });
+
+    // Save to database for unified querying
+    const databaseData = HifiBridgeMappers.mapHifiOfframpRateToDatabase(response, new Types.ObjectId(workspaceId));
+    await IntegrationExchangeRateRepo.createIntegrationExchangeRate(databaseData);
+
+    return HifiBridgeMappers.mapHifiBridgeOfframpRateToUnified(response);
+  }
+
+  async listSupportedBanks(country: string, currency: string): Promise<UnifiedTypes.UnifiedSupportedBank[]> {
+    throw new Error('HiFi Bridge does not support listSupportedBanks');
+  }
+
+  // ==================== HiFi Bridge Specific Methods ====================
+
+  async listPendingTransferApprovals(
+    workspaceId: string,
+    filters?: HifiBridgeInterfaces.ListPendingTransferApprovalsRequestData
+  ): Promise<HifiBridgeInterfaces.ListPendingTransferApprovalsResponseData> {
+    return await this.hifiBridge.HifiBridgeRequests.listPendingTransferApprovals(filters);
+  }
+
+  async getTransferApproval(
+    workspaceId: string,
+    transferId: string
+  ): Promise<HifiBridgeInterfaces.GetTransferApprovalResponseData> {
+    return await this.hifiBridge.HifiBridgeRequests.getTransferApproval(transferId);
+  }
+
+  async approveTransfer(
+    workspaceId: string,
+    transferId: string,
+    data: HifiBridgeInterfaces.ApproveTransferRequestData
+  ): Promise<HifiBridgeInterfaces.ApproveTransferResponseData> {
+    return await this.hifiBridge.HifiBridgeRequests.approveTransfer(transferId, data);
+  }
+
+  async rejectTransfer(
+    workspaceId: string,
+    transferId: string,
+    data: HifiBridgeInterfaces.RejectTransferRequestData
+  ): Promise<HifiBridgeInterfaces.RejectTransferResponseData> {
+    return await this.hifiBridge.HifiBridgeRequests.rejectTransfer(transferId, data);
+  }
+
+  async listSettlementRules(
+    workspaceId: string,
+    filters?: HifiBridgeInterfaces.ListSettlementRulesRequestData
+  ): Promise<HifiBridgeInterfaces.ListSettlementRulesResponseData> {
+    return await this.hifiBridge.HifiBridgeRequests.listSettlementRules(filters);
+  }
+
+  async retrieveSettlementRule(workspaceId: string, ruleId: string): Promise<HifiBridgeInterfaces.SettlementRuleResponse> {
+    return await this.hifiBridge.HifiBridgeRequests.retrieveSettlementRule(ruleId);
+  }
+
+  async createSettlementRule(
+    workspaceId: string,
+    data: HifiBridgeInterfaces.CreateSettlementRuleRequestData
+  ): Promise<HifiBridgeInterfaces.SettlementRuleResponse> {
+    return await this.hifiBridge.HifiBridgeRequests.createSettlementRule(data);
+  }
+
+  async updateSettlementRule(
+    workspaceId: string,
+    ruleId: string,
+    data: HifiBridgeInterfaces.UpdateSettlementRuleRequestData
+  ): Promise<HifiBridgeInterfaces.SettlementRuleResponse> {
+    return await this.hifiBridge.HifiBridgeRequests.updateSettlementRule(ruleId, data);
+  }
+
+  async applySettlementRule(
+    workspaceId: string,
+    userId: string,
+    accountId: string,
+    ruleId: string
+  ): Promise<HifiBridgeInterfaces.ApplySettlementRuleResponseData> {
+    return await this.hifiBridge.HifiBridgeRequests.applySettlementRule(userId, accountId, ruleId);
+  }
+
+  async deleteSettlementRule(
+    workspaceId: string,
+    ruleId: string
+  ): Promise<HifiBridgeInterfaces.DeleteSettlementRuleResponseData> {
+    return await this.hifiBridge.HifiBridgeRequests.deleteSettlementRule(ruleId);
+  }
+
+  async removeSettlementRule(
+    workspaceId: string,
+    userId: string,
+    accountId: string
+  ): Promise<HifiBridgeInterfaces.ApplySettlementRuleResponseData> {
+    return await this.hifiBridge.HifiBridgeRequests.removeSettlementRule(userId, accountId);
+  }
+
+  // ==================== HiFi Bridge UNIQUE Methods ====================
+
+  async uploadFile(file: File): Promise<HifiBridgeInterfaces.FileUploadResult> {
+    return await this.hifiBridge.HifiBridgeRequests.uploadFile(file);
+  }
+
+  async generateTosLink(data: HifiBridgeInterfaces.ToSLink): Promise<HifiBridgeInterfaces.ToSLinkObject> {
+    return await this.hifiBridge.HifiBridgeRequests.generateTosLink(data);
+  }
+
+  async retrieveTosLinkStatus(signedAgreementId: string): Promise<HifiBridgeInterfaces.ToSLinkRecordStatusObject> {
+    return await this.hifiBridge.HifiBridgeRequests.retrieveTosLinkStatus(signedAgreementId);
+  }
+
+  // ==================== Graph UNIQUE Methods ====================
+
+  async listBanks(): Promise<GraphInterfaces.ListBanksResponseData> {
+    throw new NotImplementedError('HiFi Bridge does not support bank listing functionality');
+  }
+
+  async createConversion(
+    data: GraphInterfaces.CreateConversionRequestData
+  ): Promise<GraphInterfaces.CreateConversionResponseData> {
+    throw new NotImplementedError('HiFi Bridge does not support currency conversion functionality');
+  }
+
+  async fetchConversion(conversionId: string): Promise<GraphInterfaces.FetchConversionResponseData> {
+    throw new NotImplementedError('HiFi Bridge does not support currency conversion functionality');
+  }
+
+  // ==================== Address Methods ====================
+
+  async createAddress(workspaceId: string, data: any): Promise<any> {
+    throw new NotImplementedError('HiFi Bridge does not support address creation functionality');
+  }
+
+  async fetchAddress(workspaceId: string, addressId: string): Promise<any> {
+    throw new NotImplementedError('HiFi Bridge does not support address retrieval functionality');
+  }
+
+  async listAddresses(workspaceId: string, filters?: any): Promise<any> {
+    throw new NotImplementedError('HiFi Bridge does not support address listing functionality');
   }
 }
 
@@ -3136,6 +3409,168 @@ export class GraphAdapter implements IProviderAdapter {
   async listDocuments(entityId: string): Promise<UnifiedTypes.UnifiedDocument[]> {
     return [];
   }
+
+  async finalizePayout(workspaceId: string, transactionId: string): Promise<UnifiedTypes.UnifiedPayout> {
+    throw new Error('Graph does not support finalizePayout');
+  }
+
+  async attachPayoutDocument(payoutId: string, fileBuffer: Buffer, fileName: string, name: string, type: string): Promise<void> {
+    throw new Error('Graph does not support attachPayoutDocument');
+  }
+
+  async getAllExchangeRates(workspaceId: string): Promise<UnifiedTypes.UnifiedExchangeRates> {
+    throw new Error('Graph does not support exchange rates');
+  }
+
+  async getExchangeRateByCurrency(
+    workspaceId: string,
+    fromCurrency: string,
+    toCurrency: string
+  ): Promise<UnifiedTypes.UnifiedOfframpRate> {
+    throw new Error('Graph does not support exchange rates');
+  }
+
+  async listSupportedBanks(country: string, currency: string): Promise<UnifiedTypes.UnifiedSupportedBank[]> {
+    throw new Error('Graph does not support listSupportedBanks');
+  }
+
+  // ==================== HiFi Bridge Specific Methods ====================
+
+  async listPendingTransferApprovals(
+    workspaceId: string,
+    filters?: HifiBridgeInterfaces.ListPendingTransferApprovalsRequestData
+  ): Promise<HifiBridgeInterfaces.ListPendingTransferApprovalsResponseData> {
+    throw new NotImplementedError('Graph does not support transfer approval functionality');
+  }
+
+  async getTransferApproval(
+    workspaceId: string,
+    transferId: string
+  ): Promise<HifiBridgeInterfaces.GetTransferApprovalResponseData> {
+    throw new NotImplementedError('Graph does not support transfer approval functionality');
+  }
+
+  async approveTransfer(
+    workspaceId: string,
+    transferId: string,
+    data: HifiBridgeInterfaces.ApproveTransferRequestData
+  ): Promise<HifiBridgeInterfaces.ApproveTransferResponseData> {
+    throw new NotImplementedError('Graph does not support transfer approval functionality');
+  }
+
+  async rejectTransfer(
+    workspaceId: string,
+    transferId: string,
+    data: HifiBridgeInterfaces.RejectTransferRequestData
+  ): Promise<HifiBridgeInterfaces.RejectTransferResponseData> {
+    throw new NotImplementedError('Graph does not support transfer approval functionality');
+  }
+
+  async listSettlementRules(
+    workspaceId: string,
+    filters?: HifiBridgeInterfaces.ListSettlementRulesRequestData
+  ): Promise<HifiBridgeInterfaces.ListSettlementRulesResponseData> {
+    throw new NotImplementedError('Graph does not support settlement rule functionality');
+  }
+
+  async retrieveSettlementRule(workspaceId: string, ruleId: string): Promise<HifiBridgeInterfaces.SettlementRuleResponse> {
+    throw new NotImplementedError('Graph does not support settlement rule functionality');
+  }
+
+  async createSettlementRule(
+    workspaceId: string,
+    data: HifiBridgeInterfaces.CreateSettlementRuleRequestData
+  ): Promise<HifiBridgeInterfaces.SettlementRuleResponse> {
+    throw new NotImplementedError('Graph does not support settlement rule functionality');
+  }
+
+  async updateSettlementRule(
+    workspaceId: string,
+    ruleId: string,
+    data: HifiBridgeInterfaces.UpdateSettlementRuleRequestData
+  ): Promise<HifiBridgeInterfaces.SettlementRuleResponse> {
+    throw new NotImplementedError('Graph does not support settlement rule functionality');
+  }
+
+  async applySettlementRule(
+    workspaceId: string,
+    userId: string,
+    accountId: string,
+    ruleId: string
+  ): Promise<HifiBridgeInterfaces.ApplySettlementRuleResponseData> {
+    throw new NotImplementedError('Graph does not support settlement rule functionality');
+  }
+
+  async deleteSettlementRule(
+    workspaceId: string,
+    ruleId: string
+  ): Promise<HifiBridgeInterfaces.DeleteSettlementRuleResponseData> {
+    throw new NotImplementedError('Graph does not support settlement rule functionality');
+  }
+
+  async removeSettlementRule(
+    workspaceId: string,
+    userId: string,
+    accountId: string
+  ): Promise<HifiBridgeInterfaces.ApplySettlementRuleResponseData> {
+    throw new NotImplementedError('Graph does not support settlement rule functionality');
+  }
+
+  // ==================== HiFi Bridge UNIQUE Methods ====================
+
+  async uploadFile(file: File): Promise<HifiBridgeInterfaces.FileUploadResult> {
+    throw new NotImplementedError('Graph does not support file upload functionality');
+  }
+
+  async generateTosLink(data: HifiBridgeInterfaces.ToSLink): Promise<HifiBridgeInterfaces.ToSLinkObject> {
+    throw new NotImplementedError('Graph does not support ToS link generation functionality');
+  }
+
+  async retrieveTosLinkStatus(signedAgreementId: string): Promise<HifiBridgeInterfaces.ToSLinkRecordStatusObject> {
+    throw new NotImplementedError('Graph does not support ToS link status retrieval functionality');
+  }
+
+  // ==================== Graph UNIQUE Methods ====================
+
+  async listBanks(): Promise<GraphInterfaces.ListBanksResponseData> {
+    const response = await this.graph.GraphRequests.listBanks();
+    return response;
+  }
+
+  async createConversion(
+    data: GraphInterfaces.CreateConversionRequestData
+  ): Promise<GraphInterfaces.CreateConversionResponseData> {
+    const response = await this.graph.GraphRequests.createConversion(data);
+    return response;
+  }
+
+  async fetchConversion(conversionId: string): Promise<GraphInterfaces.FetchConversionResponseData> {
+    const response = await this.graph.GraphRequests.fetchConversion(conversionId);
+    return response;
+  }
+
+  // ==================== Address Methods ====================
+
+  async createAddress(
+    workspaceId: string,
+    data: GraphInterfaces.CreateAddressRequestData
+  ): Promise<GraphInterfaces.CreateAddressResponseData> {
+    const response = await this.graph.GraphRequests.createAddress(data);
+    return response;
+  }
+
+  async fetchAddress(workspaceId: string, addressId: string): Promise<GraphInterfaces.FetchAddressResponseData> {
+    const response = await this.graph.GraphRequests.fetchAddress(addressId);
+    return response;
+  }
+
+  async listAddresses(
+    workspaceId: string,
+    filters?: GraphInterfaces.ListAddressesRequestData
+  ): Promise<GraphInterfaces.ListAddressesResponseData> {
+    const response = await this.graph.GraphRequests.listAddresses(filters);
+    return response;
+  }
 }
 
 // Brails Adapter
@@ -4183,16 +4618,24 @@ export class BrailsAdapter implements IProviderAdapter {
     return transactions.map(DatabaseMappers.mapDatabaseTransactionToUnifiedPayout);
   }
 
-  async getAllExchangeRates(): Promise<UnifiedTypes.UnifiedOfframpRate[]> {
+  async getAllExchangeRates(workspaceId: string): Promise<UnifiedTypes.UnifiedExchangeRates> {
     const response = await this.brail.BrailRequests.getAllExchangeRates();
-    return Object.entries(response.data).map(([currency, rateData]: [string, any]) =>
-      BrailMappers.mapBrailExchangeRateToUnified(currency, rateData)
-    );
+    const exchangeRates: UnifiedTypes.UnifiedExchangeRates = {};
+
+    Object.entries(response.data).forEach(([currency, rateData]: [string, any]) => {
+      exchangeRates[currency] = BrailMappers.mapBrailExchangeRateToUnified(currency, rateData);
+    });
+
+    return exchangeRates;
   }
 
-  async getExchangeRateByCurrency(currency: string): Promise<UnifiedTypes.UnifiedOfframpRate> {
-    const response = await this.brail.BrailRequests.getExchangeRateByCurrency(currency);
-    return BrailMappers.mapBrailExchangeRateToUnified(currency, response.data);
+  async getExchangeRateByCurrency(
+    workspaceId: string,
+    fromCurrency: string,
+    toCurrency: string
+  ): Promise<UnifiedTypes.UnifiedOfframpRate> {
+    const response = await this.brail.BrailRequests.getExchangeRateByCurrency(fromCurrency);
+    return BrailMappers.mapBrailExchangeRateToUnified(fromCurrency, response.data);
   }
 
   // Brail doesn't have separate payout destinations - uses beneficiaries
@@ -4222,7 +4665,7 @@ export class BrailsAdapter implements IProviderAdapter {
   }
 
   async retrieveOfframpRate(data: UnifiedTypes.RetrieveOfframpRateInput): Promise<UnifiedTypes.UnifiedOfframpRate> {
-    return this.getExchangeRateByCurrency(data.toCurrency);
+    return this.getExchangeRateByCurrency(data.workspaceId, data.fromCurrency, data.toCurrency);
   }
 
   async createOfframp(
@@ -4247,6 +4690,132 @@ export class BrailsAdapter implements IProviderAdapter {
 
   async listDocuments(entityId: string): Promise<UnifiedTypes.UnifiedDocument[]> {
     return [];
+  }
+
+  // ==================== HiFi Bridge Specific Methods ====================
+
+  async listPendingTransferApprovals(
+    workspaceId: string,
+    filters?: HifiBridgeInterfaces.ListPendingTransferApprovalsRequestData
+  ): Promise<HifiBridgeInterfaces.ListPendingTransferApprovalsResponseData> {
+    throw new NotImplementedError('Brails does not support transfer approval functionality');
+  }
+
+  async getTransferApproval(
+    workspaceId: string,
+    transferId: string
+  ): Promise<HifiBridgeInterfaces.GetTransferApprovalResponseData> {
+    throw new NotImplementedError('Brails does not support transfer approval functionality');
+  }
+
+  async approveTransfer(
+    workspaceId: string,
+    transferId: string,
+    data: HifiBridgeInterfaces.ApproveTransferRequestData
+  ): Promise<HifiBridgeInterfaces.ApproveTransferResponseData> {
+    throw new NotImplementedError('Brails does not support transfer approval functionality');
+  }
+
+  async rejectTransfer(
+    workspaceId: string,
+    transferId: string,
+    data: HifiBridgeInterfaces.RejectTransferRequestData
+  ): Promise<HifiBridgeInterfaces.RejectTransferResponseData> {
+    throw new NotImplementedError('Brails does not support transfer approval functionality');
+  }
+
+  async listSettlementRules(
+    workspaceId: string,
+    filters?: HifiBridgeInterfaces.ListSettlementRulesRequestData
+  ): Promise<HifiBridgeInterfaces.ListSettlementRulesResponseData> {
+    throw new NotImplementedError('Brails does not support settlement rule functionality');
+  }
+
+  async retrieveSettlementRule(workspaceId: string, ruleId: string): Promise<HifiBridgeInterfaces.SettlementRuleResponse> {
+    throw new NotImplementedError('Brails does not support settlement rule functionality');
+  }
+
+  async createSettlementRule(
+    workspaceId: string,
+    data: HifiBridgeInterfaces.CreateSettlementRuleRequestData
+  ): Promise<HifiBridgeInterfaces.SettlementRuleResponse> {
+    throw new NotImplementedError('Brails does not support settlement rule functionality');
+  }
+
+  async updateSettlementRule(
+    workspaceId: string,
+    ruleId: string,
+    data: HifiBridgeInterfaces.UpdateSettlementRuleRequestData
+  ): Promise<HifiBridgeInterfaces.SettlementRuleResponse> {
+    throw new NotImplementedError('Brails does not support settlement rule functionality');
+  }
+
+  async applySettlementRule(
+    workspaceId: string,
+    userId: string,
+    accountId: string,
+    ruleId: string
+  ): Promise<HifiBridgeInterfaces.ApplySettlementRuleResponseData> {
+    throw new NotImplementedError('Brails does not support settlement rule functionality');
+  }
+
+  async deleteSettlementRule(
+    workspaceId: string,
+    ruleId: string
+  ): Promise<HifiBridgeInterfaces.DeleteSettlementRuleResponseData> {
+    throw new NotImplementedError('Brails does not support settlement rule functionality');
+  }
+
+  async removeSettlementRule(
+    workspaceId: string,
+    userId: string,
+    accountId: string
+  ): Promise<HifiBridgeInterfaces.ApplySettlementRuleResponseData> {
+    throw new NotImplementedError('Brails does not support settlement rule functionality');
+  }
+
+  // ==================== HiFi Bridge UNIQUE Methods ====================
+
+  async uploadFile(file: File): Promise<HifiBridgeInterfaces.FileUploadResult> {
+    throw new NotImplementedError('Brails does not support file upload functionality');
+  }
+
+  async generateTosLink(data: HifiBridgeInterfaces.ToSLink): Promise<HifiBridgeInterfaces.ToSLinkObject> {
+    throw new NotImplementedError('Brails does not support ToS link generation functionality');
+  }
+
+  async retrieveTosLinkStatus(signedAgreementId: string): Promise<HifiBridgeInterfaces.ToSLinkRecordStatusObject> {
+    throw new NotImplementedError('Brails does not support ToS link status retrieval functionality');
+  }
+
+  // ==================== Graph UNIQUE Methods ====================
+
+  async listBanks(): Promise<GraphInterfaces.ListBanksResponseData> {
+    throw new NotImplementedError('Brails does not support bank listing functionality');
+  }
+
+  async createConversion(
+    data: GraphInterfaces.CreateConversionRequestData
+  ): Promise<GraphInterfaces.CreateConversionResponseData> {
+    throw new NotImplementedError('Brails does not support currency conversion functionality');
+  }
+
+  async fetchConversion(conversionId: string): Promise<GraphInterfaces.FetchConversionResponseData> {
+    throw new NotImplementedError('Brails does not support currency conversion functionality');
+  }
+
+  // ==================== Address Methods ====================
+
+  async createAddress(workspaceId: string, data: any): Promise<any> {
+    throw new NotImplementedError('Brails does not support address creation functionality');
+  }
+
+  async fetchAddress(workspaceId: string, addressId: string): Promise<any> {
+    throw new NotImplementedError('Brails does not support address retrieval functionality');
+  }
+
+  async listAddresses(workspaceId: string, filters?: any): Promise<any> {
+    throw new NotImplementedError('Brails does not support address listing functionality');
   }
 }
 

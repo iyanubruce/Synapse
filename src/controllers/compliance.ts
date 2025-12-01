@@ -160,7 +160,7 @@ export const updateDetails = async (
         logger.info(`Business verification pending for workspace: ${workspaceId}`);
       }
     } catch (error) {
-      logger.warn('Youverify re-verification failed, keeping existing status:', error);
+      logger.warn('YouVerify re-verification failed, keeping existing status:', error);
     }
   }
 

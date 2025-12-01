@@ -2508,13 +2508,14 @@ export interface ListPayoutsRequestData {
 }
 
 export interface RetrieveOfframpRateInput {
+  workspaceId: string;
   fromCurrency: string;
   toCurrency: string;
   amount?: number;
 }
 
 export interface UnifiedOfframpRate {
-  provider: string;
+  provider: ProviderTypeString;
   fromCurrency: string;
   toCurrency: string;
   conversionRate: string;
@@ -2526,6 +2527,7 @@ export interface UnifiedOfframpRate {
     conversionRate: string;
   }[];
   timestamp?: string;
+  raw?: any;
 }
 
 export interface UnifiedBeneficiary {
@@ -2579,4 +2581,9 @@ export interface UnifiedSupportedBank {
   name: string;
   country?: string;
   currency?: string;
+}
+
+// Exchange Rate interfaces
+export interface UnifiedExchangeRates {
+  [currency: string]: UnifiedOfframpRate;
 }

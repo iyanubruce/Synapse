@@ -8,3 +8,4 @@ export { default as InternalServerError } from './internalServerError';
 export { default as TooManyRequestsError } from './tooManyRequestsError';
 export { default as UnprocessableEntityError } from './unprocessableEntity';
 export { default as BadGatewayError } from './badGatewayError';
+export { default as NotImplementedError } from './notImplementedError';

@@ -1221,7 +1221,7 @@ export function mapBrailExchangeRateToUnified(
   rateData: { currency: string; sellRate: number; buyRate: number }
 ): UnifiedTypes.UnifiedOfframpRate {
   return {
-    provider: IntegrationProvider.Brail,
+    provider: 'brails' as UnifiedTypes.ProviderTypeString,
     fromCurrency: 'USD',
     toCurrency: currency,
     conversionRate: rateData.sellRate.toString(),
