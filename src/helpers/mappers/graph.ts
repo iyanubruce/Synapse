@@ -8,7 +8,10 @@ import {
   IntegrationKycDocumentStatus,
   IntegrationTransactionType,
   IntegrationTransactionCategory,
-  IntegrationTransactionMethod
+  IntegrationTransactionMethod,
+  IntegrationTransactionStatus,
+  IntegrationPayoutDestinationType,
+  IntegrationPayoutDestinationStatus
 } from '../../constants/integrations';
 import { Types } from 'mongoose';
 import { IntegrationUserAttributes } from '../../database/models/integrations/user';
@@ -1110,8 +1113,12 @@ export function mapGraphFundResponseToCardUpdate(
   // Fallback: Calculate balance if not provided by the response
   if (balanceAfter === undefined) {
     const currentBalance = existingCard.balance?.current || 0;
-    const fundAmount = typeof responseData['amount'] === 'number' ? responseData['amount'] : 
-                       (typeof responseData['amount'] === 'string' ? parseFloat(responseData['amount']) : 0);
+    const fundAmount =
+      typeof responseData['amount'] === 'number'
+        ? responseData['amount']
+        : typeof responseData['amount'] === 'string'
+          ? parseFloat(responseData['amount'])
+          : 0;
     balanceAfter = currentBalance + fundAmount;
   }
 
@@ -1251,8 +1258,12 @@ export function mapGraphWithdrawResponseToCardUpdate(
   // Fallback: Calculate balance if not provided by the response
   if (balanceAfter === undefined) {
     const currentBalance = existingCard.balance?.current || 0;
-    const withdrawAmount = typeof responseData['amount'] === 'number' ? responseData['amount'] : 
-                          (typeof responseData['amount'] === 'string' ? parseFloat(responseData['amount']) : 0);
+    const withdrawAmount =
+      typeof responseData['amount'] === 'number'
+        ? responseData['amount']
+        : typeof responseData['amount'] === 'string'
+          ? parseFloat(responseData['amount'])
+          : 0;
     balanceAfter = Math.max(0, currentBalance - withdrawAmount); // Ensure non-negative balance
   }
 
@@ -1313,3 +1324,377 @@ export function mapGraphWithdrawResponseToTransactionPayload(
   return payload;
 }
 // ...existing code...
+
+// Wallet Account Mappers
+export function mapGraphWalletAccountToUnified(wallet: GraphInterfaces.WalletAccountRecord): UnifiedTypes.UnifiedWalletAccount {
+  return {
+    id: wallet.id,
+    provider: 'graph' as UnifiedTypes.ProviderTypeString,
+    holderId: wallet.holder_id,
+    holderType: wallet.holder_type as 'person' | 'business',
+    label: wallet.label,
+    currency: wallet.currency,
+    balance: wallet.balance,
+    kind: wallet.kind,
+    status: wallet.status as UnifiedTypes.AccountStatus,
+    blockExpiry: wallet.block_expiry,
+    isDeleted: wallet.is_deleted,
+    createdAt: wallet.created_at,
+    updatedAt: wallet.updated_at,
+    raw: wallet as unknown as Record<string, unknown>
+  };
+}
+
+export function mapGraphWalletAccountToDatabaseAccount(
+  wallet: GraphInterfaces.WalletAccountRecord,
+  workspaceId: Types.ObjectId,
+  integrationUserId: Types.ObjectId
+): Partial<import('../../database/models/integrations/account').IntegrationAccountAttributes> {
+  return {
+    workspaceId,
+    integrationUserId,
+    provider: IntegrationProvider.Graph,
+    providerAccountId: wallet.id,
+    accountType: 'wallet' as import('../../constants/integrations').IntegrationAccountType,
+    holderType: wallet.holder_type as import('../../constants/integrations').IntegrationHolderType,
+    currency: wallet.currency,
+    balance: {
+      current: wallet.balance,
+      available: wallet.balance,
+      currency: wallet.currency
+    },
+    status: wallet.status as import('../../constants/integrations').IntegrationAccountStatusDetailed,
+    isActive: wallet.status === 'active',
+    isDeleted: wallet.is_deleted,
+    providerData: {
+      label: wallet.label,
+      kind: wallet.kind,
+      blockExpiry: wallet.block_expiry
+    },
+    raw: wallet as unknown as Record<string, unknown>
+  };
+}
+
+// Deposit Mappers
+export function mapGraphDepositToUnified(deposit: GraphInterfaces.DepositRecord): UnifiedTypes.UnifiedDeposit {
+  return {
+    id: deposit.id,
+    provider: 'graph' as UnifiedTypes.ProviderTypeString,
+    accountId: deposit.account_id,
+    type: deposit.type,
+    currency: deposit.currency,
+    amount: deposit.amount,
+    amountSettled: deposit.amount_settled,
+    fee: deposit.fee,
+    status: deposit.status,
+    createdAt: deposit.created_at,
+    updatedAt: deposit.updated_at,
+    meta: deposit.meta,
+    raw: deposit as unknown as Record<string, unknown>
+  };
+}
+
+export function mapToGraphListWalletAccountsRequest(
+  filters?: UnifiedTypes.ListWalletAccountsRequestData
+): GraphInterfaces.ListWalletAccountsRequestData {
+  if (!filters) return {};
+
+  return {
+    page: filters.page,
+    per_page: filters.perPage,
+    from: filters.from,
+    to: filters.to,
+    currency: filters.currency as GraphInterfaces.ListWalletAccountsRequestData['currency'],
+    status: filters.status
+  };
+}
+
+export function mapToGraphListDepositsRequest(
+  filters?: UnifiedTypes.ListDepositsRequestData
+): GraphInterfaces.ListDepositsRequestData {
+  if (!filters) return {};
+
+  return {
+    page: filters.page,
+    per_page: filters.perPage
+  };
+}
+
+export function mapToGraphMockDepositRequest(data: UnifiedTypes.MockDepositInput): GraphInterfaces.MockDepositRequestData {
+  return {
+    account_id: data.accountId,
+    description: data.description,
+    sender_name: data.senderName,
+    amount: data.amount
+  };
+}
+
+// ==================== TRANSACTION MAPPERS ====================
+
+export function mapGraphTransactionToUnified(transaction: GraphInterfaces.TransactionRecord): UnifiedTypes.UnifiedTransaction {
+  return {
+    id: transaction.id,
+    provider: 'graph' as UnifiedTypes.ProviderTypeString,
+    providerTransactionId: transaction.id,
+    reference: transaction.custom_reference,
+    transactionType: transaction.type as any,
+    transactionCategory: transaction.kind as any,
+    status: transaction.status as any,
+    amount: transaction.amount,
+    currency: transaction.currency,
+    description: transaction.description,
+    createdAt: transaction.created_at,
+    updatedAt: transaction.updated_at,
+    providerData: {
+      accountId: transaction.account_id,
+      cardId: transaction.card_id,
+      balanceBefore: transaction.balance_before,
+      balanceAfter: transaction.balance_after,
+      linkedTransactionId: transaction.linked_transaction_id,
+      depositId: transaction.deposit_id,
+      payoutId: transaction.payout_id,
+      conversionId: transaction.conversion_id,
+      chargeId: transaction.charge_id
+    },
+    raw: transaction as unknown as Record<string, unknown>
+  };
+}
+
+export function mapGraphTransactionToDatabase(
+  transaction: GraphInterfaces.TransactionRecord,
+  workspaceId: Types.ObjectId
+): Partial<import('../../database/models/integrations/transaction').IntegrationTransactionAttributes> {
+  return {
+    workspaceId,
+    provider: IntegrationProvider.Graph,
+    providerTransactionId: transaction.id,
+    transactionType: transaction.type as any,
+    transactionCategory: transaction.kind as any,
+    status: transaction.status as any,
+    amount: transaction.amount,
+    currency: transaction.currency,
+    reference: transaction.custom_reference,
+    description: transaction.description,
+    providerData: {
+      accountId: transaction.account_id,
+      cardId: transaction.card_id,
+      balanceBefore: transaction.balance_before,
+      balanceAfter: transaction.balance_after,
+      linkedTransactionId: transaction.linked_transaction_id,
+      depositId: transaction.deposit_id,
+      payoutId: transaction.payout_id,
+      conversionId: transaction.conversion_id,
+      chargeId: transaction.charge_id,
+      createdAt: transaction.created_at,
+      updatedAt: transaction.updated_at
+    },
+    raw: transaction as unknown as Record<string, unknown>,
+    createdAt: new Date(transaction.created_at),
+    updatedAt: new Date(transaction.updated_at)
+  };
+}
+
+// ==================== PAYOUT MAPPERS ====================
+
+/**
+ * Map unified payout destination input to Graph request
+ */
+export function mapToGraphPayoutDestination(
+  data: UnifiedTypes.CreatePayoutDestinationInput
+): GraphInterfaces.CreatePayoutDestinationRequestData {
+  return {
+    account_id: data.accountId!,
+    source_type: (data.sourceType as any) || 'bank_account',
+    label: data.label,
+    type: data.type as any,
+    wire_type: data.wireType as any,
+    destination_account_id: data.destinationAccountId,
+    destination_type: data.destinationType as any,
+    account_type: data.accountType as any,
+    bank_code: data.bankCode,
+    account_number: data.accountNumber,
+    routing_number: data.routingNumber,
+    beneficiary_name: data.beneficiaryName,
+    beneficiary_address: data.beneficiaryAddress,
+    bank_name: data.bankName,
+    bank_address: data.bankAddress,
+    address_code: data.addressCode,
+    address_network: data.addressNetwork as any,
+    currency: data.currency as any
+  };
+}
+
+/**
+ * Map Graph payout destination to unified
+ */
+export function mapGraphPayoutDestinationToUnified(
+  destination: GraphInterfaces.PayoutDestinationRecord
+): UnifiedTypes.UnifiedPayoutDestination {
+  return {
+    id: destination.id,
+    provider: IntegrationProvider.Graph,
+    accountId: destination.account_id,
+    label: destination.label,
+    type: destination.type as UnifiedTypes.PayoutDestinationType,
+    wireType: destination.wire_type,
+    beneficiaryName: destination.beneficiary_name,
+    beneficiaryAddress: destination.beneficiary_address,
+    accountNumber: destination.account_number,
+    accountType: destination.account_type,
+    routingNumber: destination.routing_number,
+    routingType: destination.routing_type,
+    bankName: destination.bank_name,
+    bankAddress: destination.bank_address,
+    status: destination.is_deleted ? 'deleted' : 'active',
+    isDeleted: destination.is_deleted,
+    isActive: !destination.is_deleted,
+    raw: destination,
+    createdAt: destination.created_at,
+    updatedAt: destination.updated_at
+  };
+}
+
+/**
+ * Map Graph payout destination to database
+ */
+export function mapGraphPayoutDestinationToDatabase(
+  destination: GraphInterfaces.PayoutDestinationRecord,
+  workspaceId: Types.ObjectId,
+  integrationUserId: Types.ObjectId
+): Partial<import('../../database/models/integrations/payout-destination').IntegrationPayoutDestinationAttributes> {
+  return {
+    workspaceId,
+    integrationUserId,
+    provider: IntegrationProvider.Graph,
+    providerDestinationId: destination.id,
+    destinationType: destination.type as any,
+    beneficiaryName: destination.beneficiary_name,
+    bankName: destination.bank_name,
+    accountNumber: destination.account_number,
+    accountName: destination.beneficiary_name,
+    routingNumber: destination.routing_number,
+    label: destination.label,
+    status: destination.is_deleted ? IntegrationPayoutDestinationStatus.Pending : IntegrationPayoutDestinationStatus.Active,
+    isActive: !destination.is_deleted,
+    isDeleted: destination.is_deleted,
+    country: 'US', // Default, should be extracted from beneficiary address if available
+    currency: 'USD', // Default
+    providerData: {
+      wireType: destination.wire_type,
+      routingType: destination.routing_type,
+      accountType: destination.account_type,
+      bankAddress: destination.bank_address,
+      beneficiaryAddress: destination.beneficiary_address
+    },
+    raw: destination
+  };
+}
+
+/**
+ * Map unified payout input to Graph request
+ */
+export function mapToGraphPayout(data: UnifiedTypes.CreatePayoutInput): GraphInterfaces.CreatePayoutRequestData {
+  return {
+    destination_id: data.destinationId,
+    amount: data.amount,
+    description: data.description || '',
+    supporting_documents: data.supportingDocuments
+  };
+}
+
+/**
+ * Map Graph payout to unified
+ */
+export function mapGraphPayoutToUnified(payout: GraphInterfaces.PayoutRecord): UnifiedTypes.UnifiedPayout {
+  return {
+    id: payout.id,
+    provider: IntegrationProvider.Graph,
+    accountId: payout.account_id,
+    destinationId: payout.destination_id,
+    type: payout.type,
+    amount: payout.amount,
+    fee: payout.fee,
+    currency: 'USD', // Graph operates in USD
+    description: payout.description,
+    status: mapGraphPayoutStatus(payout.status),
+    statusCode: payout.status_code,
+    statusMessage: payout.status_message,
+    raw: payout,
+    createdAt: payout.created_at,
+    updatedAt: payout.updated_at
+  };
+}
+
+/**
+ * Map Graph payout status to unified
+ */
+function mapGraphPayoutStatus(status: string): UnifiedTypes.PayoutStatus {
+  const statusMap: Record<string, UnifiedTypes.PayoutStatus> = {
+    pending: UnifiedTypes.PayoutStatus.Pending,
+    processing: UnifiedTypes.PayoutStatus.Processing,
+    completed: UnifiedTypes.PayoutStatus.Completed,
+    success: UnifiedTypes.PayoutStatus.Completed,
+    failed: UnifiedTypes.PayoutStatus.Failed,
+    cancelled: UnifiedTypes.PayoutStatus.Cancelled
+  };
+
+  return statusMap[status.toLowerCase()] || UnifiedTypes.PayoutStatus.Pending;
+}
+
+/**
+ * Map Graph payout to database transaction
+ */
+export function mapGraphPayoutToDatabaseTransaction(
+  payout: GraphInterfaces.PayoutRecord,
+  workspaceId: Types.ObjectId,
+  integrationUserId: Types.ObjectId
+): Partial<import('../../database/models/integrations/transaction').IntegrationTransactionAttributes> {
+  return {
+    workspaceId,
+    integrationUserId,
+    provider: IntegrationProvider.Graph,
+    providerTransactionId: payout.id,
+    transactionType: IntegrationTransactionType.Debit,
+    transactionCategory: IntegrationTransactionCategory.Payout,
+    transactionMethod: IntegrationTransactionMethod.BankTransfer,
+    status: mapGraphPayoutStatusToIntegration(payout.status),
+
+    amount: payout.amount,
+    currency: 'USD',
+    fee: payout.fee,
+
+    description: payout.description,
+
+    payoutDestinationId: payout.destination_id,
+
+    providerData: {
+      accountId: payout.account_id,
+      type: payout.type,
+      statusCode: payout.status_code,
+      statusMessage: payout.status_message
+    },
+
+    raw: payout,
+
+    createdAt: new Date(payout.created_at),
+    updatedAt: new Date(payout.updated_at),
+    completedAt:
+      payout.status.toLowerCase() === 'completed' || payout.status.toLowerCase() === 'success'
+        ? new Date(payout.updated_at)
+        : undefined,
+    failedAt: payout.status.toLowerCase() === 'failed' ? new Date(payout.updated_at) : undefined
+  };
+}
+
+function mapGraphPayoutStatusToIntegration(status: string): IntegrationTransactionStatus {
+  const statusMap: Record<string, IntegrationTransactionStatus> = {
+    pending: IntegrationTransactionStatus.Pending,
+    processing: IntegrationTransactionStatus.Processing,
+    completed: IntegrationTransactionStatus.Completed,
+    success: IntegrationTransactionStatus.Completed,
+    failed: IntegrationTransactionStatus.Failed,
+    cancelled: IntegrationTransactionStatus.Cancelled
+  };
+
+  return statusMap[status.toLowerCase()] || IntegrationTransactionStatus.Pending;
+}

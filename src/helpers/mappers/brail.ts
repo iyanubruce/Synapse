@@ -6,7 +6,10 @@ import {
   IntegrationUserType,
   IntegrationTransactionType,
   IntegrationTransactionCategory,
-  IntegrationTransactionMethod
+  IntegrationTransactionMethod,
+  IntegrationTransactionStatus,
+  IntegrationPayoutDestinationType,
+  IntegrationPayoutDestinationStatus
 } from '../../constants/integrations';
 import { Types } from 'mongoose';
 import { IntegrationUserAttributes } from '../../database/models/integrations/user';
@@ -597,7 +600,7 @@ export function mapBrailWithdrawResponseToCardUpdate(
 ): Partial<import('../../database/models/integrations/card').IntegrationCardAttributes> {
   // Calculate new balance after withdrawal
   const currentBalance = existingCard.balance?.current || 0;
-  const withdrawAmount = typeof responseData.amount === 'string' ? parseFloat(responseData.amount) : (responseData.amount || 0);
+  const withdrawAmount = typeof responseData.amount === 'string' ? parseFloat(responseData.amount) : responseData.amount || 0;
   const newBalance = Math.max(0, currentBalance - withdrawAmount); // Ensure non-negative balance
   const currency = responseData.currency || existingCard.currency || 'USD';
 
@@ -653,3 +656,590 @@ export function mapBrailWithdrawResponseToTransactionPayload(
   return payload;
 }
 // ...existing code...
+
+// ==================== TRANSACTION MAPPERS ====================
+
+export function mapBrailCardTransactionToUnified(transaction: BrailInterfaces.CardTransaction): UnifiedTypes.UnifiedTransaction {
+  return {
+    id: transaction.id,
+    provider: 'brails' as UnifiedTypes.ProviderTypeString,
+    providerTransactionId: transaction.id,
+    reference: transaction.reference,
+    transactionType: transaction.type as any,
+    transactionCategory: transaction.method as any,
+    status: transaction.status as any,
+    amount: parseFloat(transaction.amount),
+    currency: transaction.currency,
+    description: transaction.narrative || undefined,
+    providerData: {
+      cardId: transaction.cardId,
+      cardDetails: {
+        cardId: transaction.cardId
+      }
+    },
+    createdAt: transaction.createdAt,
+    updatedAt: transaction.updatedAt,
+    raw: transaction as unknown as Record<string, unknown>
+  };
+}
+
+export function mapBrailCardTransactionToDatabase(
+  transaction: BrailInterfaces.CardTransaction,
+  workspaceId: Types.ObjectId,
+  integrationCardId?: string
+): Partial<import('../../database/models/integrations/transaction').IntegrationTransactionAttributes> {
+  return {
+    workspaceId,
+    integrationCardId: integrationCardId ? new Types.ObjectId(integrationCardId) : undefined,
+    provider: IntegrationProvider.Brail,
+    providerTransactionId: transaction.id,
+    transactionType: transaction.type as any,
+    transactionCategory: transaction.method as any,
+    status: transaction.status as any,
+    amount: parseFloat(transaction.amount),
+    currency: transaction.currency,
+    reference: transaction.reference,
+    narration: transaction.narrative || undefined,
+    cardDetails: {
+      cardId: transaction.cardId
+    },
+    providerData: {
+      centAmount: transaction.centAmount,
+      createdAt: transaction.createdAt,
+      updatedAt: transaction.updatedAt
+    },
+    raw: transaction as unknown as Record<string, unknown>,
+    createdAt: new Date(transaction.createdAt),
+    updatedAt: new Date(transaction.updatedAt)
+  };
+}
+
+export function mapBrailTransactionToUnified(transaction: any): UnifiedTypes.UnifiedTransaction {
+  return {
+    id: transaction.id,
+    provider: 'brails' as UnifiedTypes.ProviderTypeString,
+    providerTransactionId: transaction.id,
+    reference: transaction.reference,
+    transactionType: transaction.type as any,
+    transactionCategory: transaction.method as any,
+    status: transaction.status as any,
+    amount: transaction.amount,
+    currency: transaction.currency,
+    description: transaction.narrative || undefined,
+    createdAt: transaction.createdAt,
+    updatedAt: transaction.updatedAt,
+    raw: transaction as unknown as Record<string, unknown>
+  };
+}
+
+export function mapBrailTransactionToDatabase(
+  transaction: any,
+  workspaceId: Types.ObjectId
+): Partial<import('../../database/models/integrations/transaction').IntegrationTransactionAttributes> {
+  return {
+    workspaceId,
+    provider: IntegrationProvider.Brail,
+    providerTransactionId: transaction.id,
+    transactionType: transaction.type as any,
+    transactionCategory: transaction.method as any,
+    status: transaction.status as any,
+    amount: transaction.amount,
+    currency: transaction.currency,
+    reference: transaction.reference,
+    narration: transaction.narrative || undefined,
+    providerData: {
+      createdAt: transaction.createdAt,
+      updatedAt: transaction.updatedAt
+    },
+    raw: transaction as unknown as Record<string, unknown>,
+    createdAt: new Date(transaction.createdAt),
+    updatedAt: new Date(transaction.updatedAt)
+  };
+}
+
+export function mapDatabaseTransactionToUnified(
+  transaction: import('../../database/models/integrations/transaction').IntegrationTransactionAttributes
+): UnifiedTypes.UnifiedTransaction {
+  return {
+    id: transaction._id.toString(),
+    provider: 'brails' as UnifiedTypes.ProviderTypeString,
+    providerTransactionId: transaction.providerTransactionId,
+    reference: transaction.reference,
+    transactionType: transaction.transactionType as any,
+    transactionCategory: transaction.transactionCategory as any,
+    transactionMethod: transaction.transactionMethod as any,
+    status: transaction.status as any,
+    amount: transaction.amount,
+    currency: transaction.currency,
+    fee: transaction.fee,
+    netAmount: transaction.netAmount,
+    sender: transaction.sender,
+    recipient: transaction.recipient,
+    description: transaction.description,
+    providerData: {
+      ...(transaction.providerData || {}),
+      cardDetails: transaction.cardDetails,
+      narration: transaction.narration
+    },
+    createdAt: transaction.createdAt?.toISOString() || '',
+    updatedAt: transaction.updatedAt?.toISOString(),
+    completedAt: transaction.completedAt?.toISOString(),
+    raw: transaction.raw
+  };
+}
+
+// ==================== SWAP MAPPERS ====================
+
+export function mapBrailSwapToUnified(
+  response: BrailInterfaces.InitializeSwapResponseData | BrailInterfaces.FinalizeSwapResponseData
+): UnifiedTypes.UnifiedSwap {
+  // Check if this is initialize or finalize response by checking for 'expiration' field
+  const isInitialize = 'expiration' in response.data;
+
+  if (isInitialize) {
+    const initData = response.data as BrailInterfaces.InitializeSwapResponseData['data'];
+    return {
+      id: initData.id,
+      requestId: initData.id,
+      provider: 'brails',
+      status: 'PENDING',
+      source: {
+        currency: initData.sourceCurrency,
+        amount: parseFloat(initData.sourceAmount),
+        chain: undefined,
+        userId: undefined
+      },
+      destination: {
+        currency: initData.targetCurrency,
+        amount: parseFloat(initData.targetAmount),
+        chain: undefined,
+        userId: undefined,
+        walletAddress: undefined
+      },
+      conversionRate: {
+        amount: initData.conversionRate.amount,
+        currency: initData.conversionRate.currency
+      },
+      fees: [
+        {
+          amount: parseFloat(initData.fee),
+          currency: initData.sourceCurrency,
+          type: 'fee' as any
+        }
+      ],
+      createdAt: initData.createdAt,
+      updatedAt: initData.updatedAt
+    };
+  } else {
+    const finalizeData = response.data as BrailInterfaces.FinalizeSwapResponseData['data'];
+    return {
+      id: finalizeData.id,
+      requestId: finalizeData.reference || finalizeData.id,
+      provider: 'brails',
+      status: finalizeData.status as any,
+      source: {
+        currency: '', // Not provided in finalize response
+        amount: finalizeData.amount,
+        chain: undefined,
+        userId: undefined
+      },
+      destination: {
+        currency: '', // Not provided in finalize response
+        amount: finalizeData.amount,
+        chain: undefined,
+        userId: undefined,
+        walletAddress: undefined
+      },
+      conversionRate: {
+        amount: finalizeData.spotPrice,
+        currency: '' // Not provided in finalize response
+      },
+      fees: [
+        {
+          amount: finalizeData.fees,
+          currency: '', // Not provided
+          type: 'fee' as any
+        }
+      ],
+      createdAt: finalizeData.createdAt,
+      updatedAt: finalizeData.updatedAt,
+      completedAt: finalizeData.status === 'COMPLETED' ? finalizeData.updatedAt : undefined
+    };
+  }
+}
+
+export function mapBrailSwapToDatabase(
+  response: BrailInterfaces.InitializeSwapResponseData | BrailInterfaces.FinalizeSwapResponseData,
+  workspaceId: Types.ObjectId,
+  integrationUserId?: Types.ObjectId
+): Partial<import('../../database/models/integrations/transaction').IntegrationTransactionAttributes> {
+  // Check if this is initialize or finalize response
+  const isInitialize = 'expiration' in response.data;
+  const swapData = response.data;
+
+  if (isInitialize) {
+    const initData = swapData as BrailInterfaces.InitializeSwapResponseData['data'];
+    const totalFees = parseFloat(initData.fee);
+
+    return {
+      workspaceId,
+      integrationUserId,
+      provider: IntegrationProvider.Brail,
+      providerTransactionId: initData.id,
+      transactionType: IntegrationTransactionType.Debit,
+      transactionCategory: IntegrationTransactionCategory.Swap,
+      status: 'PENDING' as any,
+      amount: parseFloat(initData.sourceAmount),
+      currency: initData.sourceCurrency,
+      fee: totalFees,
+      netAmount: parseFloat(initData.sourceAmount) - totalFees,
+      sourceAmount: parseFloat(initData.sourceAmount),
+      sourceCurrency: initData.sourceCurrency,
+      destinationAmount: parseFloat(initData.targetAmount),
+      destinationCurrency: initData.targetCurrency,
+      exchangeRate: parseFloat(initData.conversionRate.amount),
+      reference: initData.id,
+      providerData: {
+        fee: initData.fee,
+        conversionRate: initData.conversionRate,
+        expiration: initData.expiration,
+        createdAt: initData.createdAt,
+        updatedAt: initData.updatedAt
+      },
+      raw: response,
+      initiatedAt: new Date(initData.createdAt)
+    };
+  } else {
+    const finalizeData = swapData as BrailInterfaces.FinalizeSwapResponseData['data'];
+    return {
+      workspaceId,
+      integrationUserId,
+      provider: IntegrationProvider.Brail,
+      providerTransactionId: finalizeData.id,
+      transactionType: IntegrationTransactionType.Debit,
+      transactionCategory: IntegrationTransactionCategory.Swap,
+      status: finalizeData.status as any,
+      amount: finalizeData.amount,
+      currency: '', // Not provided in finalize response
+      fee: finalizeData.fees,
+      netAmount: finalizeData.amount - finalizeData.fees,
+      sourceAmount: finalizeData.amount,
+      sourceCurrency: '', // Not provided
+      destinationAmount: finalizeData.amount,
+      destinationCurrency: '', // Not provided
+      exchangeRate: parseFloat(finalizeData.spotPrice),
+      reference: finalizeData.reference || finalizeData.id,
+      providerData: {
+        fees: finalizeData.fees,
+        balanceAfter: finalizeData.balanceAfter,
+        spotPrice: finalizeData.spotPrice,
+        action: finalizeData.action,
+        type: finalizeData.type,
+        channel: finalizeData.channel,
+        createdAt: finalizeData.createdAt,
+        updatedAt: finalizeData.updatedAt
+      },
+      raw: response,
+      initiatedAt: new Date(finalizeData.createdAt),
+      completedAt: finalizeData.status === 'COMPLETED' ? new Date(finalizeData.updatedAt) : undefined,
+      failedAt: finalizeData.status === 'FAILED' ? new Date(finalizeData.updatedAt) : undefined
+    };
+  }
+}
+
+export function mapDatabaseSwapToUnified(
+  transaction: import('../../database/models/integrations/transaction').IntegrationTransactionAttributes
+): UnifiedTypes.UnifiedSwap {
+  return {
+    id: transaction.providerTransactionId,
+    requestId: transaction.reference || transaction.providerTransactionId,
+    provider: transaction.provider,
+    status: transaction.status,
+    source: {
+      currency: transaction.sourceCurrency || transaction.currency,
+      amount: transaction.sourceAmount || transaction.amount,
+      chain: transaction.providerData?.sourceChain,
+      userId: transaction.providerData?.sourceUserId
+    },
+    destination: {
+      currency: transaction.destinationCurrency || '',
+      amount: transaction.destinationAmount,
+      chain: transaction.providerData?.destinationChain,
+      userId: transaction.providerData?.destinationUserId,
+      walletAddress: transaction.providerData?.destinationWalletAddress
+    },
+    conversionRate: transaction.providerData?.conversionRate || transaction.exchangeRate,
+    fees: transaction.providerData?.fees,
+    error: transaction.providerData?.error,
+    errorDetails: transaction.providerData?.errorDetails,
+    createdAt: transaction.createdAt?.toISOString() || new Date().toISOString(),
+    updatedAt: transaction.updatedAt?.toISOString() || new Date().toISOString(),
+    completedAt: transaction.completedAt?.toISOString()
+  };
+}
+
+// ==================== PAYOUT MAPPERS ====================
+
+/**
+ * Map unified beneficiary input to Brail request
+ */
+export function mapToBrailBeneficiary(data: UnifiedTypes.CreateBeneficiaryInput): BrailInterfaces.AddBeneficiaryRequestData {
+  return {
+    reference: `ben-${Date.now()}`,
+    country: data.country,
+    callbackUrl: '',
+    destination: {
+      type: data.type || 'bank_account',
+      bankCode: data.bankCode,
+      accountNumber: data.accountNumber,
+      accountName: data.name
+    },
+    customerEmail: data.email || ''
+  };
+}
+
+/**
+ * Map Brail beneficiary to unified
+ */
+export function mapBrailBeneficiaryToUnified(beneficiary: BrailInterfaces.Beneficiary): UnifiedTypes.UnifiedBeneficiary {
+  return {
+    id: beneficiary.id,
+    provider: IntegrationProvider.Brail,
+    name: beneficiary.destination?.accountName,
+    accountNumber: beneficiary.destination?.accountNumber,
+    country: beneficiary.country,
+    currency: beneficiary.currency,
+    status: beneficiary.status as any,
+    reference: beneficiary.reference,
+    raw: beneficiary,
+    createdAt: beneficiary.createdAt,
+    updatedAt: beneficiary.updatedAt
+  };
+}
+
+/**
+ * Map Brail beneficiary to database payout destination
+ */
+export function mapBrailBeneficiaryToDatabasePayoutDestination(
+  beneficiary: BrailInterfaces.Beneficiary,
+  workspaceId: Types.ObjectId,
+  integrationUserId: Types.ObjectId
+): Partial<import('../../database/models/integrations/payout-destination').IntegrationPayoutDestinationAttributes> {
+  return {
+    workspaceId,
+    integrationUserId,
+    provider: IntegrationProvider.Brail,
+    providerDestinationId: beneficiary.id,
+    destinationType: IntegrationPayoutDestinationType.BankAccount,
+    beneficiaryName: beneficiary.destination?.accountName,
+    accountNumber: beneficiary.destination?.accountNumber,
+    accountName: beneficiary.destination?.accountName,
+    country: beneficiary.country,
+    currency: beneficiary.currency,
+    status: mapBrailBeneficiaryStatus(beneficiary.status),
+    reference: beneficiary.reference,
+    isActive: beneficiary.status === 'active',
+    raw: beneficiary
+  };
+}
+
+function mapBrailBeneficiaryStatus(status: string): IntegrationPayoutDestinationStatus {
+  const statusMap: Record<string, IntegrationPayoutDestinationStatus> = {
+    active: IntegrationPayoutDestinationStatus.Active,
+    pending: IntegrationPayoutDestinationStatus.Pending,
+    inactive: IntegrationPayoutDestinationStatus.Pending,
+    failed: IntegrationPayoutDestinationStatus.Pending
+  };
+
+  return statusMap[status.toLowerCase()] || IntegrationPayoutDestinationStatus.Pending;
+}
+
+/**
+ * Map unified payout input to Brail initiate payout request
+ */
+export function mapToBrailPayout(data: UnifiedTypes.CreatePayoutInput): BrailInterfaces.InitiatePayoutRequestData {
+  return {
+    amount: data.amount,
+    reference: data.reference || `payout-${Date.now()}`,
+    customerEmail: '', // Should be provided from context
+    description: data.description || '',
+    beneficiaryId: data.beneficiaryId || data.destinationId,
+    sourceWalletCurrency: data.sourceCurrency,
+    callbackUrl: data.callbackUrl || ''
+  };
+}
+
+/**
+ * Map Brail initiate payout response to unified
+ */
+export function mapBrailInitiatePayoutToUnified(
+  response: BrailInterfaces.InitiatePayoutResponseData
+): UnifiedTypes.UnifiedPayout {
+  const data = response.data;
+
+  return {
+    id: data.id,
+    provider: IntegrationProvider.Brail,
+    amount: data.amount,
+    currency: 'USD', // Brail uses cents, should convert
+    fee: data.fees,
+    feeCurrency: 'USD',
+    status: mapBrailPayoutStatus(data.status),
+    action: data.action,
+    reference: data.reference,
+    description: data.description,
+    channel: data.channel,
+    spotPrice: data.spotPrice,
+    raw: response,
+    createdAt: data.createdAt,
+    updatedAt: data.updatedAt
+  };
+}
+
+/**
+ * Map Brail finalize payout response to unified
+ */
+export function mapBrailFinalizePayoutToUnified(
+  response: BrailInterfaces.FinalizePayoutResponseData
+): UnifiedTypes.UnifiedPayout {
+  const data = response.data;
+
+  return {
+    id: data.id,
+    provider: IntegrationProvider.Brail,
+    amount: parseFloat(data.amount),
+    currency: data.payoutCurrency,
+    fee: parseFloat(data.fees),
+    feeCurrency: data.payoutCurrency,
+    status: mapBrailPayoutStatus(data.status),
+    action: data.action,
+    reference: data.reference,
+    description: data.description,
+    channel: data.channel,
+    exchangeRate: parseFloat(data.exchangeRate),
+    destinationAmount: data.payoutAmount,
+    destinationCurrency: data.payoutCurrency,
+    raw: response,
+    createdAt: data.createdAt,
+    updatedAt: data.updatedAt,
+    completedAt: data.status.toLowerCase() === 'completed' ? data.updatedAt : undefined
+  };
+}
+
+/**
+ * Map Brail payout status to unified
+ */
+function mapBrailPayoutStatus(status: string): UnifiedTypes.PayoutStatus {
+  const statusMap: Record<string, UnifiedTypes.PayoutStatus> = {
+    pending: UnifiedTypes.PayoutStatus.Pending,
+    processing: UnifiedTypes.PayoutStatus.Processing,
+    completed: UnifiedTypes.PayoutStatus.Completed,
+    success: UnifiedTypes.PayoutStatus.Completed,
+    failed: UnifiedTypes.PayoutStatus.Failed,
+    cancelled: UnifiedTypes.PayoutStatus.Cancelled,
+    initialized: UnifiedTypes.PayoutStatus.Pending,
+    finalized: UnifiedTypes.PayoutStatus.Completed
+  };
+
+  return statusMap[status.toLowerCase()] || UnifiedTypes.PayoutStatus.Pending;
+}
+
+/**
+ * Map Brail payout to database transaction
+ */
+export function mapBrailPayoutToDatabaseTransaction(
+  payout: BrailInterfaces.InitiatePayoutResponseData | BrailInterfaces.FinalizePayoutResponseData,
+  workspaceId: Types.ObjectId,
+  integrationUserId: Types.ObjectId
+): Partial<import('../../database/models/integrations/transaction').IntegrationTransactionAttributes> {
+  const data = payout.data;
+  const isFinalizedPayout = 'exchangeRate' in data;
+
+  return {
+    workspaceId,
+    integrationUserId,
+    provider: IntegrationProvider.Brail,
+    providerTransactionId: data.id,
+    transactionType: IntegrationTransactionType.Debit,
+    transactionCategory: IntegrationTransactionCategory.Payout,
+    transactionMethod: IntegrationTransactionMethod.BankTransfer,
+    status: mapBrailPayoutStatusToIntegration(data.status),
+
+    amount: isFinalizedPayout ? parseFloat((data as any).amount) : data.amount,
+    currency: isFinalizedPayout ? (data as any).payoutCurrency : 'USD',
+    fee: isFinalizedPayout ? parseFloat((data as any).fees) : data.fees,
+
+    reference: data.reference,
+    description: data.description,
+
+    exchangeRate: isFinalizedPayout ? parseFloat((data as any).exchangeRate) : undefined,
+
+    providerData: {
+      action: data.action,
+      channel: data.channel,
+      type: data.type,
+      companyId: (data as any).companyId,
+      customerId: (data as any).customerId,
+      beneficiary: (data as any).beneficiary,
+      spotPrice: (data as any).spotPrice,
+      payoutAmount: (data as any).payoutAmount,
+      payoutCurrency: (data as any).payoutCurrency
+    },
+
+    raw: payout,
+
+    createdAt: new Date(data.createdAt),
+    updatedAt: new Date(data.updatedAt),
+    completedAt:
+      data.status.toLowerCase() === 'completed' || data.status.toLowerCase() === 'finalized'
+        ? new Date(data.updatedAt)
+        : undefined,
+    failedAt: data.status.toLowerCase() === 'failed' ? new Date(data.updatedAt) : undefined
+  };
+}
+
+function mapBrailPayoutStatusToIntegration(status: string): IntegrationTransactionStatus {
+  const statusMap: Record<string, IntegrationTransactionStatus> = {
+    pending: IntegrationTransactionStatus.Pending,
+    processing: IntegrationTransactionStatus.Processing,
+    completed: IntegrationTransactionStatus.Completed,
+    success: IntegrationTransactionStatus.Completed,
+    failed: IntegrationTransactionStatus.Failed,
+    cancelled: IntegrationTransactionStatus.Cancelled,
+    initialized: IntegrationTransactionStatus.Pending,
+    finalized: IntegrationTransactionStatus.Completed
+  };
+
+  return statusMap[status.toLowerCase()] || IntegrationTransactionStatus.Pending;
+}
+
+/**
+ * Map Brail exchange rate to unified
+ */
+export function mapBrailExchangeRateToUnified(
+  currency: string,
+  rateData: { currency: string; sellRate: number; buyRate: number }
+): UnifiedTypes.UnifiedOfframpRate {
+  return {
+    provider: IntegrationProvider.Brail,
+    fromCurrency: 'USD',
+    toCurrency: currency,
+    conversionRate: rateData.sellRate.toString(),
+    rate: rateData.sellRate,
+    buyRate: rateData.buyRate,
+    sellRate: rateData.sellRate,
+    timestamp: new Date().toISOString()
+  };
+}
+
+/**
+ * Map Brail supported bank to unified
+ */
+export function mapBrailSupportedBankToUnified(bank: any): UnifiedTypes.UnifiedSupportedBank {
+  return {
+    code: bank.code,
+    name: bank.name,
+    country: bank.country,
+    currency: bank.currency
+  };
+}

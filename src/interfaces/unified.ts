@@ -568,16 +568,6 @@ export interface UnifiedCard {
   providerId: string; // Original ID from the provider
 }
 
-export interface UnifiedBeneficiary {
-  id: string;
-  name: string;
-  accountNumber: string;
-  bankCode?: string;
-  country: string;
-  currency: string;
-  status: 'active' | 'inactive' | AccountStatus;
-}
-
 export interface ListBankAccountsRequestData {
   page?: number;
   per_page?: number;
@@ -1705,4 +1695,888 @@ export interface UnifiedCardUser {
 
   // Raw provider response
   raw?: any;
+}
+
+export interface UnifiedWalletBalance {
+  // Wallet identification
+  userId: string;
+  chain: string; // POLYGON, ETHEREUM, SOLANA, BASE
+  currency: string; // usdc, usdt, usdHifi
+
+  // Balance information
+  balance: string; // Raw balance as string
+  displayBalance: string; // Formatted balance for display
+
+  // Token information
+  tokenInfo?: {
+    tokenAddress: string;
+    standard: string; // ERC20, ERC721, ERC1155
+    name: string;
+    symbol: string;
+    decimals: number;
+  };
+
+  // Provider
+  provider: ProviderTypeString;
+
+  // Timestamps
+  retrievedAt: string;
+
+  // Raw provider response
+  raw?: any;
+}
+
+export interface UnifiedExternalWallet {
+  id: string;
+  userId: string;
+  provider: ProviderTypeString;
+
+  // Wallet identification
+  chain: string; // POLYGON, ETHEREUM, SOLANA, BASE
+  address: string;
+  name: string;
+  referenceId: string;
+
+  // Status
+  active: boolean;
+
+  // Timestamps
+  createdAt: string;
+  updatedAt?: string;
+
+  // Raw provider response
+  raw?: any;
+}
+
+export interface ListExternalWalletsRequestData {
+  // Filters
+  chain?: string;
+  active?: boolean;
+
+  // Date range
+  createdBefore?: string;
+  createdAfter?: string;
+
+  // Pagination
+  limit?: string | number;
+  nextCursor?: string;
+}
+
+export interface UnifiedWalletDeposit {
+  id: string;
+  userId: string;
+  provider: ProviderTypeString;
+
+  // Wallet information
+  wallet: {
+    id: string;
+    address: string;
+    chain: string;
+    walletType: string;
+  };
+
+  // Transaction information
+  transaction: {
+    transactionHash: string;
+    chain: string;
+    currency: string;
+    status: string; // COMPLETED, CONFIRMED
+    sourceAddress: string;
+    destinationAddress: string;
+    contractAddress?: string;
+    amount: string;
+    unitAmount: string;
+  };
+
+  // Timestamps
+  createdAt: string;
+  updatedAt?: string;
+
+  // Raw provider response
+  raw?: any;
+}
+
+export interface ListWalletDepositsRequestData {
+  // Required filters
+  chain: string;
+  currency: string;
+
+  // Optional filters
+  status?: string;
+  minAmount?: number;
+
+  // Date range
+  createdAfter?: string;
+  createdBefore?: string;
+
+  // Pagination
+  limit?: string | number;
+  nextCursor?: string;
+}
+
+export interface UnifiedWalletAccount {
+  id: string;
+  provider: ProviderTypeString;
+  holderId: string;
+  holderType: 'person' | 'business';
+
+  // Account identification
+  label: string;
+  currency: string;
+
+  // Balance information
+  balance: number;
+
+  // Account metadata
+  kind?: string;
+  status: AccountStatus | 'active' | 'inactive';
+  blockExpiry?: string;
+
+  // Status flags
+  isDeleted: boolean;
+
+  // Timestamps
+  createdAt: string;
+  updatedAt?: string;
+
+  // Raw provider response
+  raw?: Record<string, unknown>;
+}
+
+export interface ListWalletAccountsRequestData {
+  // Pagination
+  page?: number;
+  perPage?: number;
+
+  // Date range
+  from?: string;
+  to?: string;
+
+  // Filters
+  currency?: string;
+  status?: 'active' | 'inactive';
+  holderType?: 'person' | 'business';
+  holderId?: string;
+}
+
+export interface UnifiedDeposit {
+  id: string;
+  provider: ProviderTypeString;
+  accountId: string;
+
+  // Deposit details
+  type: string;
+  currency: string;
+  amount: number;
+  amountSettled: number;
+  fee: number;
+
+  // Status
+  status: string;
+
+  // Timestamps
+  createdAt: string;
+  updatedAt?: string;
+
+  // Metadata
+  meta?: string;
+
+  // Raw provider response
+  raw?: Record<string, unknown>;
+}
+
+export interface ListDepositsRequestData {
+  // Pagination
+  page?: number;
+  perPage?: number;
+
+  // Filters
+  accountId?: string;
+  status?: string;
+  currency?: string;
+
+  // Date range
+  from?: string;
+  to?: string;
+}
+
+export interface MockDepositInput {
+  accountId: string;
+  description: string;
+  senderName: string;
+  amount: number;
+}
+
+// ==================== TRANSACTIONS ====================
+
+export interface ListTransactionsRequestData {
+  // Pagination
+  page?: number;
+  perPage?: number;
+  limit?: number;
+  skip?: number;
+
+  // Transaction type filter - determines which transactions to fetch
+  transactionCategory?:
+    | 'crypto_transfer'
+    | 'batch_crypto_transfer'
+    | 'card_transaction'
+    | 'transfer'
+    | 'deposit'
+    | 'withdrawal'
+    | 'payout'
+    | 'all';
+
+  // User/account/card filters
+  userId?: string;
+  accountId?: string;
+  cardId?: string;
+
+  // Status and type filters
+  status?: string;
+  transactionType?: 'credit' | 'debit';
+  currency?: string;
+
+  // Date range
+  from?: string;
+  to?: string;
+  createdBefore?: string;
+  createdAfter?: string;
+
+  // Provider-specific filters
+  chain?: string;
+  kind?: string;
+  linkedTransactionId?: string;
+}
+
+// Crypto Transfer Types (HiFi Bridge specific)
+export interface CreateCryptoTransferInput {
+  requestId: string;
+  currency: string;
+  amount: number;
+  chain: string;
+  source: {
+    userId: string;
+  };
+  destination: {
+    userId?: string;
+    walletAddress?: string;
+  };
+  fee?: {
+    type: string;
+    value: number;
+  };
+  requireApproval?: boolean;
+}
+
+export interface CreateBatchCryptoTransferInput {
+  requestId: string;
+  currency: string;
+  chain: string;
+  source: {
+    userId: string;
+  };
+  destination: {
+    batch: {
+      userId?: string;
+      walletAddress?: string;
+      amount: string;
+    }[];
+  };
+  requireApproval?: boolean;
+}
+
+// ==================== BRIDGING REQUESTS ====================
+
+export interface ListBridgingRequestsRequestData {
+  // Pagination
+  page?: number;
+  perPage?: number;
+  limit?: number;
+  skip?: number;
+
+  // Filters
+  userId?: string;
+  status?: string;
+  currency?: string;
+
+  // Date range
+  from?: string;
+  to?: string;
+  createdBefore?: string;
+  createdAfter?: string;
+}
+
+export interface CreateBridgingRequestInput {
+  requestId: string;
+  amount: number;
+  source: {
+    userId: string;
+    chain: string;
+    currency: string;
+  };
+  destination: {
+    userId?: string;
+    chain: string;
+    currency: string;
+    walletAddress?: string;
+  };
+  requireApproval?: boolean;
+}
+
+export interface UnifiedBridgingRequest {
+  id: string;
+  requestId: string;
+  provider: string;
+  status: string;
+  amount: number;
+  currency: string;
+  fee?: number;
+  netAmount?: number;
+
+  source: {
+    userId: string;
+    walletAddress: string;
+    chain: string;
+    currency: string;
+  };
+
+  destination: {
+    userId?: string;
+    walletAddress: string;
+    chain: string;
+    currency: string;
+  };
+
+  quoteInformation?: {
+    sendGross: { amount: string; currency: string };
+    sendNet: { amount: string; currency: string };
+    railFee: { amount: string; currency: string };
+    receiveGross: { amount: string; currency: string };
+    receiveNet: { amount: string; currency: string };
+    rate: string;
+    expiresAt: string;
+  };
+
+  receipt?: {
+    transactionHash?: string;
+    operations?: {
+      mint?: { transactionHash?: string; userOpHash?: string; chain?: string };
+      burn?: { transactionHash?: string; userOpHash?: string; chain?: string };
+      approve?: { transactionHash?: string; userOpHash?: string; chain?: string };
+    };
+  };
+
+  failedReason?: string;
+  createdAt: string;
+  updatedAt: string;
+  completedAt?: string;
+}
+
+// ==================== SWAPS ====================
+
+export interface ListSwapsRequestData {
+  // Pagination
+  page?: number;
+  perPage?: number;
+  limit?: number;
+  skip?: number;
+
+  // Filters
+  userId?: string;
+  status?: string;
+  sourceCurrency?: string;
+  targetCurrency?: string;
+
+  // Date range
+  from?: string;
+  to?: string;
+  createdBefore?: string;
+  createdAfter?: string;
+}
+
+export interface CreateSwapInput {
+  requestId: string;
+  source: {
+    userId: string;
+    chain: string;
+    currency: string;
+    amount?: string;
+  };
+  destination: {
+    userId?: string;
+    externalWalletId?: string;
+    walletAddress?: string;
+    chain: string;
+    currency: string;
+    amount?: string;
+  };
+}
+
+export interface InitializeSwapInput {
+  sourceCurrency: string;
+  amount: number;
+  targetCurrency: string;
+}
+
+export interface UnifiedSwap {
+  id: string;
+  requestId?: string;
+  provider: string;
+  status: string;
+
+  source: {
+    currency: string;
+    amount: number;
+    chain?: string;
+    userId?: string;
+  };
+
+  destination: {
+    currency: string;
+    amount?: number;
+    chain?: string;
+    userId?: string;
+    walletAddress?: string;
+    externalWalletId?: string;
+  };
+
+  quoteInformation?: {
+    sendGross: { amount: string; currency: string };
+    sendNet: { amount: string; currency: string };
+    receiveGross: { amount: string; currency: string };
+    receiveNet: { amount: string; currency: string };
+    rate: string;
+    expiresAt: string;
+  };
+
+  fees?: {
+    id?: string;
+    amount: number;
+    currency: string;
+    type?: string;
+    timing?: string;
+  }[];
+
+  conversionRate?: {
+    amount: string;
+    currency: string;
+  };
+
+  error?: string;
+  errorDetails?: string;
+  reference?: string;
+  description?: string;
+
+  createdAt: string;
+  updatedAt: string;
+  completedAt?: string;
+  expiration?: string;
+}
+
+// ==================== PAYOUTS / OFFRAMPS ====================
+
+export enum PayoutDestinationType {
+  Internal = 'internal',
+  Wire = 'wire',
+  ACH = 'ach',
+  NIP = 'nip',
+  SEPA = 'sepa',
+  SWIFT = 'swift',
+  Stablecoin = 'stablecoin',
+  BankTransfer = 'bank_transfer'
+}
+
+export enum PayoutStatus {
+  Pending = 'pending',
+  Processing = 'processing',
+  Completed = 'completed',
+  Failed = 'failed',
+  Cancelled = 'cancelled',
+  InReview = 'in_review',
+  AwaitingFunds = 'awaiting_funds'
+}
+
+export interface CreatePayoutDestinationInput {
+  // Common fields
+  label: string;
+  type: PayoutDestinationType;
+  accountId?: string; // Source account ID (Graph)
+  sourceType?: 'bank_account' | 'wallet_account';
+
+  // Beneficiary information
+  beneficiaryName?: string;
+  beneficiaryEmail?: string;
+  beneficiaryType?: 'personal' | 'business';
+  beneficiaryAddress?: {
+    line1?: string;
+    line2?: string;
+    city?: string;
+    state?: string;
+    country?: string;
+    postalCode?: string;
+    zipCode?: string;
+  };
+
+  // Bank account details
+  bankName?: string;
+  bankCode?: string;
+  bankAddress?: any;
+  accountNumber?: string;
+  accountName?: string;
+  accountType?: 'personal' | 'business' | 'checking' | 'savings';
+  routingNumber?: string;
+  routingType?: string;
+  swiftCode?: string;
+  iban?: string;
+
+  // Wire transfer specific
+  wireType?: 'ach' | 'fedwire' | 'swift';
+
+  // Crypto/Stablecoin specific
+  destinationType?: 'bank_account' | 'wallet_account' | 'address';
+  destinationAccountId?: string;
+  addressCode?: string;
+  addressNetwork?: 'ERC20' | 'TRC20' | 'POL';
+  currency?: string;
+  walletAddress?: string;
+  chain?: string;
+
+  // Provider specific
+  customerId?: string; // Brail
+  country?: string;
+}
+
+export interface UnifiedPayoutDestination {
+  id: string;
+  provider: string;
+  workspaceId?: string;
+  integrationUserId?: string;
+
+  // Destination details
+  label: string;
+  type: PayoutDestinationType;
+  accountId?: string;
+  sourceType?: string;
+
+  // Beneficiary
+  beneficiaryName?: string;
+  beneficiaryEmail?: string;
+  beneficiaryPhone?: string;
+  beneficiaryType?: string;
+  beneficiaryAddress?: any;
+
+  // Bank details
+  bankName?: string;
+  bankCode?: string;
+  bankAddress?: any;
+  accountNumber?: string;
+  accountName?: string;
+  accountType?: string;
+  routingNumber?: string;
+  routingType?: string;
+  swiftCode?: string;
+  iban?: string;
+
+  // Wire details
+  wireType?: string;
+
+  // Crypto details
+  walletAddress?: string;
+  walletType?: string;
+  chain?: string;
+  addressNetwork?: string;
+  currency?: string;
+
+  // Status
+  status: string;
+  verificationStatus?: string;
+  isVerified?: boolean;
+  isActive?: boolean;
+  isDeleted?: boolean;
+  isPrimary?: boolean;
+
+  // Metadata
+  country?: string;
+  reference?: string;
+  notes?: string;
+  lastUsedAt?: string;
+
+  // Provider raw data
+  raw?: any;
+
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CreatePayoutInput {
+  // Destination
+  destinationId: string;
+  beneficiaryId?: string; // Brail
+
+  // Amount
+  amount: number;
+  sourceCurrency?: string;
+  destinationCurrency?: string;
+
+  // Details
+  description?: string;
+  reference?: string;
+  purpose?: string;
+  purposeOfPayment?: string;
+
+  // Transfer specific
+  sameDayAch?: boolean;
+  achReference?: string;
+  sepaReference?: string;
+  wireMessage?: string;
+  paymentReference?: string;
+  swiftReference?: string;
+  swiftCharges?: 'sha' | 'our';
+
+  // Documents
+  supportingDocuments?: string[];
+  supportingDocumentType?: string;
+  supportingDocumentUrl?: string;
+
+  // Callback
+  callbackUrl?: string;
+
+  // Source details (for offramps)
+  source?: {
+    userId?: string;
+    accountId?: string;
+    externalWalletId?: string;
+    chain?: string;
+    currency?: string;
+    amount?: number;
+  };
+
+  // Destination details (for offramps)
+  destination?: {
+    userId?: string;
+    accountId?: string;
+    currency?: string;
+    amount?: number;
+    sameDayAch?: boolean;
+    achReference?: string;
+    sepaReference?: string;
+    wireMessage?: string;
+    paymentReference?: string;
+    swiftReference?: string;
+    swiftCharges?: string;
+  };
+
+  // Request ID for idempotency
+  requestId?: string;
+
+  // Developer fees (HiFi Bridge)
+  developerFee?: any;
+}
+
+export interface UnifiedPayout {
+  id: string;
+  provider: string;
+  workspaceId?: string;
+  integrationUserId?: string;
+
+  // Payout details
+  destinationId?: string;
+  accountId?: string;
+  type?: string;
+
+  // Amounts
+  amount: number;
+  currency?: string;
+  sourceCurrency?: string;
+  destinationCurrency?: string;
+  sourceAmount?: number;
+  destinationAmount?: number;
+
+  // Fees
+  fee?: number;
+  feeCurrency?: string;
+  fees?: {
+    type?: string;
+    value?: string;
+    amount: number;
+    currency?: string;
+  }[];
+
+  // Status
+  status: PayoutStatus | string;
+  statusCode?: string;
+  statusMessage?: string;
+  failedReason?: string;
+  action?: string;
+
+  // References
+  reference?: string;
+  description?: string;
+  purpose?: string;
+
+  // Rate information
+  exchangeRate?: number;
+  spotPrice?: number;
+  quoteInformation?: {
+    sendGross: { amount: string; currency: string };
+    sendNet: { amount: string; currency: string };
+    receiveGross: { amount: string; currency: string };
+    receiveNet: { amount: string; currency: string };
+    rate: string;
+    expiresAt?: string;
+  };
+
+  // Transfer details (HiFi Bridge)
+  transferType?: string;
+  requestId?: string;
+
+  // Source information
+  source?: {
+    userId?: string;
+    accountId?: string;
+    chain?: string;
+    currency?: string;
+    amount?: number;
+    walletAddress?: string;
+    user?: any;
+  };
+
+  // Destination information
+  destination?: {
+    userId?: string;
+    accountId?: string;
+    amount?: number;
+    currency?: string;
+    user?: any;
+    paymentReference?: string;
+    wireMessage?: string;
+    achReference?: string;
+  };
+
+  // Receipt/tracking
+  receipt?: {
+    transactionHash?: string;
+    paymentTracking?: {
+      fedBatchId?: string;
+      imad?: string;
+      omad?: string;
+      traceNumber?: string;
+      paymentRail?: string;
+    };
+  };
+
+  // Associated transaction
+  transactionId?: string;
+  integrationTransactionId?: string;
+
+  // Metadata
+  channel?: string;
+  initiatedBy?: string;
+
+  // Provider raw data
+  raw?: any;
+
+  // Timestamps
+  createdAt: string;
+  updatedAt: string;
+  initiatedAt?: string;
+  completedAt?: string;
+  failedAt?: string;
+  cancelledAt?: string;
+}
+
+export interface ListPayoutsRequestData {
+  // Pagination
+  page?: number;
+  perPage?: number;
+  per_page?: number;
+  limit?: number;
+  skip?: number;
+
+  // Filters
+  userId?: string;
+  status?: string;
+  destinationId?: string;
+  type?: string;
+
+  // Date range
+  from?: string;
+  to?: string;
+  createdBefore?: string;
+  createdAfter?: string;
+}
+
+export interface RetrieveOfframpRateInput {
+  fromCurrency: string;
+  toCurrency: string;
+  amount?: number;
+}
+
+export interface UnifiedOfframpRate {
+  provider: string;
+  fromCurrency: string;
+  toCurrency: string;
+  conversionRate: string;
+  rate?: number;
+  buyRate?: number;
+  sellRate?: number;
+  conversionRates?: {
+    transferType: string;
+    conversionRate: string;
+  }[];
+  timestamp?: string;
+}
+
+export interface UnifiedBeneficiary {
+  id: string;
+  provider: string;
+  customerId?: string;
+
+  // Beneficiary details
+  name?: string;
+  email?: string;
+  phoneNumber?: string;
+  type?: string;
+
+  // Bank details
+  bankName?: string;
+  bankCode?: string;
+  accountNumber?: string;
+  accountName?: string;
+
+  // Address
+  country?: string;
+  currency?: string;
+
+  // Status
+  status?: string;
+
+  // Metadata
+  reference?: string;
+
+  // Provider raw data
+  raw?: any;
+
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CreateBeneficiaryInput {
+  customerId: string;
+  name: string;
+  email?: string;
+  phoneNumber?: string;
+  country: string;
+  currency: string;
+  bankCode: string;
+  accountNumber: string;
+  type?: string;
+}
+
+export interface UnifiedSupportedBank {
+  code: string;
+  name: string;
+  country?: string;
+  currency?: string;
 }

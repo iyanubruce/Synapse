@@ -12,7 +12,11 @@ import {
   IntegrationAccountStatusDetailed,
   IntegrationHolderType,
   IntegrationKycDocumentStatus,
-  IntegrationKycDocumentEntityType
+  IntegrationKycDocumentEntityType,
+  IntegrationTransactionType,
+  IntegrationTransactionCategory,
+  IntegrationTransactionMethod,
+  IntegrationTransactionStatus
 } from '../../constants/integrations';
 import { Types } from 'mongoose';
 
@@ -1160,4 +1164,711 @@ export function mapHifiBridgeToDatabaseAccount(
       isPrimary: false
     };
   }
+}
+
+// ==================== TRANSACTION MAPPERS ====================
+
+export function mapHifiBridgeCryptoTransferToUnified(
+  record: HifiBridgeInterfaces.CryptoTransferRecord
+): UnifiedTypes.UnifiedTransaction {
+  const transfer = record.transferDetails;
+  return {
+    id: transfer.id,
+    provider: 'hifibridge' as UnifiedTypes.ProviderTypeString,
+    providerTransactionId: transfer.id,
+    reference: transfer.requestId,
+    transactionType: 'debit' as any,
+    transactionCategory: 'transfer' as any,
+    transactionMethod: 'wallet' as any,
+    status: transfer.status as any,
+    amount: transfer.amount,
+    currency: transfer.currency,
+    fee: transfer.developerFee?.feeAmount,
+    sender: {
+      name:
+        transfer.source.user?.firstName && transfer.source.user?.lastName
+          ? `${transfer.source.user.firstName} ${transfer.source.user.lastName}`
+          : transfer.source.user?.businessName || undefined,
+      email: transfer.source.user?.email || undefined
+    },
+    recipient: {
+      name:
+        transfer.destination.user?.firstName && transfer.destination.user?.lastName
+          ? `${transfer.destination.user.firstName} ${transfer.destination.user.lastName}`
+          : transfer.destination.user?.businessName || undefined,
+      email: transfer.destination.user?.email || undefined
+    },
+    providerData: {
+      chain: transfer.chain,
+      walletAddress: transfer.source.walletAddress,
+      transactionHash: transfer.receipt?.transactionHash,
+      contractAddress: transfer.contractAddress,
+      userId: transfer.source.userId
+    },
+    createdAt: transfer.createdAt,
+    updatedAt: transfer.updatedAt,
+    raw: record as unknown as Record<string, unknown>
+  };
+}
+
+export function mapHifiBridgeCryptoTransferToDatabase(
+  record: HifiBridgeInterfaces.CryptoTransferRecord,
+  workspaceId: Types.ObjectId,
+  integrationUserId?: Types.ObjectId
+): Partial<import('../../database/models/integrations/transaction').IntegrationTransactionAttributes> {
+  const transfer = record.transferDetails;
+  return {
+    workspaceId,
+    integrationUserId,
+    provider: IntegrationProvider.HifiBridge,
+    providerTransactionId: transfer.id,
+    transactionType: IntegrationTransactionType.Debit,
+    transactionCategory: IntegrationTransactionCategory.Transfer,
+    transactionMethod: IntegrationTransactionMethod.Wallet,
+    status: transfer.status as any,
+    amount: transfer.amount,
+    currency: transfer.currency,
+    fee: transfer.developerFee?.feeAmount,
+    reference: transfer.requestId,
+    sender: {
+      name:
+        transfer.source.user?.firstName && transfer.source.user?.lastName
+          ? `${transfer.source.user.firstName} ${transfer.source.user.lastName}`
+          : transfer.source.user?.businessName || undefined,
+      email: transfer.source.user?.email || undefined
+    },
+    recipient: {
+      name:
+        transfer.destination.user?.firstName && transfer.destination.user?.lastName
+          ? `${transfer.destination.user.firstName} ${transfer.destination.user.lastName}`
+          : transfer.destination.user?.businessName || undefined,
+      email: transfer.destination.user?.email || undefined
+    },
+    walletDetails: {
+      chain: transfer.chain,
+      walletAddress: transfer.source.walletAddress,
+      transactionHash: transfer.receipt?.transactionHash
+    },
+    providerData: {
+      createdAt: transfer.createdAt,
+      updatedAt: transfer.updatedAt,
+      contractAddress: transfer.contractAddress
+    },
+    raw: record as unknown as Record<string, unknown>,
+    createdAt: new Date(transfer.createdAt),
+    updatedAt: new Date(transfer.updatedAt)
+  };
+}
+
+export function mapHifiBridgeBatchCryptoTransferToUnified(
+  record: HifiBridgeInterfaces.BatchCryptoTransferRecord
+): UnifiedTypes.UnifiedTransaction {
+  const transfer = record.transferDetails;
+  return {
+    id: transfer.id,
+    provider: 'hifibridge' as UnifiedTypes.ProviderTypeString,
+    providerTransactionId: transfer.id,
+    reference: transfer.requestId,
+    transactionType: 'debit' as any,
+    transactionCategory: 'transfer' as any,
+    transactionMethod: 'wallet' as any,
+    status: transfer.status as any,
+    amount: transfer.destination.batch.reduce((sum, item) => sum + parseFloat(item.amount), 0),
+    currency: transfer.currency,
+    sender: {
+      name: 'Batch Transfer'
+    },
+    providerData: {
+      chain: transfer.chain,
+      walletAddress: transfer.source.walletAddress,
+      transactionHash: transfer.receipt?.transactionHash,
+      contractAddress: transfer.contractAddress,
+      userId: transfer.source.userId,
+      batchCount: transfer.destination.batch.length
+    },
+    description: `Batch transfer to ${transfer.destination.batch.length} recipients`,
+    createdAt: transfer.createdAt,
+    updatedAt: transfer.updatedAt,
+    raw: record as unknown as Record<string, unknown>
+  };
+}
+
+export function mapHifiBridgeBatchCryptoTransferToDatabase(
+  record: HifiBridgeInterfaces.BatchCryptoTransferRecord,
+  workspaceId: Types.ObjectId,
+  integrationUserId?: Types.ObjectId
+): Partial<import('../../database/models/integrations/transaction').IntegrationTransactionAttributes> {
+  const transfer = record.transferDetails;
+  const totalAmount = transfer.destination.batch.reduce((sum, item) => sum + parseFloat(item.amount), 0);
+
+  return {
+    workspaceId,
+    integrationUserId,
+    provider: IntegrationProvider.HifiBridge,
+    providerTransactionId: transfer.id,
+    transactionType: IntegrationTransactionType.Debit,
+    transactionCategory: IntegrationTransactionCategory.Transfer,
+    transactionMethod: IntegrationTransactionMethod.Wallet,
+    status: transfer.status as any,
+    amount: totalAmount,
+    currency: transfer.currency,
+    reference: transfer.requestId,
+    description: `Batch transfer to ${transfer.destination.batch.length} recipients`,
+    walletDetails: {
+      chain: transfer.chain,
+      walletAddress: transfer.source.walletAddress,
+      transactionHash: transfer.receipt?.transactionHash
+    },
+    providerData: {
+      createdAt: transfer.createdAt,
+      updatedAt: transfer.updatedAt,
+      batchCount: transfer.destination.batch.length,
+      contractAddress: transfer.contractAddress
+    },
+    raw: record as unknown as Record<string, unknown>,
+    createdAt: new Date(transfer.createdAt),
+    updatedAt: new Date(transfer.updatedAt)
+  };
+}
+
+export function mapDatabaseTransactionToUnified(
+  transaction: import('../../database/models/integrations/transaction').IntegrationTransactionAttributes
+): UnifiedTypes.UnifiedTransaction {
+  return {
+    id: transaction._id.toString(),
+    provider: 'hifibridge' as UnifiedTypes.ProviderTypeString,
+    providerTransactionId: transaction.providerTransactionId,
+    reference: transaction.reference,
+    transactionType: transaction.transactionType as any,
+    transactionCategory: transaction.transactionCategory as any,
+    transactionMethod: transaction.transactionMethod as any,
+    status: transaction.status as any,
+    amount: transaction.amount,
+    currency: transaction.currency,
+    fee: transaction.fee,
+    netAmount: transaction.netAmount,
+    sender: transaction.sender,
+    recipient: transaction.recipient,
+    description: transaction.description,
+    providerData: {
+      ...(transaction.providerData || {}),
+      walletDetails: transaction.walletDetails,
+      cardDetails: transaction.cardDetails
+    },
+    createdAt: transaction.createdAt?.toISOString() || '',
+    updatedAt: transaction.updatedAt?.toISOString(),
+    completedAt: transaction.completedAt?.toISOString(),
+    raw: transaction.raw
+  };
+}
+
+// ==================== BRIDGING REQUEST MAPPERS ====================
+
+export function mapHifiBridgeBridgingRequestToUnified(
+  record: HifiBridgeInterfaces.BridgeAssetTransferObject
+): UnifiedTypes.UnifiedBridgingRequest {
+  return {
+    id: record.transferDetails.id,
+    requestId: record.transferDetails.requestId,
+    provider: 'hifibridge',
+    status: record.transferDetails.status,
+    amount: record.transferDetails.amount,
+    currency: record.transferDetails.source.currency,
+    fee: record.transferDetails.fee || undefined,
+    netAmount: record.transferDetails.quoteInformation
+      ? parseFloat(record.transferDetails.quoteInformation.sendNet.amount)
+      : undefined,
+    source: {
+      userId: record.transferDetails.source.userId,
+      walletAddress: record.transferDetails.source.walletAddress,
+      chain: record.transferDetails.source.chain,
+      currency: record.transferDetails.source.currency
+    },
+    destination: {
+      userId: record.transferDetails.destination.userId,
+      walletAddress: record.transferDetails.destination.walletAddress,
+      chain: record.transferDetails.destination.chain,
+      currency: record.transferDetails.destination.currency
+    },
+    quoteInformation: record.transferDetails.quoteInformation,
+    receipt: record.transferDetails.receipt
+      ? {
+          transactionHash: record.transferDetails.receipt.transactionHash,
+          operations: {
+            mint: record.transferDetails.receipt.operations.mint
+              ? {
+                  transactionHash: record.transferDetails.receipt.operations.mint.transactionHash ?? undefined,
+                  userOpHash: record.transferDetails.receipt.operations.mint.userOpHash ?? undefined,
+                  chain: record.transferDetails.receipt.operations.mint.chain ?? undefined
+                }
+              : undefined,
+            burn: record.transferDetails.receipt.operations.burn
+              ? {
+                  transactionHash: record.transferDetails.receipt.operations.burn.transactionHash ?? undefined,
+                  userOpHash: record.transferDetails.receipt.operations.burn.userOpHash ?? undefined,
+                  chain: record.transferDetails.receipt.operations.burn.chain ?? undefined
+                }
+              : undefined,
+            approve: record.transferDetails.receipt.operations.approve
+              ? {
+                  transactionHash: record.transferDetails.receipt.operations.approve.transactionHash ?? undefined,
+                  userOpHash: record.transferDetails.receipt.operations.approve.userOpHash ?? undefined,
+                  chain: record.transferDetails.receipt.operations.approve.chain ?? undefined
+                }
+              : undefined
+          }
+        }
+      : undefined,
+    failedReason: record.transferDetails.failedReason || undefined,
+    createdAt: record.transferDetails.createdAt,
+    updatedAt: record.transferDetails.updatedAt,
+    completedAt: record.transferDetails.status === 'COMPLETED' ? record.transferDetails.updatedAt : undefined
+  };
+}
+
+export function mapHifiBridgeBridgingRequestToDatabase(
+  record: HifiBridgeInterfaces.BridgeAssetTransferObject,
+  workspaceId: Types.ObjectId,
+  integrationUserId?: Types.ObjectId
+): Partial<import('../../database/models/integrations/transaction').IntegrationTransactionAttributes> {
+  return {
+    workspaceId,
+    integrationUserId,
+    provider: IntegrationProvider.HifiBridge,
+    providerTransactionId: record.transferDetails.id,
+    transactionType: IntegrationTransactionType.Debit,
+    transactionCategory: IntegrationTransactionCategory.BridgingRequest,
+    status: record.transferDetails.status as any,
+    amount: record.transferDetails.amount,
+    currency: record.transferDetails.source.currency,
+    fee: record.transferDetails.fee || undefined,
+    netAmount: record.transferDetails.quoteInformation
+      ? parseFloat(record.transferDetails.quoteInformation.sendNet.amount)
+      : undefined,
+    sourceAmount: parseFloat(record.transferDetails.quoteInformation?.sendGross.amount || '0'),
+    sourceCurrency: record.transferDetails.source.currency,
+    destinationAmount: parseFloat(record.transferDetails.quoteInformation?.receiveGross.amount || '0'),
+    destinationCurrency: record.transferDetails.destination.currency,
+    exchangeRate: record.transferDetails.quoteInformation ? parseFloat(record.transferDetails.quoteInformation.rate) : undefined,
+    reference: record.transferDetails.requestId,
+    walletDetails: {
+      chain: record.transferDetails.source.chain,
+      walletAddress: record.transferDetails.source.walletAddress,
+      transactionHash: record.transferDetails.receipt?.transactionHash
+    },
+    providerData: {
+      sourceUserId: record.transferDetails.source.userId,
+      destinationUserId: record.transferDetails.destination.userId,
+      destinationChain: record.transferDetails.destination.chain,
+      destinationWalletAddress: record.transferDetails.destination.walletAddress,
+      receipt: record.transferDetails.receipt,
+      quoteInformation: record.transferDetails.quoteInformation,
+      failedReason: record.transferDetails.failedReason,
+      createdAt: record.transferDetails.createdAt,
+      updatedAt: record.transferDetails.updatedAt
+    },
+    raw: record,
+    initiatedAt: new Date(record.transferDetails.createdAt),
+    completedAt: record.transferDetails.status === 'COMPLETED' ? new Date(record.transferDetails.updatedAt) : undefined,
+    failedAt: record.transferDetails.status === 'FAILED' ? new Date(record.transferDetails.updatedAt) : undefined
+  };
+}
+
+export function mapDatabaseBridgingRequestToUnified(
+  transaction: import('../../database/models/integrations/transaction').IntegrationTransactionAttributes
+): UnifiedTypes.UnifiedBridgingRequest {
+  return {
+    id: transaction.providerTransactionId,
+    requestId: transaction.reference || transaction.providerTransactionId,
+    provider: transaction.provider,
+    status: transaction.status,
+    amount: transaction.amount,
+    currency: transaction.currency,
+    fee: transaction.fee,
+    netAmount: transaction.netAmount,
+    source: {
+      userId: transaction.providerData?.sourceUserId || '',
+      walletAddress: transaction.walletDetails?.walletAddress || '',
+      chain: transaction.walletDetails?.chain || '',
+      currency: transaction.sourceCurrency || transaction.currency
+    },
+    destination: {
+      userId: transaction.providerData?.destinationUserId,
+      walletAddress: transaction.providerData?.destinationWalletAddress || '',
+      chain: transaction.providerData?.destinationChain || '',
+      currency: transaction.destinationCurrency || transaction.currency
+    },
+    quoteInformation: transaction.providerData?.quoteInformation,
+    receipt: transaction.providerData?.receipt,
+    failedReason: transaction.providerData?.failedReason,
+    createdAt: transaction.createdAt?.toISOString() || new Date().toISOString(),
+    updatedAt: transaction.updatedAt?.toISOString() || new Date().toISOString(),
+    completedAt: transaction.completedAt?.toISOString()
+  };
+}
+
+// ==================== SWAP MAPPERS ====================
+
+export function mapHifiBridgeSwapToUnified(record: HifiBridgeInterfaces.WalletSwapObject): UnifiedTypes.UnifiedSwap {
+  return {
+    id: record.transferDetails.id,
+    requestId: record.transferDetails.requestId,
+    provider: 'hifibridge',
+    status: record.transferDetails.status,
+    source: {
+      currency: record.transferDetails.source.currency,
+      amount: record.transferDetails.source.amount,
+      chain: record.transferDetails.source.chain,
+      userId: record.transferDetails.source.userId
+    },
+    destination: {
+      currency: record.transferDetails.destination.currency,
+      amount: record.transferDetails.destination.amount || undefined,
+      chain: record.transferDetails.destination.chain,
+      userId: record.transferDetails.destination.userId,
+      walletAddress: record.transferDetails.destination.walletAddress,
+      externalWalletId: record.transferDetails.destination.externalWalletId || undefined
+    },
+    quoteInformation: record.transferDetails.quoteInformation,
+    fees: record.transferDetails.billingInformation?.fees.map((fee) => ({
+      id: fee.id,
+      amount: fee.amount,
+      currency: fee.currency,
+      type: fee.type,
+      timing: fee.timing
+    })),
+    error: record.transferDetails.error || undefined,
+    errorDetails: record.transferDetails.errorDetails || undefined,
+    createdAt: record.transferDetails.createdAt,
+    updatedAt: record.transferDetails.updatedAt
+  };
+}
+
+export function mapHifiBridgeSwapToDatabase(
+  record: HifiBridgeInterfaces.WalletSwapObject,
+  workspaceId: Types.ObjectId,
+  integrationUserId?: Types.ObjectId
+): Partial<import('../../database/models/integrations/transaction').IntegrationTransactionAttributes> {
+  const totalFees = record.transferDetails.billingInformation?.fees.reduce((sum, fee) => sum + fee.amount, 0) || 0;
+
+  return {
+    workspaceId,
+    integrationUserId,
+    provider: IntegrationProvider.HifiBridge,
+    providerTransactionId: record.transferDetails.id,
+    transactionType: IntegrationTransactionType.Debit,
+    transactionCategory: IntegrationTransactionCategory.Swap,
+    status: record.transferDetails.status as any,
+    amount: record.transferDetails.source.amount,
+    currency: record.transferDetails.source.currency,
+    fee: totalFees,
+    netAmount: parseFloat(record.transferDetails.quoteInformation.sendNet.amount),
+    sourceAmount: record.transferDetails.source.amount,
+    sourceCurrency: record.transferDetails.source.currency,
+    destinationAmount:
+      record.transferDetails.destination.amount || parseFloat(record.transferDetails.quoteInformation.receiveGross.amount),
+    destinationCurrency: record.transferDetails.destination.currency,
+    exchangeRate: parseFloat(record.transferDetails.quoteInformation.rate),
+    reference: record.transferDetails.requestId,
+    walletDetails: {
+      chain: record.transferDetails.source.chain,
+      walletAddress: record.transferDetails.destination.walletAddress
+    },
+    providerData: {
+      sourceUserId: record.transferDetails.source.userId,
+      sourceChain: record.transferDetails.source.chain,
+      destinationUserId: record.transferDetails.destination.userId,
+      destinationChain: record.transferDetails.destination.chain,
+      destinationWalletAddress: record.transferDetails.destination.walletAddress,
+      externalWalletId: record.transferDetails.destination.externalWalletId,
+      quoteInformation: record.transferDetails.quoteInformation,
+      billingInformation: record.transferDetails.billingInformation,
+      error: record.transferDetails.error,
+      errorDetails: record.transferDetails.errorDetails,
+      createdAt: record.transferDetails.createdAt,
+      updatedAt: record.transferDetails.updatedAt
+    },
+    raw: record,
+    initiatedAt: new Date(record.transferDetails.createdAt),
+    completedAt: record.transferDetails.status === 'COMPLETED' ? new Date(record.transferDetails.updatedAt) : undefined,
+    failedAt: record.transferDetails.status === 'FAILED' ? new Date(record.transferDetails.updatedAt) : undefined
+  };
+}
+
+export function mapDatabaseSwapToUnified(
+  transaction: import('../../database/models/integrations/transaction').IntegrationTransactionAttributes
+): UnifiedTypes.UnifiedSwap {
+  return {
+    id: transaction.providerTransactionId,
+    requestId: transaction.reference || transaction.providerTransactionId,
+    provider: transaction.provider,
+    status: transaction.status,
+    source: {
+      currency: transaction.sourceCurrency || transaction.currency,
+      amount: transaction.sourceAmount || transaction.amount,
+      chain: transaction.providerData?.sourceChain || transaction.walletDetails?.chain,
+      userId: transaction.providerData?.sourceUserId
+    },
+    destination: {
+      currency: transaction.destinationCurrency || '',
+      amount: transaction.destinationAmount,
+      chain: transaction.providerData?.destinationChain,
+      userId: transaction.providerData?.destinationUserId,
+      walletAddress: transaction.providerData?.destinationWalletAddress || transaction.walletDetails?.walletAddress,
+      externalWalletId: transaction.providerData?.externalWalletId
+    },
+    quoteInformation: transaction.providerData?.quoteInformation,
+    fees: transaction.providerData?.billingInformation?.fees,
+    error: transaction.providerData?.error,
+    errorDetails: transaction.providerData?.errorDetails,
+    createdAt: transaction.createdAt?.toISOString() || new Date().toISOString(),
+    updatedAt: transaction.updatedAt?.toISOString() || new Date().toISOString(),
+    completedAt: transaction.completedAt?.toISOString()
+  };
+}
+
+// ==================== PAYOUT / OFFRAMP MAPPERS ====================
+
+/**
+ * Map unified payout input to HiFi Bridge offramp request
+ */
+export function mapToHifiBridgeOfframp(data: UnifiedTypes.CreatePayoutInput): HifiBridgeInterfaces.CreateOfframpRequestData {
+  return {
+    requestId: data.requestId || `offramp-${Date.now()}`,
+    purposeOfPayment: data.purposeOfPayment || data.purpose,
+    supportingDocumentType: data.supportingDocumentType,
+    supportingDocumentUrl: data.supportingDocumentUrl,
+    description: data.description,
+    source: {
+      amount: data.source?.amount || data.amount,
+      currency: (data.source?.currency || data.sourceCurrency || 'usdc') as any,
+      chain: (data.source?.chain || 'POLYGON') as any,
+      userId: data.source?.userId,
+      externalWalletId: data.source?.externalWalletId
+    },
+    destination: {
+      amount: data.destination?.amount || data.amount,
+      currency: data.destination?.currency || data.destinationCurrency || 'usd',
+      accountId: data.destination?.accountId || data.destinationId,
+      userId: data.destination?.userId!,
+      sameDayAch: data.sameDayAch || data.destination?.sameDayAch,
+      achReference: data.achReference || data.destination?.achReference,
+      sepaReference: data.sepaReference || data.destination?.sepaReference,
+      wireMessage: data.wireMessage || data.destination?.wireMessage,
+      paymentReference: data.paymentReference || data.destination?.paymentReference,
+      swiftReference: data.swiftReference || data.destination?.swiftReference,
+      swiftCharges: (data.swiftCharges || data.destination?.swiftCharges) as any
+    },
+    developerFee: data.developerFee
+  };
+}
+
+/**
+ * Map HiFi Bridge offramp response to unified payout
+ */
+export function mapHifiBridgeOfframpToUnified(offramp: HifiBridgeInterfaces.OfframpRecordObject): UnifiedTypes.UnifiedPayout {
+  const details = offramp.transferDetails;
+
+  return {
+    id: details.id,
+    provider: IntegrationProvider.HifiBridge,
+    requestId: details.requestId,
+    transferType: offramp.transferType,
+
+    // Amounts
+    amount: details.destination.amount,
+    sourceAmount: details.source.amount,
+    destinationAmount: details.destination.amount,
+    sourceCurrency: details.source.currency,
+    destinationCurrency: details.destination.currency,
+    currency: details.destination.currency,
+
+    // Status
+    status: mapHifiBridgeOfframpStatus(details.status),
+    failedReason: details.failedReason || undefined,
+
+    // Source
+    source: {
+      userId: details.source.userId,
+      chain: details.source.chain,
+      currency: details.source.currency,
+      amount: details.source.amount,
+      walletAddress: details.source.walletAddress,
+      user: details.source.user
+    },
+
+    // Destination
+    destination: {
+      userId: details.destination.userId,
+      accountId: details.destination.accountId,
+      amount: details.destination.amount,
+      currency: details.destination.currency,
+      user: details.destination.user,
+      wireMessage: details.destination.wireMessage,
+      achReference: details.destination.achReference,
+      paymentReference: details.destination.paymentReference
+    },
+
+    // Quote information
+    quoteInformation: details.quoteInformation
+      ? {
+          sendGross: details.quoteInformation.sendGross,
+          sendNet: details.quoteInformation.sendNet,
+          receiveGross: details.quoteInformation.receiveGross,
+          receiveNet: details.quoteInformation.receiveNet,
+          rate: details.quoteInformation.rate,
+          expiresAt: details.quoteInformation.expiresAt
+        }
+      : undefined,
+
+    // Receipt
+    receipt: {
+      transactionHash: details.receipt.transactionHash || undefined,
+      paymentTracking: {
+        fedBatchId: details.receipt.paymentTracking?.fedBatchId,
+        imad: details.receipt.paymentTracking?.imad,
+        omad: details.receipt.paymentTracking?.omad,
+        traceNumber: details.receipt.paymentTracking?.traceNumber,
+        paymentRail: details.receipt.paymentTracking?.paymentRail
+      }
+    },
+
+    // Fees
+    fees: details.developerFee?.fees?.map((fee) => ({
+      type: fee.type,
+      value: fee.value,
+      amount: parseFloat(fee.amount),
+      currency: details.source.currency
+    })),
+
+    raw: offramp,
+    createdAt: details.createdAt,
+    updatedAt: details.updatedAt,
+    completedAt: details.status === 'COMPLETED' ? details.updatedAt : undefined,
+    failedAt: details.status.includes('FAILED') ? details.updatedAt : undefined
+  };
+}
+
+/**
+ * Map HiFi Bridge offramp status to unified payout status
+ */
+function mapHifiBridgeOfframpStatus(status: string): UnifiedTypes.PayoutStatus {
+  const statusMap: Record<string, UnifiedTypes.PayoutStatus> = {
+    NOT_INITIATED: UnifiedTypes.PayoutStatus.Pending,
+    CREATED: UnifiedTypes.PayoutStatus.Pending,
+    OPEN_QUOTE: UnifiedTypes.PayoutStatus.Pending,
+    CRYPTO_INITIATED: UnifiedTypes.PayoutStatus.Processing,
+    AWAITING_FUNDS: UnifiedTypes.PayoutStatus.AwaitingFunds,
+    CRYPTO_PENDING: UnifiedTypes.PayoutStatus.Processing,
+    CRYPTO_PROCESSED: UnifiedTypes.PayoutStatus.Processing,
+    FIAT_INITIATED: UnifiedTypes.PayoutStatus.Processing,
+    FIAT_PENDING: UnifiedTypes.PayoutStatus.Processing,
+    COMPLETED: UnifiedTypes.PayoutStatus.Completed,
+    FIAT_FAILED: UnifiedTypes.PayoutStatus.Failed,
+    CRYPTO_RETURNED: UnifiedTypes.PayoutStatus.Failed,
+    CRYPTO_FAILED: UnifiedTypes.PayoutStatus.Failed,
+    QUOTE_FAILED: UnifiedTypes.PayoutStatus.Failed,
+    IN_REVIEW: UnifiedTypes.PayoutStatus.InReview
+  };
+
+  return statusMap[status] || UnifiedTypes.PayoutStatus.Pending;
+}
+
+/**
+ * Map HiFi Bridge offramp rate to unified rate
+ */
+export function mapHifiBridgeOfframpRateToUnified(
+  rate: HifiBridgeInterfaces.OfframpConversionRateObject
+): UnifiedTypes.UnifiedOfframpRate {
+  return {
+    provider: IntegrationProvider.HifiBridge,
+    fromCurrency: rate.fromCurrency,
+    toCurrency: rate.toCurrency,
+    conversionRate: rate.conversionRate,
+    rate: parseFloat(rate.conversionRate),
+    conversionRates: rate.conversionRates,
+    timestamp: new Date().toISOString()
+  };
+}
+
+/**
+ * Map HiFi Bridge offramp to database transaction
+ */
+export function mapHifiBridgeOfframpToDatabaseTransaction(
+  offramp: HifiBridgeInterfaces.OfframpRecordObject,
+  workspaceId: Types.ObjectId,
+  integrationUserId: Types.ObjectId
+): Partial<import('../../database/models/integrations/transaction').IntegrationTransactionAttributes> {
+  const details = offramp.transferDetails;
+
+  return {
+    workspaceId,
+    integrationUserId,
+    provider: IntegrationProvider.HifiBridge,
+    providerTransactionId: details.id,
+    transactionType: IntegrationTransactionType.Debit,
+    transactionCategory: IntegrationTransactionCategory.Payout,
+    transactionMethod: IntegrationTransactionMethod.BankTransfer,
+    status: mapHifiBridgeOfframpStatusToIntegration(details.status),
+
+    amount: details.destination.amount,
+    currency: details.destination.currency,
+    sourceAmount: details.source.amount,
+    sourceCurrency: details.source.currency,
+    destinationAmount: details.destination.amount,
+    destinationCurrency: details.destination.currency,
+
+    fee: details.developerFee?.fees?.reduce((sum, fee) => sum + parseFloat(fee.amount), 0),
+
+    reference: details.requestId,
+    description: `Offramp from ${details.source.currency} to ${details.destination.currency}`,
+
+    payoutDestinationId: details.destination.accountId,
+
+    walletDetails: {
+      chain: details.source.chain,
+      walletAddress: details.source.walletAddress,
+      transactionHash: details.receipt.transactionHash || undefined
+    },
+
+    exchangeRate: parseFloat(details.quoteInformation?.rate || '0'),
+
+    providerData: {
+      transferType: offramp.transferType,
+      requestId: details.requestId,
+      quoteInformation: details.quoteInformation,
+      receipt: details.receipt,
+      source: details.source,
+      destination: details.destination,
+      developerFee: details.developerFee
+    },
+
+    raw: offramp,
+
+    initiatedAt: new Date(details.createdAt),
+    completedAt: details.status === 'COMPLETED' ? new Date(details.updatedAt) : undefined,
+    failedAt: details.status.includes('FAILED') ? new Date(details.updatedAt) : undefined
+  };
+}
+
+function mapHifiBridgeOfframpStatusToIntegration(status: string): IntegrationTransactionStatus {
+  const statusMap: Record<string, IntegrationTransactionStatus> = {
+    NOT_INITIATED: IntegrationTransactionStatus.Pending,
+    CREATED: IntegrationTransactionStatus.Pending,
+    OPEN_QUOTE: IntegrationTransactionStatus.Pending,
+    CRYPTO_INITIATED: IntegrationTransactionStatus.Processing,
+    AWAITING_FUNDS: IntegrationTransactionStatus.Pending,
+    CRYPTO_PENDING: IntegrationTransactionStatus.Processing,
+    CRYPTO_PROCESSED: IntegrationTransactionStatus.Processing,
+    FIAT_INITIATED: IntegrationTransactionStatus.Processing,
+    FIAT_PENDING: IntegrationTransactionStatus.Processing,
+    COMPLETED: IntegrationTransactionStatus.Completed,
+    FIAT_FAILED: IntegrationTransactionStatus.Failed,
+    CRYPTO_RETURNED: IntegrationTransactionStatus.Failed,
+    CRYPTO_FAILED: IntegrationTransactionStatus.Failed,
+    QUOTE_FAILED: IntegrationTransactionStatus.Failed,
+    IN_REVIEW: IntegrationTransactionStatus.Processing
+  };
+
+  return statusMap[status] || IntegrationTransactionStatus.Pending;
 }

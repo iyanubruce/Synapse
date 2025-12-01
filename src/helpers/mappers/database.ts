@@ -1,4 +1,9 @@
-import { IntegrationAccountType, IntegrationKycStatus, IntegrationProvider } from '../../constants/integrations';
+import {
+  IntegrationAccountType,
+  IntegrationKycStatus,
+  IntegrationProvider,
+  IntegrationTransactionCategory
+} from '../../constants/integrations';
 import { IntegrationUserAttributes } from '../../database/models/integrations/user';
 import { IntegrationKycAttributes } from '../../database/models/integrations/kyc';
 import { IntegrationKycDocumentAttributes } from '../../database/models/integrations/kyc-document';
@@ -1153,4 +1158,199 @@ export function mapDatabaseCardToUnified(card: any): UnifiedTypes.UnifiedCard {
     createdAt: card.createdAt?.toISOString() || card.providerData?.createdAt || new Date().toISOString(),
     updatedAt: card.updatedAt?.toISOString() || card.providerData?.updatedAt
   };
+}
+
+// ==================== PAYOUT MAPPERS ====================
+
+/**
+ * Map database payout destination to unified
+ */
+export function mapDatabasePayoutDestinationToUnified(
+  destination: import('../../database/models/integrations/payout-destination').IntegrationPayoutDestinationAttributes
+): UnifiedTypes.UnifiedPayoutDestination {
+  return {
+    id: destination._id.toString(),
+    provider: destination.provider,
+    workspaceId: destination.workspaceId.toString(),
+    integrationUserId: destination.integrationUserId.toString(),
+
+    label: destination.label || '',
+    type: destination.destinationType as unknown as UnifiedTypes.PayoutDestinationType,
+    beneficiaryName: destination.beneficiaryName,
+    beneficiaryEmail: destination.beneficiaryEmail,
+    beneficiaryPhone: destination.beneficiaryPhone,
+    beneficiaryType: destination.beneficiaryType,
+
+    bankName: destination.bankName,
+    bankCode: destination.bankCode,
+    accountNumber: destination.accountNumber,
+    accountName: destination.accountName,
+    routingNumber: destination.routingNumber,
+    swiftCode: destination.swiftCode,
+    iban: destination.iban,
+
+    walletAddress: destination.walletAddress,
+    walletType: destination.walletType,
+    chain: destination.chain,
+
+    country: destination.country,
+    currency: destination.currency,
+
+    status: destination.status,
+    verificationStatus: destination.verificationStatus,
+    isVerified: destination.isVerified,
+    isActive: destination.isActive,
+    isDeleted: destination.isDeleted,
+    isPrimary: destination.isPrimary,
+
+    reference: destination.reference,
+    notes: destination.notes,
+    lastUsedAt: destination.lastUsedAt?.toISOString(),
+
+    raw: destination.raw,
+    createdAt: destination.createdAt?.toISOString() || new Date().toISOString(),
+    updatedAt: destination.updatedAt?.toISOString() || new Date().toISOString()
+  };
+}
+
+/**
+ * Map database transaction to unified payout (for payout transactions)
+ */
+export function mapDatabaseTransactionToUnifiedPayout(
+  transaction: import('../../database/models/integrations/transaction').IntegrationTransactionAttributes
+): UnifiedTypes.UnifiedPayout {
+  return {
+    id: transaction.providerTransactionId,
+    provider: transaction.provider,
+    workspaceId: transaction.workspaceId.toString(),
+    integrationUserId: transaction.integrationUserId?.toString(),
+
+    destinationId: transaction.payoutDestinationId,
+    type: transaction.transactionMethod,
+
+    amount: transaction.amount,
+    currency: transaction.currency,
+    sourceAmount: transaction.sourceAmount,
+    sourceCurrency: transaction.sourceCurrency,
+    destinationAmount: transaction.destinationAmount,
+    destinationCurrency: transaction.destinationCurrency,
+
+    fee: transaction.fee,
+    status: mapIntegrationTransactionStatusToPayoutStatus(transaction.status),
+
+    reference: transaction.reference,
+    description: transaction.description,
+
+    exchangeRate: transaction.exchangeRate,
+
+    transactionId: transaction._id.toString(),
+
+    raw: transaction.raw,
+    createdAt: transaction.createdAt?.toISOString() || new Date().toISOString(),
+    updatedAt: transaction.updatedAt?.toISOString() || new Date().toISOString(),
+    initiatedAt: transaction.initiatedAt?.toISOString(),
+    completedAt: transaction.completedAt?.toISOString(),
+    failedAt: transaction.failedAt?.toISOString()
+  };
+}
+
+function mapIntegrationTransactionStatusToPayoutStatus(status: string): UnifiedTypes.PayoutStatus {
+  const statusMap: Record<string, UnifiedTypes.PayoutStatus> = {
+    pending: UnifiedTypes.PayoutStatus.Pending,
+    processing: UnifiedTypes.PayoutStatus.Processing,
+    completed: UnifiedTypes.PayoutStatus.Completed,
+    success: UnifiedTypes.PayoutStatus.Completed,
+    failed: UnifiedTypes.PayoutStatus.Failed,
+    cancelled: UnifiedTypes.PayoutStatus.Cancelled
+  };
+
+  return statusMap[status.toLowerCase()] || UnifiedTypes.PayoutStatus.Pending;
+}
+
+/**
+ * Build payout destination filter for database queries
+ */
+export function buildPayoutDestinationFilter(
+  workspaceId: string,
+  provider: IntegrationProvider,
+  filters?: {
+    userId?: string;
+    type?: string;
+    status?: string;
+    country?: string;
+    currency?: string;
+    isActive?: boolean;
+  }
+): any {
+  const filter: any = {
+    workspaceId: new Types.ObjectId(workspaceId),
+    provider,
+    isDeleted: false
+  };
+
+  if (filters) {
+    if (filters.userId) {
+      filter.integrationUserId = new Types.ObjectId(filters.userId);
+    }
+    if (filters.type) {
+      filter.destinationType = filters.type;
+    }
+    if (filters.status) {
+      filter.status = filters.status;
+    }
+    if (filters.country) {
+      filter.country = filters.country;
+    }
+    if (filters.currency) {
+      filter.currency = filters.currency;
+    }
+    if (filters.isActive !== undefined) {
+      filter.isActive = filters.isActive;
+    }
+  }
+
+  return filter;
+}
+
+/**
+ * Build payout filter for database queries
+ */
+export function buildPayoutFilter(
+  workspaceId: string,
+  provider: IntegrationProvider,
+  data?: UnifiedTypes.ListPayoutsRequestData
+): any {
+  const filter: any = {
+    workspaceId: new Types.ObjectId(workspaceId),
+    provider,
+    category: IntegrationTransactionCategory.Payout,
+    isDeleted: false
+  };
+
+  if (data) {
+    if (data.userId) {
+      filter.integrationUserId = new Types.ObjectId(data.userId);
+    }
+    if (data.status) {
+      filter.status = data.status;
+    }
+    if (data.destinationId) {
+      filter.payoutDestinationId = data.destinationId;
+    }
+    if (data.type) {
+      filter.method = data.type;
+    }
+
+    // Date filters
+    if (data.from || data.createdAfter) {
+      filter.createdAt = filter.createdAt || {};
+      filter.createdAt.$gte = new Date(data.from || data.createdAfter!);
+    }
+    if (data.to || data.createdBefore) {
+      filter.createdAt = filter.createdAt || {};
+      filter.createdAt.$lte = new Date(data.to || data.createdBefore!);
+    }
+  }
+
+  return filter;
 }

@@ -84,6 +84,9 @@ export enum IntegrationTransactionCategory {
   Topup = 'topup',
   Refund = 'refund',
   Swap = 'swap',
+  BridgingRequest = 'bridging_request',
+  CryptoTransfer = 'crypto_transfer',
+  BatchCryptoTransfer = 'batch_crypto_transfer',
   Collection = 'collection',
   Fee = 'fee',
   Other = 'other'

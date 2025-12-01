@@ -14,7 +14,9 @@ import {
   IntegrationProvider,
   IntegrationAccountStatusDetailed,
   IntegrationCardStatus,
-  IntegrationUserType
+  IntegrationUserType,
+  IntegrationTransactionCategory,
+  IntegrationTransactionType
 } from '../constants/integrations';
 import * as HifiBridgeInterfaces from '../interfaces/hifi-bridge';
 import * as GraphInterfaces from '../interfaces/graph';
@@ -28,6 +30,13 @@ import * as UboRepo from '../database/repositories/integrations/beneficial-owner
 import * as IntegrationAccountRepo from '../database/repositories/integrations/account';
 import * as IntegrationTransactionRepo from '../database/repositories/integrations/transaction';
 import * as IntegrationCardRepo from '../database/repositories/integrations/card';
+import * as IntegrationPayoutDestinationRepo from '../database/repositories/integrations/payout-destination';
+import {
+  IntegrationPayoutDestinationStatus,
+  IntegrationPayoutDestinationType,
+  IntegrationTransactionStatus,
+  IntegrationTransactionMethod
+} from '../constants/integrations';
 import { map } from 'zod';
 interface IProviderAdapter {
   createUser(
@@ -157,9 +166,87 @@ interface IProviderAdapter {
   ): Promise<UnifiedTypes.UnifiedCardUser>;
   listCardUsers(workspaceId: string): Promise<UnifiedTypes.UnifiedCardUser[]>;
   getCardUser(workspaceId: string, cardUserId: string): Promise<UnifiedTypes.UnifiedCardUser>;
-  addTransaction(data: any): Promise<UnifiedTypes.UnifiedTransaction>;
-  getTransaction(transactionId: string): Promise<UnifiedTypes.UnifiedTransaction>;
-  listTransactions(filters?: any): Promise<UnifiedTypes.UnifiedTransaction[]>;
+
+  // WALLETS & DEPOSITS
+  retrieveWalletBalance(
+    workspaceId: string,
+    userId: string,
+    chain?: string,
+    currency?: string
+  ): Promise<UnifiedTypes.UnifiedWalletBalance>;
+  listExternalWallets(
+    workspaceId: string,
+    userId: string,
+    filters?: UnifiedTypes.ListExternalWalletsRequestData
+  ): Promise<UnifiedTypes.UnifiedExternalWallet[]>;
+  retrieveExternalWallet(
+    workspaceId: string,
+    userId: string,
+    externalWalletId: string
+  ): Promise<UnifiedTypes.UnifiedExternalWallet>;
+  addWallets(workspaceId: string, userId: string, chains: string[]): Promise<UnifiedTypes.UnifiedUser>;
+  createExternalWallet(
+    workspaceId: string,
+    userId: string,
+    data: { address: string; chain: string; name: string; referenceId: string }
+  ): Promise<UnifiedTypes.UnifiedExternalWallet>;
+  listWalletDeposits(
+    workspaceId: string,
+    userId: string,
+    filters: UnifiedTypes.ListWalletDepositsRequestData
+  ): Promise<UnifiedTypes.UnifiedWalletDeposit[]>;
+  retrieveWalletDeposit(workspaceId: string, userId: string, depositId: string): Promise<UnifiedTypes.UnifiedWalletDeposit>;
+
+  // Graph Wallet Accounts
+  listWalletAccounts(
+    workspaceId: string,
+    filters?: UnifiedTypes.ListWalletAccountsRequestData
+  ): Promise<UnifiedTypes.UnifiedWalletAccount[]>;
+  fetchWalletAccount(workspaceId: string, accountId: string): Promise<UnifiedTypes.UnifiedWalletAccount>;
+  fetchDeposit(workspaceId: string, depositId: string): Promise<UnifiedTypes.UnifiedDeposit>;
+  listDeposits(workspaceId: string, filters?: UnifiedTypes.ListDepositsRequestData): Promise<UnifiedTypes.UnifiedDeposit[]>;
+  mockDeposit(workspaceId: string, data: UnifiedTypes.MockDepositInput): Promise<string>;
+
+  // Brail Wallets & Collections
+  getWallets(workspaceId: string): Promise<any>;
+  initializeCollection(workspaceId: string, data: BrailInterfaces.InitializeCollectionRequestData): Promise<any>;
+
+  // Transactions
+  getAllTransactions(
+    workspaceId: string,
+    filters?: UnifiedTypes.ListTransactionsRequestData
+  ): Promise<UnifiedTypes.UnifiedTransaction[]>;
+  getTransaction(workspaceId: string, transactionId: string): Promise<UnifiedTypes.UnifiedTransaction>;
+
+  // Crypto Transfers (HiFi Bridge specific)
+  createCryptoTransfer(
+    workspaceId: string,
+    data: UnifiedTypes.CreateCryptoTransferInput
+  ): Promise<UnifiedTypes.UnifiedTransaction>;
+  createBatchCryptoTransfer(
+    workspaceId: string,
+    data: UnifiedTypes.CreateBatchCryptoTransferInput
+  ): Promise<UnifiedTypes.UnifiedTransaction>;
+
+  // Bridging Requests (HiFi Bridge specific)
+  listBridgingRequests(
+    workspaceId: string,
+    filters?: UnifiedTypes.ListBridgingRequestsRequestData
+  ): Promise<UnifiedTypes.UnifiedBridgingRequest[]>;
+  retrieveBridgingRequest(workspaceId: string, transferId: string): Promise<UnifiedTypes.UnifiedBridgingRequest>;
+  createBridgingRequest(
+    workspaceId: string,
+    data: UnifiedTypes.CreateBridgingRequestInput
+  ): Promise<UnifiedTypes.UnifiedBridgingRequest>;
+  acceptBridgingRequest(workspaceId: string, transferId: string): Promise<UnifiedTypes.UnifiedBridgingRequest>;
+
+  // Swaps
+  listSwaps(workspaceId: string, filters?: UnifiedTypes.ListSwapsRequestData): Promise<UnifiedTypes.UnifiedSwap[]>;
+  retrieveSwap(workspaceId: string, swapId: string): Promise<UnifiedTypes.UnifiedSwap>;
+  createSwap(workspaceId: string, data: UnifiedTypes.CreateSwapInput): Promise<UnifiedTypes.UnifiedSwap>;
+  acceptSwap(workspaceId: string, swapId: string): Promise<UnifiedTypes.UnifiedSwap>;
+  initializeSwap(workspaceId: string, data: UnifiedTypes.InitializeSwapInput): Promise<UnifiedTypes.UnifiedSwap>;
+  finalizeSwap(workspaceId: string, swapId: string): Promise<UnifiedTypes.UnifiedSwap>;
 
   addBeneficiary(data: any): Promise<UnifiedTypes.UnifiedBeneficiary>;
   getBeneficiary(beneficiaryId: string): Promise<UnifiedTypes.UnifiedBeneficiary>;
@@ -171,7 +258,7 @@ interface IProviderAdapter {
 }
 
 // HifiBridge Adapter
-class HifiBridgeAdapter implements IProviderAdapter {
+export class HifiBridgeAdapter implements IProviderAdapter {
   private hifiBridge: HifiBridgeIntegration;
 
   constructor() {
@@ -811,26 +898,759 @@ class HifiBridgeAdapter implements IProviderAdapter {
     throw new Error('HifiBridge does not support virtual card users');
   }
 
-  async addTransaction(data: any): Promise<UnifiedTypes.UnifiedTransaction> {
-    throw new Error('HifiBridge does not support adding transactions');
+  async retrieveWalletBalance(
+    workspaceId: string,
+    userId: string,
+    chain?: string,
+    currency?: string
+  ): Promise<UnifiedTypes.UnifiedWalletBalance> {
+    const existingUser = await IntegrationUserRepo.getIntegrationUserById(new Types.ObjectId(userId));
+    if (
+      !existingUser ||
+      existingUser.workspaceId.toString() !== workspaceId ||
+      existingUser.provider !== IntegrationProvider.HifiBridge
+    ) {
+      throw new Error(`User ${userId} not found`);
+    }
+
+    if (!chain || !currency) {
+      throw new Error('Chain and currency parameters are required for HifiBridge');
+    }
+
+    const response = await this.hifiBridge.HifiBridgeRequests.retrieveWalletBalance(
+      existingUser.providerUserId,
+      chain as any,
+      currency as any
+    );
+
+    return {
+      userId: userId,
+      chain: chain,
+      currency: currency,
+      balance: response.balance,
+      displayBalance: response.displayBalance,
+      tokenInfo: response.tokenInfo
+        ? {
+            tokenAddress: response.tokenInfo.tokenAddress,
+            standard: response.tokenInfo.standard,
+            name: response.tokenInfo.name,
+            symbol: response.tokenInfo.symbol,
+            decimals: response.tokenInfo.decimals
+          }
+        : undefined,
+      provider: 'hifibridge',
+      retrievedAt: new Date().toISOString(),
+      raw: response
+    };
   }
 
-  async getTransaction(transactionId: string): Promise<UnifiedTypes.UnifiedTransaction> {
-    return { id: transactionId } as UnifiedTypes.UnifiedTransaction;
+  async listExternalWallets(
+    workspaceId: string,
+    userId: string,
+    filters?: UnifiedTypes.ListExternalWalletsRequestData
+  ): Promise<UnifiedTypes.UnifiedExternalWallet[]> {
+    const existingUser = await IntegrationUserRepo.getIntegrationUserById(new Types.ObjectId(userId));
+    if (
+      !existingUser ||
+      existingUser.workspaceId.toString() !== workspaceId ||
+      existingUser.provider !== IntegrationProvider.HifiBridge
+    ) {
+      throw new Error(`User ${userId} not found`);
+    }
+
+    const requestData: HifiBridgeInterfaces.ListExternalWalletsRequestData = {
+      createdBefore: filters?.createdBefore,
+      limit: filters?.limit?.toString()
+    };
+
+    const response = await this.hifiBridge.HifiBridgeRequests.listExternalWallets(existingUser.providerUserId, requestData);
+
+    return response.externalWallets.map((wallet) => ({
+      id: wallet.id,
+      userId: userId,
+      provider: 'hifibridge' as UnifiedTypes.ProviderTypeString,
+      chain: wallet.chain,
+      address: wallet.address,
+      name: wallet.name,
+      referenceId: wallet.referenceId,
+      active: wallet.active,
+      createdAt: wallet.createdAt,
+      updatedAt: wallet.updatedAt,
+      raw: wallet
+    }));
   }
 
-  async listTransactions(filters?: any): Promise<UnifiedTypes.UnifiedTransaction[]> {
-    return [];
+  async retrieveExternalWallet(
+    workspaceId: string,
+    userId: string,
+    externalWalletId: string
+  ): Promise<UnifiedTypes.UnifiedExternalWallet> {
+    const existingUser = await IntegrationUserRepo.getIntegrationUserById(new Types.ObjectId(userId));
+    if (
+      !existingUser ||
+      existingUser.workspaceId.toString() !== workspaceId ||
+      existingUser.provider !== IntegrationProvider.HifiBridge
+    ) {
+      throw new Error(`User ${userId} not found`);
+    }
+
+    const response = await this.hifiBridge.HifiBridgeRequests.retrieveExternalWallet(
+      existingUser.providerUserId,
+      externalWalletId
+    );
+
+    return {
+      id: response.id,
+      userId: userId,
+      provider: 'hifibridge' as UnifiedTypes.ProviderTypeString,
+      chain: response.chain,
+      address: response.address,
+      name: response.name,
+      referenceId: response.referenceId,
+      active: response.active,
+      createdAt: response.createdAt,
+      updatedAt: response.updatedAt,
+      raw: response
+    };
+  }
+
+  async addWallets(workspaceId: string, userId: string, chains: string[]): Promise<UnifiedTypes.UnifiedUser> {
+    const existingUser = await IntegrationUserRepo.getIntegrationUserById(new Types.ObjectId(userId));
+    if (
+      !existingUser ||
+      existingUser.workspaceId.toString() !== workspaceId ||
+      existingUser.provider !== IntegrationProvider.HifiBridge
+    ) {
+      throw new Error(`User ${userId} not found`);
+    }
+
+    const requestData: HifiBridgeInterfaces.AddWalletsRequestData = {
+      chains: chains as any
+    };
+
+    const response = await this.hifiBridge.HifiBridgeRequests.addWallets(existingUser.providerUserId, requestData);
+
+    // Update database with new wallet information
+    const updateData: Partial<IntegrationUserAttributes> = {
+      raw: response
+    };
+
+    const updatedUser = await IntegrationUserRepo.updateIntegrationUser(new Types.ObjectId(userId), updateData);
+    if (!updatedUser) {
+      throw new Error('Failed to update user in database');
+    }
+
+    return DatabaseMappers.mapDatabaseUserToUnified(updatedUser);
+  }
+
+  async createExternalWallet(
+    workspaceId: string,
+    userId: string,
+    data: { address: string; chain: string; name: string; referenceId: string }
+  ): Promise<UnifiedTypes.UnifiedExternalWallet> {
+    const existingUser = await IntegrationUserRepo.getIntegrationUserById(new Types.ObjectId(userId));
+    if (
+      !existingUser ||
+      existingUser.workspaceId.toString() !== workspaceId ||
+      existingUser.provider !== IntegrationProvider.HifiBridge
+    ) {
+      throw new Error(`User ${userId} not found`);
+    }
+
+    const requestData: HifiBridgeInterfaces.CreateExternalWalletRequestData = {
+      address: data.address,
+      chain: data.chain as any,
+      name: data.name,
+      referenceId: data.referenceId
+    };
+
+    const response = await this.hifiBridge.HifiBridgeRequests.createExternalWallet(existingUser.providerUserId, requestData);
+
+    return {
+      id: response.id,
+      userId: userId,
+      provider: 'hifibridge' as UnifiedTypes.ProviderTypeString,
+      chain: response.chain,
+      address: response.address,
+      name: response.name,
+      referenceId: response.referenceId,
+      active: response.active,
+      createdAt: response.createdAt,
+      updatedAt: response.updatedAt,
+      raw: response
+    };
+  }
+
+  async listWalletDeposits(
+    workspaceId: string,
+    userId: string,
+    filters: UnifiedTypes.ListWalletDepositsRequestData
+  ): Promise<UnifiedTypes.UnifiedWalletDeposit[]> {
+    const existingUser = await IntegrationUserRepo.getIntegrationUserById(new Types.ObjectId(userId));
+    if (
+      !existingUser ||
+      existingUser.workspaceId.toString() !== workspaceId ||
+      existingUser.provider !== IntegrationProvider.HifiBridge
+    ) {
+      throw new Error(`User ${userId} not found`);
+    }
+
+    const requestData: HifiBridgeInterfaces.ListWalletDepositsRequestData = {
+      chain: filters.chain as any,
+      currency: filters.currency as any,
+      status: filters.status as any,
+      createdAfter: filters.createdAfter,
+      createdBefore: filters.createdBefore,
+      limit: filters.limit?.toString(),
+      minAmount: filters.minAmount
+    };
+
+    const response = await this.hifiBridge.HifiBridgeRequests.listWalletDeposits(existingUser.providerUserId, requestData);
+
+    return response.deposits.map((deposit) => ({
+      id: deposit.id,
+      userId: userId,
+      provider: 'hifibridge' as UnifiedTypes.ProviderTypeString,
+      wallet: {
+        id: deposit.wallet.id,
+        address: deposit.wallet.address,
+        chain: deposit.wallet.chain,
+        walletType: deposit.wallet.walletType
+      },
+      transaction: {
+        transactionHash: deposit.transaction.transactionHash,
+        chain: deposit.transaction.chain,
+        currency: deposit.transaction.currency,
+        status: deposit.transaction.status,
+        sourceAddress: deposit.transaction.sourceAddress,
+        destinationAddress: deposit.transaction.destinationAddress,
+        contractAddress: deposit.transaction.contractAddress,
+        amount: deposit.transaction.amount,
+        unitAmount: deposit.transaction.unitAmount
+      },
+      createdAt: deposit.createdAt,
+      updatedAt: deposit.updatedAt,
+      raw: deposit
+    }));
+  }
+
+  async retrieveWalletDeposit(
+    workspaceId: string,
+    userId: string,
+    depositId: string
+  ): Promise<UnifiedTypes.UnifiedWalletDeposit> {
+    const existingUser = await IntegrationUserRepo.getIntegrationUserById(new Types.ObjectId(userId));
+    if (
+      !existingUser ||
+      existingUser.workspaceId.toString() !== workspaceId ||
+      existingUser.provider !== IntegrationProvider.HifiBridge
+    ) {
+      throw new Error(`User ${userId} not found`);
+    }
+
+    const response = await this.hifiBridge.HifiBridgeRequests.retrieveWalletDeposit(existingUser.providerUserId, depositId);
+
+    return {
+      id: response.id,
+      userId: userId,
+      provider: 'hifibridge' as UnifiedTypes.ProviderTypeString,
+      wallet: {
+        id: response.wallet.id,
+        address: response.wallet.address,
+        chain: response.wallet.chain,
+        walletType: response.wallet.walletType
+      },
+      transaction: {
+        transactionHash: response.transaction.transactionHash,
+        chain: response.transaction.chain,
+        currency: response.transaction.currency,
+        status: response.transaction.status,
+        sourceAddress: response.transaction.sourceAddress,
+        destinationAddress: response.transaction.destinationAddress,
+        contractAddress: response.transaction.contractAddress,
+        amount: response.transaction.amount,
+        unitAmount: response.transaction.unitAmount
+      },
+      createdAt: response.createdAt,
+      updatedAt: response.updatedAt,
+      raw: response
+    };
+  }
+
+  async listWalletAccounts(
+    workspaceId: string,
+    filters?: UnifiedTypes.ListWalletAccountsRequestData
+  ): Promise<UnifiedTypes.UnifiedWalletAccount[]> {
+    throw new Error('HifiBridge does not support Graph wallet accounts');
+  }
+
+  async fetchWalletAccount(workspaceId: string, accountId: string): Promise<UnifiedTypes.UnifiedWalletAccount> {
+    throw new Error('HifiBridge does not support Graph wallet accounts');
+  }
+
+  async fetchDeposit(workspaceId: string, depositId: string): Promise<UnifiedTypes.UnifiedDeposit> {
+    throw new Error('HifiBridge does not support Graph deposits');
+  }
+
+  async listDeposits(
+    workspaceId: string,
+    filters?: UnifiedTypes.ListDepositsRequestData
+  ): Promise<UnifiedTypes.UnifiedDeposit[]> {
+    throw new Error('HifiBridge does not support Graph deposits');
+  }
+
+  async mockDeposit(workspaceId: string, data: UnifiedTypes.MockDepositInput): Promise<string> {
+    throw new Error('HifiBridge does not support Graph mock deposits');
+  }
+
+  async getWallets(workspaceId: string): Promise<any> {
+    throw new Error('HifiBridge does not support Brail wallet endpoints');
+  }
+
+  async initializeCollection(workspaceId: string, data: BrailInterfaces.InitializeCollectionRequestData): Promise<any> {
+    throw new Error('HifiBridge does not support Brail collections');
+  }
+
+  async getAllTransactions(
+    workspaceId: string,
+    filters?: UnifiedTypes.ListTransactionsRequestData
+  ): Promise<UnifiedTypes.UnifiedTransaction[]> {
+    const workspaceObjectId = new Types.ObjectId(workspaceId);
+
+    // Build database filter
+    const dbFilter: any = {
+      workspaceId: workspaceObjectId,
+      provider: IntegrationProvider.HifiBridge
+    };
+
+    // Apply transaction category filter
+    if (filters?.transactionCategory && filters.transactionCategory !== 'all') {
+      dbFilter.category = filters.transactionCategory;
+    }
+
+    // Apply additional filters
+    if (filters?.status) dbFilter.status = filters.status;
+    if (filters?.currency) dbFilter.currency = filters.currency;
+    if (filters?.transactionType) dbFilter.type = filters.transactionType;
+    if (filters?.userId) {
+      // Find the integration user to filter by
+      const integrationUser = await IntegrationUserRepo.getOneIntegrationUser({
+        workspaceId: workspaceObjectId,
+        provider: IntegrationProvider.HifiBridge,
+        providerUserId: filters.userId
+      });
+      if (integrationUser) {
+        dbFilter.userId = integrationUser._id;
+      }
+    }
+
+    // Apply date filters
+    if (filters?.createdAfter || filters?.from) {
+      dbFilter.createdAt = { ...dbFilter.createdAt, $gte: new Date(filters.createdAfter || filters.from!) };
+    }
+    if (filters?.createdBefore || filters?.to) {
+      dbFilter.createdAt = { ...dbFilter.createdAt, $lte: new Date(filters.createdBefore || filters.to!) };
+    }
+
+    // Fetch from database
+    const dbTransactions = await IntegrationTransactionRepo.getAllIntegrationTransactions(dbFilter, {
+      limit: filters?.limit || filters?.perPage || 100,
+      skip: filters?.skip || ((filters?.page || 1) - 1) * (filters?.perPage || 100)
+    });
+
+    // Map to unified format
+    return dbTransactions.map((tx) => HifiBridgeMappers.mapDatabaseTransactionToUnified(tx));
+  }
+
+  async getTransaction(workspaceId: string, transactionId: string): Promise<UnifiedTypes.UnifiedTransaction> {
+    const workspaceObjectId = new Types.ObjectId(workspaceId);
+
+    // Fetch directly from database
+    const dbTransaction = await IntegrationTransactionRepo.getIntegrationTransactionByProvider(
+      workspaceObjectId,
+      IntegrationProvider.HifiBridge,
+      transactionId
+    );
+
+    if (!dbTransaction) {
+      throw new Error(`Transaction ${transactionId} not found`);
+    }
+
+    return HifiBridgeMappers.mapDatabaseTransactionToUnified(dbTransaction);
+  }
+
+  async createCryptoTransfer(
+    workspaceId: string,
+    data: UnifiedTypes.CreateCryptoTransferInput
+  ): Promise<UnifiedTypes.UnifiedTransaction> {
+    const workspaceObjectId = new Types.ObjectId(workspaceId);
+
+    const requestData: HifiBridgeInterfaces.CreateCryptoTransferRequestData = {
+      requestId: data.requestId,
+      currency: data.currency as HifiBridgeInterfaces.HifiBridgeCurrency,
+      amount: data.amount,
+      chain: data.chain as HifiBridgeInterfaces.HifiBridgeChain,
+      source: data.source,
+      destination: data.destination,
+      fee: data.fee ? { type: data.fee.type as HifiBridgeInterfaces.HifiBridgeFeeType, value: data.fee.value } : undefined,
+      requireApproval: data.requireApproval
+    };
+
+    const response = await this.hifiBridge.HifiBridgeRequests.createCryptoTransfer(requestData);
+    const unifiedTransaction = HifiBridgeMappers.mapHifiBridgeCryptoTransferToUnified(response);
+
+    // Sync to database
+    const providerUserId = response.transferDetails.source.userId;
+    const integrationUser = await IntegrationUserRepo.getOneIntegrationUser({
+      workspaceId: workspaceObjectId,
+      provider: IntegrationProvider.HifiBridge,
+      providerUserId
+    });
+
+    const dbTransactionPayload = HifiBridgeMappers.mapHifiBridgeCryptoTransferToDatabase(
+      response,
+      workspaceObjectId,
+      integrationUser?._id
+    );
+
+    await IntegrationTransactionRepo.createIntegrationTransaction(dbTransactionPayload);
+
+    return unifiedTransaction;
+  }
+
+  async createBatchCryptoTransfer(
+    workspaceId: string,
+    data: UnifiedTypes.CreateBatchCryptoTransferInput
+  ): Promise<UnifiedTypes.UnifiedTransaction> {
+    const workspaceObjectId = new Types.ObjectId(workspaceId);
+
+    const requestData: HifiBridgeInterfaces.CreateBatchCryptoTransferRequestData = {
+      requestId: data.requestId,
+      currency: data.currency as 'usdc',
+      chain: data.chain as 'POLYGON',
+      source: data.source,
+      destination: data.destination,
+      requireApproval: data.requireApproval
+    };
+
+    const response = await this.hifiBridge.HifiBridgeRequests.createBatchCryptoTransfer(requestData);
+    const unifiedTransaction = HifiBridgeMappers.mapHifiBridgeBatchCryptoTransferToUnified(response);
+
+    // Sync to database
+    const providerUserId = response.transferDetails.source.userId;
+    const integrationUser = await IntegrationUserRepo.getOneIntegrationUser({
+      workspaceId: workspaceObjectId,
+      provider: IntegrationProvider.HifiBridge,
+      providerUserId
+    });
+
+    const dbTransactionPayload = HifiBridgeMappers.mapHifiBridgeBatchCryptoTransferToDatabase(
+      response,
+      workspaceObjectId,
+      integrationUser?._id
+    );
+
+    await IntegrationTransactionRepo.createIntegrationTransaction(dbTransactionPayload);
+
+    return unifiedTransaction;
+  }
+
+  // BRIDGING REQUESTS
+  async listBridgingRequests(
+    workspaceId: string,
+    filters?: UnifiedTypes.ListBridgingRequestsRequestData
+  ): Promise<UnifiedTypes.UnifiedBridgingRequest[]> {
+    const query: any = {
+      workspaceId: new Types.ObjectId(workspaceId),
+      provider: IntegrationProvider.HifiBridge,
+      transactionCategory: IntegrationTransactionCategory.BridgingRequest
+    };
+
+    if (filters?.userId) query['providerData.sourceUserId'] = filters.userId;
+    if (filters?.status) query.status = filters.status;
+    if (filters?.currency) query.currency = filters.currency;
+    if (filters?.from || filters?.createdAfter || filters?.to || filters?.createdBefore) {
+      query.createdAt = {};
+      if (filters.from || filters.createdAfter) query.createdAt.$gte = new Date(filters.from || filters.createdAfter!);
+      if (filters.to || filters.createdBefore) query.createdAt.$lte = new Date(filters.to || filters.createdBefore!);
+    }
+
+    const page = filters?.page || 1;
+    const limit = filters?.limit || filters?.perPage || 20;
+    const skip = filters?.skip || (page - 1) * limit;
+
+    const transactions = await IntegrationTransactionRepo.getAllIntegrationTransactions(query, { limit, skip });
+    return transactions.map(HifiBridgeMappers.mapDatabaseBridgingRequestToUnified);
+  }
+
+  async retrieveBridgingRequest(workspaceId: string, transferId: string): Promise<UnifiedTypes.UnifiedBridgingRequest> {
+    const transaction = await IntegrationTransactionRepo.getOneIntegrationTransaction({
+      workspaceId: new Types.ObjectId(workspaceId),
+      provider: IntegrationProvider.HifiBridge,
+      providerTransactionId: transferId,
+      transactionCategory: IntegrationTransactionCategory.BridgingRequest
+    });
+
+    if (!transaction) {
+      throw new Error(`Bridging request ${transferId} not found`);
+    }
+
+    return HifiBridgeMappers.mapDatabaseBridgingRequestToUnified(transaction);
+  }
+
+  async createBridgingRequest(
+    workspaceId: string,
+    data: UnifiedTypes.CreateBridgingRequestInput
+  ): Promise<UnifiedTypes.UnifiedBridgingRequest> {
+    const hifiData: HifiBridgeInterfaces.CreateBridgingRequestRequestData = {
+      requestId: data.requestId,
+      amount: data.amount,
+      source: {
+        userId: data.source.userId,
+        chain: data.source.chain,
+        currency: data.source.currency
+      },
+      destination: {
+        userId: data.destination.userId,
+        walletAddress: data.destination.walletAddress,
+        chain: data.destination.chain,
+        currency: data.destination.currency
+      }
+    };
+
+    const response = await this.hifiBridge.HifiBridgeRequests.createBridgingRequest(hifiData);
+    const unifiedResponse = HifiBridgeMappers.mapHifiBridgeBridgingRequestToUnified(response);
+    const databaseData = HifiBridgeMappers.mapHifiBridgeBridgingRequestToDatabase(response, new Types.ObjectId(workspaceId));
+
+    await IntegrationTransactionRepo.createIntegrationTransaction(databaseData as any);
+    return unifiedResponse;
+  }
+
+  async acceptBridgingRequest(workspaceId: string, transferId: string): Promise<UnifiedTypes.UnifiedBridgingRequest> {
+    const response = await this.hifiBridge.HifiBridgeRequests.acceptBridgingRequest(transferId);
+    const unifiedResponse = HifiBridgeMappers.mapHifiBridgeBridgingRequestToUnified(response);
+    const databaseData = HifiBridgeMappers.mapHifiBridgeBridgingRequestToDatabase(response, new Types.ObjectId(workspaceId));
+
+    const existingTransaction = await IntegrationTransactionRepo.getOneIntegrationTransaction({
+      providerTransactionId: transferId,
+      workspaceId: new Types.ObjectId(workspaceId)
+    });
+
+    if (existingTransaction) {
+      await IntegrationTransactionRepo.updateIntegrationTransaction(existingTransaction._id, databaseData);
+    }
+
+    return unifiedResponse;
+  }
+
+  // SWAPS
+  async listSwaps(workspaceId: string, filters?: UnifiedTypes.ListSwapsRequestData): Promise<UnifiedTypes.UnifiedSwap[]> {
+    const query: any = {
+      workspaceId: new Types.ObjectId(workspaceId),
+      provider: IntegrationProvider.HifiBridge,
+      transactionCategory: IntegrationTransactionCategory.Swap
+    };
+
+    if (filters?.userId) query['providerData.sourceUserId'] = filters.userId;
+    if (filters?.status) query.status = filters.status;
+    if (filters?.sourceCurrency) query.sourceCurrency = filters.sourceCurrency;
+    if (filters?.targetCurrency) query.destinationCurrency = filters.targetCurrency;
+    if (filters?.from || filters?.createdAfter || filters?.to || filters?.createdBefore) {
+      query.createdAt = {};
+      if (filters.from || filters.createdAfter) query.createdAt.$gte = new Date(filters.from || filters.createdAfter!);
+      if (filters.to || filters.createdBefore) query.createdAt.$lte = new Date(filters.to || filters.createdBefore!);
+    }
+
+    const page = filters?.page || 1;
+    const limit = filters?.limit || filters?.perPage || 20;
+    const skip = filters?.skip || (page - 1) * limit;
+
+    const transactions = await IntegrationTransactionRepo.getAllIntegrationTransactions(query, { limit, skip });
+    return transactions.map(HifiBridgeMappers.mapDatabaseSwapToUnified);
+  }
+
+  async retrieveSwap(workspaceId: string, swapId: string): Promise<UnifiedTypes.UnifiedSwap> {
+    const transaction = await IntegrationTransactionRepo.getOneIntegrationTransaction({
+      workspaceId: new Types.ObjectId(workspaceId),
+      provider: IntegrationProvider.HifiBridge,
+      providerTransactionId: swapId,
+      transactionCategory: IntegrationTransactionCategory.Swap
+    });
+
+    if (!transaction) {
+      throw new Error(`Swap ${swapId} not found`);
+    }
+
+    return HifiBridgeMappers.mapDatabaseSwapToUnified(transaction);
+  }
+
+  async createSwap(workspaceId: string, data: UnifiedTypes.CreateSwapInput): Promise<UnifiedTypes.UnifiedSwap> {
+    const hifiData: HifiBridgeInterfaces.CreateSwapRequestData = {
+      requestId: data.requestId,
+      source: {
+        userId: data.source.userId,
+        currency: data.source.currency,
+        amount: data.source.amount?.toString(),
+        chain: data.source.chain
+      },
+      destination: {
+        userId: data.destination.userId,
+        currency: data.destination.currency,
+        chain: data.destination.chain,
+        walletAddress: data.destination.walletAddress,
+        externalWalletId: data.destination.externalWalletId
+      }
+    };
+
+    const response = await this.hifiBridge.HifiBridgeRequests.createSwap(hifiData);
+    const unifiedResponse = HifiBridgeMappers.mapHifiBridgeSwapToUnified(response);
+    const databaseData = HifiBridgeMappers.mapHifiBridgeSwapToDatabase(response, new Types.ObjectId(workspaceId));
+
+    await IntegrationTransactionRepo.createIntegrationTransaction(databaseData as any);
+    return unifiedResponse;
+  }
+
+  async acceptSwap(workspaceId: string, swapId: string): Promise<UnifiedTypes.UnifiedSwap> {
+    const response = await this.hifiBridge.HifiBridgeRequests.acceptSwap(swapId);
+    const unifiedResponse = HifiBridgeMappers.mapHifiBridgeSwapToUnified(response);
+    const databaseData = HifiBridgeMappers.mapHifiBridgeSwapToDatabase(response, new Types.ObjectId(workspaceId));
+
+    const existingTransaction = await IntegrationTransactionRepo.getOneIntegrationTransaction({
+      providerTransactionId: swapId,
+      workspaceId: new Types.ObjectId(workspaceId)
+    });
+
+    if (existingTransaction) {
+      await IntegrationTransactionRepo.updateIntegrationTransaction(existingTransaction._id, databaseData);
+    }
+
+    return unifiedResponse;
+  }
+
+  async initializeSwap(workspaceId: string, data: UnifiedTypes.InitializeSwapInput): Promise<UnifiedTypes.UnifiedSwap> {
+    throw new Error('Method not yet implemented');
+  }
+
+  async finalizeSwap(workspaceId: string, swapId: string): Promise<UnifiedTypes.UnifiedSwap> {
+    throw new Error('Method not yet implemented');
+  }
+
+  // ==================== PAYOUT / OFFRAMP METHODS ====================
+
+  async listOfframps(workspaceId: string, filters?: UnifiedTypes.ListPayoutsRequestData): Promise<UnifiedTypes.UnifiedPayout[]> {
+    const requestData: HifiBridgeInterfaces.ListOfframpsRequestData = {
+      userId: filters?.userId,
+      limit: filters?.limit?.toString() || filters?.perPage?.toString(),
+      createdBefore: filters?.createdBefore || filters?.to,
+      createdAfter: filters?.createdAfter || filters?.from
+    };
+
+    const response = await this.hifiBridge.HifiBridgeRequests.listOfframps(requestData);
+    return response.records.map(HifiBridgeMappers.mapHifiBridgeOfframpToUnified);
+  }
+
+  async retrieveOfframp(workspaceId: string, transferId: string): Promise<UnifiedTypes.UnifiedPayout> {
+    const response = await this.hifiBridge.HifiBridgeRequests.retrieveOfframp(transferId);
+    return HifiBridgeMappers.mapHifiBridgeOfframpToUnified(response);
+  }
+
+  async retrieveOfframpRate(data: UnifiedTypes.RetrieveOfframpRateInput): Promise<UnifiedTypes.UnifiedOfframpRate> {
+    const requestData: HifiBridgeInterfaces.RetrieveOfframpRateRequestData = {
+      fromCurrency: data.fromCurrency as any,
+      toCurrency: data.toCurrency as any
+    };
+
+    const response = await this.hifiBridge.HifiBridgeRequests.retrieveOfframpRate(requestData);
+    return HifiBridgeMappers.mapHifiBridgeOfframpRateToUnified(response);
+  }
+
+  async createOfframp(
+    workspaceId: string,
+    integrationUserId: string,
+    data: UnifiedTypes.CreatePayoutInput
+  ): Promise<UnifiedTypes.UnifiedPayout> {
+    const hifiData = HifiBridgeMappers.mapToHifiBridgeOfframp(data);
+    const response = await this.hifiBridge.HifiBridgeRequests.createOfframp(hifiData);
+    const unifiedResponse = HifiBridgeMappers.mapHifiBridgeOfframpToUnified(response);
+
+    // Save to database
+    const databaseData = HifiBridgeMappers.mapHifiBridgeOfframpToDatabaseTransaction(
+      response,
+      new Types.ObjectId(workspaceId),
+      new Types.ObjectId(integrationUserId)
+    );
+    await IntegrationTransactionRepo.createIntegrationTransaction(databaseData as any);
+
+    return unifiedResponse;
+  }
+
+  async acceptOfframpQuote(workspaceId: string, transferId: string): Promise<UnifiedTypes.UnifiedPayout> {
+    const response = await this.hifiBridge.HifiBridgeRequests.acceptOfframpQuote(transferId);
+    const unifiedResponse = HifiBridgeMappers.mapHifiBridgeOfframpToUnified(response);
+
+    // Update database
+    const existingTransaction = await IntegrationTransactionRepo.getOneIntegrationTransaction({
+      providerTransactionId: transferId,
+      workspaceId: new Types.ObjectId(workspaceId)
+    });
+
+    if (existingTransaction && existingTransaction.integrationUserId) {
+      const databaseData = HifiBridgeMappers.mapHifiBridgeOfframpToDatabaseTransaction(
+        response,
+        new Types.ObjectId(workspaceId),
+        existingTransaction.integrationUserId
+      );
+      await IntegrationTransactionRepo.updateIntegrationTransaction(existingTransaction._id, databaseData);
+    }
+
+    return unifiedResponse;
+  }
+
+  // Payout destination methods (not available in HiFi Bridge - uses accounts)
+  async createPayoutDestination(
+    workspaceId: string,
+    integrationUserId: string,
+    data: UnifiedTypes.CreatePayoutDestinationInput
+  ): Promise<UnifiedTypes.UnifiedPayoutDestination> {
+    throw new Error('HiFi Bridge uses bank accounts directly, not separate payout destinations');
+  }
+
+  async listPayoutDestinations(workspaceId: string, userId?: string): Promise<UnifiedTypes.UnifiedPayoutDestination[]> {
+    throw new Error('HiFi Bridge uses bank accounts directly, not separate payout destinations');
+  }
+
+  async fetchPayoutDestination(workspaceId: string, destinationId: string): Promise<UnifiedTypes.UnifiedPayoutDestination> {
+    throw new Error('HiFi Bridge uses bank accounts directly, not separate payout destinations');
+  }
+
+  async createPayout(
+    workspaceId: string,
+    integrationUserId: string,
+    data: UnifiedTypes.CreatePayoutInput
+  ): Promise<UnifiedTypes.UnifiedPayout> {
+    // For HiFi Bridge, createPayout is the same as createOfframp
+    return this.createOfframp(workspaceId, integrationUserId, data);
+  }
+
+  async fetchPayout(workspaceId: string, payoutId: string): Promise<UnifiedTypes.UnifiedPayout> {
+    return this.retrieveOfframp(workspaceId, payoutId);
+  }
+
+  async listPayouts(workspaceId: string, filters?: UnifiedTypes.ListPayoutsRequestData): Promise<UnifiedTypes.UnifiedPayout[]> {
+    return this.listOfframps(workspaceId, filters);
   }
 
   async addBeneficiary(data: any): Promise<UnifiedTypes.UnifiedBeneficiary> {
     return {
       id: 'ben_' + Date.now(),
+      provider: IntegrationProvider.HifiBridge,
       name: data.name,
       accountNumber: data.accountNumber,
       country: data.country,
       currency: data.currency,
-      status: 'active'
+      status: 'active',
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString()
     };
   }
 
@@ -862,7 +1682,7 @@ class HifiBridgeAdapter implements IProviderAdapter {
   }
 }
 
-class GraphAdapter implements IProviderAdapter {
+export class GraphAdapter implements IProviderAdapter {
   private graph: GraphIntegration;
 
   constructor() {
@@ -1856,7 +2676,184 @@ class GraphAdapter implements IProviderAdapter {
   async getCardUser(workspaceId: string, cardUserId: string): Promise<UnifiedTypes.UnifiedCardUser> {
     throw new Error('Graph does not support retrieving card users');
   }
-  async createAccount(userId: string, data: any): Promise<UnifiedTypes.UnifiedBankAccount> {
+
+  async retrieveWalletBalance(
+    workspaceId: string,
+    userId: string,
+    chain?: string,
+    currency?: string
+  ): Promise<UnifiedTypes.UnifiedWalletBalance> {
+    throw new Error('Graph does not support wallet balance retrieval');
+  }
+
+  async listExternalWallets(
+    workspaceId: string,
+    userId: string,
+    filters?: UnifiedTypes.ListExternalWalletsRequestData
+  ): Promise<UnifiedTypes.UnifiedExternalWallet[]> {
+    throw new Error('Graph does not support external wallets');
+  }
+
+  async retrieveExternalWallet(
+    workspaceId: string,
+    userId: string,
+    externalWalletId: string
+  ): Promise<UnifiedTypes.UnifiedExternalWallet> {
+    throw new Error('Graph does not support external wallets');
+  }
+
+  async addWallets(workspaceId: string, userId: string, chains: string[]): Promise<UnifiedTypes.UnifiedUser> {
+    throw new Error('Graph does not support adding wallets');
+  }
+
+  async createExternalWallet(
+    workspaceId: string,
+    userId: string,
+    data: { address: string; chain: string; name: string; referenceId: string }
+  ): Promise<UnifiedTypes.UnifiedExternalWallet> {
+    throw new Error('Graph does not support creating external wallets');
+  }
+
+  async listWalletDeposits(
+    workspaceId: string,
+    userId: string,
+    filters: UnifiedTypes.ListWalletDepositsRequestData
+  ): Promise<UnifiedTypes.UnifiedWalletDeposit[]> {
+    throw new Error('Graph does not support wallet deposits');
+  }
+
+  async retrieveWalletDeposit(
+    workspaceId: string,
+    userId: string,
+    depositId: string
+  ): Promise<UnifiedTypes.UnifiedWalletDeposit> {
+    throw new Error('Graph does not support HiFi wallet deposits');
+  }
+
+  async listWalletAccounts(
+    workspaceId: string,
+    filters?: UnifiedTypes.ListWalletAccountsRequestData
+  ): Promise<UnifiedTypes.UnifiedWalletAccount[]> {
+    const requestData = GraphMappers.mapToGraphListWalletAccountsRequest(filters);
+    const response = await this.graph.GraphRequests.listWalletAccounts(requestData);
+
+    const walletAccounts: UnifiedTypes.UnifiedWalletAccount[] = [];
+
+    for (const wallet of response.data) {
+      // Find or create integration user by holder_id
+      let integrationUser = await IntegrationUserRepo.getIntegrationUserByProvider(
+        new Types.ObjectId(workspaceId),
+        IntegrationProvider.Graph,
+        wallet.holder_id
+      );
+
+      if (!integrationUser) {
+        continue; // Skip wallets for users not in our system
+      }
+
+      // Check if account already exists in database
+      let existingAccount = await IntegrationAccountRepo.getIntegrationAccountByProvider(
+        new Types.ObjectId(workspaceId),
+        IntegrationProvider.Graph,
+        wallet.id
+      );
+
+      if (!existingAccount) {
+        // Create new account record
+        const accountData = GraphMappers.mapGraphWalletAccountToDatabaseAccount(
+          wallet,
+          new Types.ObjectId(workspaceId),
+          integrationUser._id
+        );
+
+        existingAccount = await IntegrationAccountRepo.createIntegrationAccount(accountData);
+      } else {
+        // Update existing account
+        const accountData = GraphMappers.mapGraphWalletAccountToDatabaseAccount(
+          wallet,
+          new Types.ObjectId(workspaceId),
+          integrationUser._id
+        );
+
+        existingAccount = await IntegrationAccountRepo.updateIntegrationAccount(existingAccount._id, accountData);
+      }
+
+      walletAccounts.push(GraphMappers.mapGraphWalletAccountToUnified(wallet));
+    }
+
+    return walletAccounts;
+  }
+
+  async fetchDeposit(workspaceId: string, depositId: string): Promise<UnifiedTypes.UnifiedDeposit> {
+    const response = await this.graph.GraphRequests.fetchDeposit(depositId);
+    return GraphMappers.mapGraphDepositToUnified(response.data);
+  }
+
+  async listDeposits(
+    workspaceId: string,
+    filters?: UnifiedTypes.ListDepositsRequestData
+  ): Promise<UnifiedTypes.UnifiedDeposit[]> {
+    const requestData = GraphMappers.mapToGraphListDepositsRequest(filters);
+    const response = await this.graph.GraphRequests.listDeposits(requestData);
+
+    return response.data.map((deposit) => GraphMappers.mapGraphDepositToUnified(deposit));
+  }
+
+  async mockDeposit(workspaceId: string, data: UnifiedTypes.MockDepositInput): Promise<string> {
+    const requestData = GraphMappers.mapToGraphMockDepositRequest(data);
+    const response = await this.graph.GraphRequests.mockDeposit(requestData);
+    return response.data;
+  }
+
+  async fetchWalletAccount(workspaceId: string, accountId: string): Promise<UnifiedTypes.UnifiedWalletAccount> {
+    const response = await this.graph.GraphRequests.fetchWalletAccount(accountId);
+
+    // Find or create integration user by holder_id
+    const integrationUser = await IntegrationUserRepo.getIntegrationUserByProvider(
+      new Types.ObjectId(workspaceId),
+      IntegrationProvider.Graph,
+      response.data.holder_id
+    );
+
+    if (integrationUser) {
+      // Check if account already exists in database
+      let existingAccount = await IntegrationAccountRepo.getIntegrationAccountByProvider(
+        new Types.ObjectId(workspaceId),
+        IntegrationProvider.Graph,
+        response.data.id
+      );
+
+      if (!existingAccount) {
+        // Create new account record
+        const accountData = GraphMappers.mapGraphWalletAccountToDatabaseAccount(
+          response.data,
+          new Types.ObjectId(workspaceId),
+          integrationUser._id
+        );
+        await IntegrationAccountRepo.createIntegrationAccount(accountData);
+      } else {
+        // Update existing account
+        const accountData = GraphMappers.mapGraphWalletAccountToDatabaseAccount(
+          response.data,
+          new Types.ObjectId(workspaceId),
+          integrationUser._id
+        );
+        await IntegrationAccountRepo.updateIntegrationAccount(existingAccount._id, accountData);
+      }
+    }
+
+    return GraphMappers.mapGraphWalletAccountToUnified(response.data);
+  }
+
+  async getWallets(workspaceId: string): Promise<any> {
+    throw new Error('Graph does not support Brail wallet endpoints');
+  }
+
+  async initializeCollection(workspaceId: string, data: BrailInterfaces.InitializeCollectionRequestData): Promise<any> {
+    throw new Error('Graph does not support Brail collections');
+  }
+
+  async createAccount(userId: string, data: Record<string, unknown>): Promise<UnifiedTypes.UnifiedBankAccount> {
     return {
       id: 'acc_' + Date.now(),
       provider: 'graph',
@@ -1878,26 +2875,239 @@ class GraphAdapter implements IProviderAdapter {
     // DELETE /bank_account/{account_id}
   }
 
-  async addTransaction(data: any): Promise<UnifiedTypes.UnifiedTransaction> {
-    throw new Error('Method not implemented.');
+  async getAllTransactions(
+    workspaceId: string,
+    filters?: UnifiedTypes.ListTransactionsRequestData
+  ): Promise<UnifiedTypes.UnifiedTransaction[]> {
+    const workspaceObjectId = new Types.ObjectId(workspaceId);
+
+    // Build database filter
+    const dbFilter: any = {
+      workspaceId: workspaceObjectId,
+      provider: IntegrationProvider.Graph
+    };
+
+    // Apply transaction category filter
+    if (filters?.transactionCategory && filters.transactionCategory !== 'all') {
+      dbFilter.category = filters.transactionCategory;
+    }
+
+    // Apply additional filters
+    if (filters?.status) dbFilter.status = filters.status;
+    if (filters?.currency) dbFilter.currency = filters.currency;
+    if (filters?.transactionType) dbFilter.type = filters.transactionType;
+    if (filters?.accountId) dbFilter['accountDetails.accountId'] = filters.accountId;
+    if (filters?.cardId) dbFilter['cardDetails.cardId'] = filters.cardId;
+
+    // Apply date filters
+    if (filters?.createdAfter || filters?.from) {
+      dbFilter.createdAt = { ...dbFilter.createdAt, $gte: new Date(filters.createdAfter || filters.from!) };
+    }
+    if (filters?.createdBefore || filters?.to) {
+      dbFilter.createdAt = { ...dbFilter.createdAt, $lte: new Date(filters.createdBefore || filters.to!) };
+    }
+
+    // Fetch from database
+    const dbTransactions = await IntegrationTransactionRepo.getAllIntegrationTransactions(dbFilter, {
+      limit: filters?.limit || filters?.perPage || 100,
+      skip: filters?.skip || ((filters?.page || 1) - 1) * (filters?.perPage || 100)
+    });
+
+    // Map to unified format
+    return dbTransactions.map((tx) => DatabaseMappers.mapDatabaseTransactionToUnified(tx));
   }
 
-  async getTransaction(transactionId: string): Promise<UnifiedTypes.UnifiedTransaction> {
-    return { id: transactionId } as UnifiedTypes.UnifiedTransaction;
+  async getTransaction(workspaceId: string, transactionId: string): Promise<UnifiedTypes.UnifiedTransaction> {
+    const workspaceObjectId = new Types.ObjectId(workspaceId);
+
+    // Fetch directly from database
+    const dbTransaction = await IntegrationTransactionRepo.getIntegrationTransactionByProvider(
+      workspaceObjectId,
+      IntegrationProvider.Graph,
+      transactionId
+    );
+
+    if (!dbTransaction) {
+      throw new Error(`Transaction ${transactionId} not found`);
+    }
+
+    return DatabaseMappers.mapDatabaseTransactionToUnified(dbTransaction);
   }
 
-  async listTransactions(filters?: any): Promise<UnifiedTypes.UnifiedTransaction[]> {
-    return [];
+  async createCryptoTransfer(
+    workspaceId: string,
+    data: UnifiedTypes.CreateCryptoTransferInput
+  ): Promise<UnifiedTypes.UnifiedTransaction> {
+    throw new Error('Graph does not support crypto transfers');
+  }
+
+  async createBatchCryptoTransfer(
+    workspaceId: string,
+    data: UnifiedTypes.CreateBatchCryptoTransferInput
+  ): Promise<UnifiedTypes.UnifiedTransaction> {
+    throw new Error('Graph does not support batch crypto transfers');
+  }
+
+  // BRIDGING REQUESTS
+  async listBridgingRequests(
+    workspaceId: string,
+    filters?: UnifiedTypes.ListBridgingRequestsRequestData
+  ): Promise<UnifiedTypes.UnifiedBridgingRequest[]> {
+    throw new Error('Graph does not support bridging requests');
+  }
+
+  async retrieveBridgingRequest(workspaceId: string, transferId: string): Promise<UnifiedTypes.UnifiedBridgingRequest> {
+    throw new Error('Graph does not support bridging requests');
+  }
+
+  async createBridgingRequest(
+    workspaceId: string,
+    data: UnifiedTypes.CreateBridgingRequestInput
+  ): Promise<UnifiedTypes.UnifiedBridgingRequest> {
+    throw new Error('Graph does not support bridging requests');
+  }
+
+  async acceptBridgingRequest(workspaceId: string, transferId: string): Promise<UnifiedTypes.UnifiedBridgingRequest> {
+    throw new Error('Graph does not support bridging requests');
+  }
+
+  // SWAPS
+  async listSwaps(workspaceId: string, filters?: UnifiedTypes.ListSwapsRequestData): Promise<UnifiedTypes.UnifiedSwap[]> {
+    throw new Error('Graph does not support swaps');
+  }
+
+  async retrieveSwap(workspaceId: string, swapId: string): Promise<UnifiedTypes.UnifiedSwap> {
+    throw new Error('Graph does not support swaps');
+  }
+
+  async createSwap(workspaceId: string, data: UnifiedTypes.CreateSwapInput): Promise<UnifiedTypes.UnifiedSwap> {
+    throw new Error('Graph does not support swaps');
+  }
+
+  async acceptSwap(workspaceId: string, swapId: string): Promise<UnifiedTypes.UnifiedSwap> {
+    throw new Error('Graph does not support swaps');
+  }
+
+  async initializeSwap(workspaceId: string, data: UnifiedTypes.InitializeSwapInput): Promise<UnifiedTypes.UnifiedSwap> {
+    throw new Error('Graph does not support swaps');
+  }
+
+  async finalizeSwap(workspaceId: string, swapId: string): Promise<UnifiedTypes.UnifiedSwap> {
+    throw new Error('Graph does not support swaps');
+  }
+
+  // ==================== PAYOUT METHODS ====================
+
+  async createPayoutDestination(
+    workspaceId: string,
+    integrationUserId: string,
+    data: UnifiedTypes.CreatePayoutDestinationInput
+  ): Promise<UnifiedTypes.UnifiedPayoutDestination> {
+    const graphData = GraphMappers.mapToGraphPayoutDestination(data);
+    const response = await this.graph.GraphRequests.createPayoutDestination(graphData);
+
+    // Fetch the created destination
+    const destinations = await this.graph.GraphRequests.listPayoutDestinations();
+    const createdDestination = destinations.data.find((d: any) => d.label === data.label && d.account_id === data.accountId);
+
+    if (!createdDestination) {
+      throw new Error('Failed to retrieve created payout destination');
+    }
+
+    // Save to database
+    const databaseData = GraphMappers.mapGraphPayoutDestinationToDatabase(
+      createdDestination,
+      new Types.ObjectId(workspaceId),
+      new Types.ObjectId(integrationUserId)
+    );
+    await IntegrationPayoutDestinationRepo.createIntegrationPayoutDestination(databaseData as any);
+
+    return GraphMappers.mapGraphPayoutDestinationToUnified(createdDestination);
+  }
+
+  async fetchPayoutDestination(workspaceId: string, destinationId: string): Promise<UnifiedTypes.UnifiedPayoutDestination> {
+    const response = await this.graph.GraphRequests.fetchPayoutDestination(destinationId);
+    return GraphMappers.mapGraphPayoutDestinationToUnified(response.data);
+  }
+
+  async listPayoutDestinations(workspaceId: string, userId?: string): Promise<UnifiedTypes.UnifiedPayoutDestination[]> {
+    const response = await this.graph.GraphRequests.listPayoutDestinations();
+    return response.data.map(GraphMappers.mapGraphPayoutDestinationToUnified);
+  }
+
+  async createPayout(
+    workspaceId: string,
+    integrationUserId: string,
+    data: UnifiedTypes.CreatePayoutInput
+  ): Promise<UnifiedTypes.UnifiedPayout> {
+    const graphData = GraphMappers.mapToGraphPayout(data);
+    const response = await this.graph.GraphRequests.createPayout(graphData);
+
+    const payout = response.data.payout;
+    const unifiedPayout = GraphMappers.mapGraphPayoutToUnified(payout);
+
+    // Save transaction to database
+    const databaseData = GraphMappers.mapGraphPayoutToDatabaseTransaction(
+      payout,
+      new Types.ObjectId(workspaceId),
+      new Types.ObjectId(integrationUserId)
+    );
+    await IntegrationTransactionRepo.createIntegrationTransaction(databaseData as any);
+
+    return unifiedPayout;
+  }
+
+  async fetchPayout(workspaceId: string, payoutId: string): Promise<UnifiedTypes.UnifiedPayout> {
+    const response = await this.graph.GraphRequests.fetchPayout(payoutId);
+    return GraphMappers.mapGraphPayoutToUnified(response.data);
+  }
+
+  async listPayouts(workspaceId: string, filters?: UnifiedTypes.ListPayoutsRequestData): Promise<UnifiedTypes.UnifiedPayout[]> {
+    const requestData: GraphInterfaces.ListPayoutsRequestData = {
+      page: filters?.page,
+      per_page: filters?.per_page || filters?.perPage
+    };
+
+    const response = await this.graph.GraphRequests.listPayouts(requestData);
+    return response.data.map(GraphMappers.mapGraphPayoutToUnified);
+  }
+
+  // Graph doesn't have offramp endpoints - these delegate to payout methods
+  async listOfframps(workspaceId: string, filters?: UnifiedTypes.ListPayoutsRequestData): Promise<UnifiedTypes.UnifiedPayout[]> {
+    return this.listPayouts(workspaceId, filters);
+  }
+
+  async retrieveOfframp(workspaceId: string, transferId: string): Promise<UnifiedTypes.UnifiedPayout> {
+    return this.fetchPayout(workspaceId, transferId);
+  }
+
+  async retrieveOfframpRate(data: UnifiedTypes.RetrieveOfframpRateInput): Promise<UnifiedTypes.UnifiedOfframpRate> {
+    throw new Error('Graph does not provide separate exchange rate endpoints for payouts');
+  }
+
+  async createOfframp(
+    workspaceId: string,
+    integrationUserId: string,
+    data: UnifiedTypes.CreatePayoutInput
+  ): Promise<UnifiedTypes.UnifiedPayout> {
+    return this.createPayout(workspaceId, integrationUserId, data);
+  }
+
+  async acceptOfframpQuote(workspaceId: string, transferId: string): Promise<UnifiedTypes.UnifiedPayout> {
+    throw new Error('Graph does not use quote acceptance flow for payouts');
   }
 
   async addBeneficiary(data: any): Promise<UnifiedTypes.UnifiedBeneficiary> {
     return {
       id: 'ben_' + Date.now(),
+      provider: IntegrationProvider.Graph,
       name: data.name,
       accountNumber: data.accountNumber,
       country: data.country,
       currency: data.currency,
-      status: 'active'
+      status: 'active',
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString()
     };
   }
 
@@ -1929,7 +3139,7 @@ class GraphAdapter implements IProviderAdapter {
 }
 
 // Brails Adapter
-class BrailsAdapter implements IProviderAdapter {
+export class BrailsAdapter implements IProviderAdapter {
   private brail: BrailIntegration;
 
   constructor() {
@@ -2608,35 +3818,423 @@ class BrailsAdapter implements IProviderAdapter {
     return DatabaseMappers.mapDatabaseUserToUnifiedCardUser(cardUser);
   }
 
-  async addTransaction(data: any): Promise<UnifiedTypes.UnifiedTransaction> {
-    throw new Error('Method not implemented.');
+  async retrieveWalletBalance(
+    workspaceId: string,
+    userId: string,
+    chain?: string,
+    currency?: string
+  ): Promise<UnifiedTypes.UnifiedWalletBalance> {
+    throw new Error('Brails does not support wallet balance retrieval');
   }
 
-  async getTransaction(transactionId: string): Promise<UnifiedTypes.UnifiedTransaction> {
-    return { id: transactionId } as UnifiedTypes.UnifiedTransaction;
+  async listExternalWallets(
+    workspaceId: string,
+    userId: string,
+    filters?: UnifiedTypes.ListExternalWalletsRequestData
+  ): Promise<UnifiedTypes.UnifiedExternalWallet[]> {
+    throw new Error('Brails does not support external wallets');
   }
 
-  async listTransactions(filters?: any): Promise<UnifiedTypes.UnifiedTransaction[]> {
-    return [];
+  async retrieveExternalWallet(
+    workspaceId: string,
+    userId: string,
+    externalWalletId: string
+  ): Promise<UnifiedTypes.UnifiedExternalWallet> {
+    throw new Error('Brails does not support external wallets');
   }
 
-  async addBeneficiary(data: any): Promise<UnifiedTypes.UnifiedBeneficiary> {
-    return {
-      id: 'ben_' + Date.now(),
-      name: data.name,
-      accountNumber: data.accountNumber,
-      country: data.country,
-      currency: data.currency,
-      status: 'active'
+  async addWallets(workspaceId: string, userId: string, chains: string[]): Promise<UnifiedTypes.UnifiedUser> {
+    throw new Error('Brails does not support adding wallets');
+  }
+
+  async createExternalWallet(
+    workspaceId: string,
+    userId: string,
+    data: { address: string; chain: string; name: string; referenceId: string }
+  ): Promise<UnifiedTypes.UnifiedExternalWallet> {
+    throw new Error('Brails does not support creating external wallets');
+  }
+
+  async listWalletDeposits(
+    workspaceId: string,
+    userId: string,
+    filters: UnifiedTypes.ListWalletDepositsRequestData
+  ): Promise<UnifiedTypes.UnifiedWalletDeposit[]> {
+    throw new Error('Brails does not support wallet deposits');
+  }
+
+  async retrieveWalletDeposit(
+    workspaceId: string,
+    userId: string,
+    depositId: string
+  ): Promise<UnifiedTypes.UnifiedWalletDeposit> {
+    throw new Error('Brails does not support wallet deposits');
+  }
+
+  async listWalletAccounts(
+    workspaceId: string,
+    filters?: UnifiedTypes.ListWalletAccountsRequestData
+  ): Promise<UnifiedTypes.UnifiedWalletAccount[]> {
+    throw new Error('Brails does not support Graph wallet accounts');
+  }
+
+  async fetchDeposit(workspaceId: string, depositId: string): Promise<UnifiedTypes.UnifiedDeposit> {
+    throw new Error('Brails does not support Graph deposits');
+  }
+
+  async listDeposits(
+    workspaceId: string,
+    filters?: UnifiedTypes.ListDepositsRequestData
+  ): Promise<UnifiedTypes.UnifiedDeposit[]> {
+    throw new Error('Brails does not support Graph deposits');
+  }
+
+  async mockDeposit(workspaceId: string, data: UnifiedTypes.MockDepositInput): Promise<string> {
+    throw new Error('Brails does not support Graph mock deposits');
+  }
+
+  async fetchWalletAccount(workspaceId: string, accountId: string): Promise<UnifiedTypes.UnifiedWalletAccount> {
+    throw new Error('Brails does not support Graph wallet accounts');
+  }
+
+  async getWallets(workspaceId: string): Promise<any> {
+    const response = await this.brail.BrailRequests.getWallets();
+    return response;
+  }
+
+  async initializeCollection(workspaceId: string, data: BrailInterfaces.InitializeCollectionRequestData): Promise<any> {
+    const response = await this.brail.BrailRequests.initializeCollection(data);
+    return response;
+  }
+
+  async getAllTransactions(
+    workspaceId: string,
+    filters?: UnifiedTypes.ListTransactionsRequestData
+  ): Promise<UnifiedTypes.UnifiedTransaction[]> {
+    const workspaceObjectId = new Types.ObjectId(workspaceId);
+
+    // Build database filter
+    const dbFilter: any = {
+      workspaceId: workspaceObjectId,
+      provider: IntegrationProvider.Brail
     };
+
+    // Apply transaction category filter
+    if (filters?.transactionCategory && filters.transactionCategory !== 'all') {
+      dbFilter.category = filters.transactionCategory;
+    }
+
+    // Apply additional filters
+    if (filters?.status) dbFilter.status = filters.status;
+    if (filters?.currency) dbFilter.currency = filters.currency;
+    if (filters?.transactionType) dbFilter.type = filters.transactionType;
+    if (filters?.cardId) dbFilter['cardDetails.cardId'] = filters.cardId;
+
+    // Apply date filters
+    if (filters?.createdAfter || filters?.from) {
+      dbFilter.createdAt = { ...dbFilter.createdAt, $gte: new Date(filters.createdAfter || filters.from!) };
+    }
+    if (filters?.createdBefore || filters?.to) {
+      dbFilter.createdAt = { ...dbFilter.createdAt, $lte: new Date(filters.createdBefore || filters.to!) };
+    }
+
+    // Fetch from database
+    const dbTransactions = await IntegrationTransactionRepo.getAllIntegrationTransactions(dbFilter, {
+      limit: filters?.limit || filters?.perPage || 100,
+      skip: filters?.skip || ((filters?.page || 1) - 1) * (filters?.perPage || 100)
+    });
+
+    // Map to unified format
+    return dbTransactions.map((tx) => BrailMappers.mapDatabaseTransactionToUnified(tx));
+  }
+
+  async getTransaction(workspaceId: string, transactionId: string): Promise<UnifiedTypes.UnifiedTransaction> {
+    const workspaceObjectId = new Types.ObjectId(workspaceId);
+
+    // Fetch directly from database
+    const dbTransaction = await IntegrationTransactionRepo.getIntegrationTransactionByProvider(
+      workspaceObjectId,
+      IntegrationProvider.Brail,
+      transactionId
+    );
+
+    if (!dbTransaction) {
+      throw new Error(`Transaction ${transactionId} not found`);
+    }
+
+    return BrailMappers.mapDatabaseTransactionToUnified(dbTransaction);
+  }
+
+  async createCryptoTransfer(
+    workspaceId: string,
+    data: UnifiedTypes.CreateCryptoTransferInput
+  ): Promise<UnifiedTypes.UnifiedTransaction> {
+    throw new Error('Brail does not support crypto transfers');
+  }
+
+  async createBatchCryptoTransfer(
+    workspaceId: string,
+    data: UnifiedTypes.CreateBatchCryptoTransferInput
+  ): Promise<UnifiedTypes.UnifiedTransaction> {
+    throw new Error('Brail does not support batch crypto transfers');
+  }
+
+  // BRIDGING REQUESTS
+  async listBridgingRequests(
+    workspaceId: string,
+    filters?: UnifiedTypes.ListBridgingRequestsRequestData
+  ): Promise<UnifiedTypes.UnifiedBridgingRequest[]> {
+    throw new Error('Brail does not support bridging requests');
+  }
+
+  async retrieveBridgingRequest(workspaceId: string, transferId: string): Promise<UnifiedTypes.UnifiedBridgingRequest> {
+    throw new Error('Brail does not support bridging requests');
+  }
+
+  async createBridgingRequest(
+    workspaceId: string,
+    data: UnifiedTypes.CreateBridgingRequestInput
+  ): Promise<UnifiedTypes.UnifiedBridgingRequest> {
+    throw new Error('Brail does not support bridging requests');
+  }
+
+  async acceptBridgingRequest(workspaceId: string, transferId: string): Promise<UnifiedTypes.UnifiedBridgingRequest> {
+    throw new Error('Brail does not support bridging requests');
+  }
+
+  // SWAPS
+  async listSwaps(workspaceId: string, filters?: UnifiedTypes.ListSwapsRequestData): Promise<UnifiedTypes.UnifiedSwap[]> {
+    const query: any = {
+      workspaceId: new Types.ObjectId(workspaceId),
+      provider: IntegrationProvider.Brail,
+      transactionCategory: IntegrationTransactionCategory.Swap
+    };
+
+    if (filters?.status) query.status = filters.status;
+    if (filters?.sourceCurrency) query.sourceCurrency = filters.sourceCurrency;
+    if (filters?.targetCurrency) query.destinationCurrency = filters.targetCurrency;
+    if (filters?.from || filters?.createdAfter || filters?.to || filters?.createdBefore) {
+      query.createdAt = {};
+      if (filters.from || filters.createdAfter) query.createdAt.$gte = new Date(filters.from || filters.createdAfter!);
+      if (filters.to || filters.createdBefore) query.createdAt.$lte = new Date(filters.to || filters.createdBefore!);
+    }
+
+    const page = filters?.page || 1;
+    const limit = filters?.limit || filters?.perPage || 20;
+    const skip = filters?.skip || (page - 1) * limit;
+
+    const transactions = await IntegrationTransactionRepo.getAllIntegrationTransactions(query, { limit, skip });
+    return transactions.map(BrailMappers.mapDatabaseSwapToUnified);
+  }
+
+  async retrieveSwap(workspaceId: string, swapId: string): Promise<UnifiedTypes.UnifiedSwap> {
+    const transaction = await IntegrationTransactionRepo.getOneIntegrationTransaction({
+      workspaceId: new Types.ObjectId(workspaceId),
+      provider: IntegrationProvider.Brail,
+      providerTransactionId: swapId,
+      transactionCategory: IntegrationTransactionCategory.Swap
+    });
+
+    if (!transaction) {
+      throw new Error(`Swap ${swapId} not found`);
+    }
+
+    return BrailMappers.mapDatabaseSwapToUnified(transaction);
+  }
+
+  async createSwap(workspaceId: string, data: UnifiedTypes.CreateSwapInput): Promise<UnifiedTypes.UnifiedSwap> {
+    throw new Error('Brail uses initializeSwap instead of createSwap');
+  }
+
+  async acceptSwap(workspaceId: string, swapId: string): Promise<UnifiedTypes.UnifiedSwap> {
+    throw new Error('Brail uses finalizeSwap instead of acceptSwap');
+  }
+
+  async initializeSwap(workspaceId: string, data: UnifiedTypes.InitializeSwapInput): Promise<UnifiedTypes.UnifiedSwap> {
+    const brailData: BrailInterfaces.InitializeSwapRequestData = {
+      sourceCurrency: data.sourceCurrency,
+      amount: data.amount,
+      targetCurrency: data.targetCurrency
+    };
+
+    const response = await this.brail.BrailRequests.initializeSwap(brailData);
+    const unifiedResponse = BrailMappers.mapBrailSwapToUnified(response);
+    const databaseData = BrailMappers.mapBrailSwapToDatabase(response, new Types.ObjectId(workspaceId));
+
+    await IntegrationTransactionRepo.createIntegrationTransaction(databaseData as any);
+    return unifiedResponse;
+  }
+
+  async finalizeSwap(workspaceId: string, swapId: string): Promise<UnifiedTypes.UnifiedSwap> {
+    const response = await this.brail.BrailRequests.finalizeSwap(swapId);
+    const unifiedResponse = BrailMappers.mapBrailSwapToUnified(response);
+    const databaseData = BrailMappers.mapBrailSwapToDatabase(response, new Types.ObjectId(workspaceId));
+
+    const existingTransaction = await IntegrationTransactionRepo.getOneIntegrationTransaction({
+      providerTransactionId: swapId,
+      workspaceId: new Types.ObjectId(workspaceId)
+    });
+
+    if (existingTransaction) {
+      await IntegrationTransactionRepo.updateIntegrationTransaction(existingTransaction._id, databaseData);
+    }
+
+    return unifiedResponse;
+  }
+
+  // ==================== PAYOUT METHODS ====================
+
+  async addBeneficiary(data: UnifiedTypes.CreateBeneficiaryInput): Promise<UnifiedTypes.UnifiedBeneficiary> {
+    const brailData = BrailMappers.mapToBrailBeneficiary(data);
+    const response = await this.brail.BrailRequests.addBeneficiary(brailData);
+    return BrailMappers.mapBrailBeneficiaryToUnified(response.data);
   }
 
   async getBeneficiary(beneficiaryId: string): Promise<UnifiedTypes.UnifiedBeneficiary> {
-    return { id: beneficiaryId } as UnifiedTypes.UnifiedBeneficiary;
+    const response = await this.brail.BrailRequests.getBeneficiary(beneficiaryId);
+    return BrailMappers.mapBrailBeneficiaryToUnified(response.data);
   }
 
   async listBeneficiaries(): Promise<UnifiedTypes.UnifiedBeneficiary[]> {
-    return [];
+    const response = await this.brail.BrailRequests.listBeneficiary();
+    const beneficiaries = response.data || [];
+    return Array.isArray(beneficiaries) ? beneficiaries.map(BrailMappers.mapBrailBeneficiaryToUnified) : [];
+  }
+
+  async listSupportedBanks(country: string, currency: string): Promise<UnifiedTypes.UnifiedSupportedBank[]> {
+    const response = await this.brail.BrailRequests.listSupportedBanks(country, currency);
+    return response.data.map(BrailMappers.mapBrailSupportedBankToUnified);
+  }
+
+  async createPayout(
+    workspaceId: string,
+    integrationUserId: string,
+    data: UnifiedTypes.CreatePayoutInput
+  ): Promise<UnifiedTypes.UnifiedPayout> {
+    const brailData = BrailMappers.mapToBrailPayout(data);
+    const response = await this.brail.BrailRequests.initiatePayout(brailData);
+    const unifiedResponse = BrailMappers.mapBrailInitiatePayoutToUnified(response);
+
+    // Save to database
+    if (integrationUserId) {
+      const databaseData = BrailMappers.mapBrailPayoutToDatabaseTransaction(
+        response,
+        new Types.ObjectId(workspaceId),
+        new Types.ObjectId(integrationUserId)
+      );
+      await IntegrationTransactionRepo.createIntegrationTransaction(databaseData as any);
+    }
+
+    return unifiedResponse;
+  }
+
+  async finalizePayout(workspaceId: string, transactionId: string): Promise<UnifiedTypes.UnifiedPayout> {
+    const response = await this.brail.BrailRequests.finalizePayout(transactionId);
+    const unifiedResponse = BrailMappers.mapBrailFinalizePayoutToUnified(response);
+
+    // Update database
+    const existingTransaction = await IntegrationTransactionRepo.getOneIntegrationTransaction({
+      providerTransactionId: transactionId,
+      workspaceId: new Types.ObjectId(workspaceId)
+    });
+
+    if (existingTransaction && existingTransaction.integrationUserId) {
+      const databaseData = BrailMappers.mapBrailPayoutToDatabaseTransaction(
+        response,
+        new Types.ObjectId(workspaceId),
+        existingTransaction.integrationUserId
+      );
+      await IntegrationTransactionRepo.updateIntegrationTransaction(existingTransaction._id, databaseData);
+    }
+
+    return unifiedResponse;
+  }
+
+  async attachPayoutDocument(payoutId: string, fileBuffer: Buffer, fileName: string, name: string, type: string): Promise<void> {
+    await this.brail.BrailRequests.attachPayoutDocument(payoutId, fileBuffer, fileName, name, type);
+  }
+
+  async fetchPayout(workspaceId: string, transactionId: string): Promise<UnifiedTypes.UnifiedPayout> {
+    const response = await this.brail.BrailRequests.getTransaction(transactionId);
+
+    // Map Brail transaction to unified payout
+    return {
+      id: response.data.id,
+      provider: IntegrationProvider.Brail,
+      amount: typeof response.data.amount === 'string' ? parseFloat(response.data.amount) : response.data.amount,
+      currency: response.data.currency,
+      status: response.data.status as any,
+      reference: response.data.reference,
+      description: response.data.description,
+      raw: response,
+      createdAt: response.data.createdAt,
+      updatedAt: response.data.updatedAt
+    };
+  }
+
+  async listPayouts(workspaceId: string, filters?: UnifiedTypes.ListPayoutsRequestData): Promise<UnifiedTypes.UnifiedPayout[]> {
+    // Fetch from database for consistent filtering
+    const dbFilter = DatabaseMappers.buildPayoutFilter(workspaceId, IntegrationProvider.Brail, filters);
+    const transactions = await IntegrationTransactionRepo.getAllIntegrationTransactions(dbFilter, {
+      limit: filters?.limit || filters?.perPage || 100,
+      skip: filters?.skip || ((filters?.page || 1) - 1) * (filters?.perPage || 100)
+    });
+
+    return transactions.map(DatabaseMappers.mapDatabaseTransactionToUnifiedPayout);
+  }
+
+  async getAllExchangeRates(): Promise<UnifiedTypes.UnifiedOfframpRate[]> {
+    const response = await this.brail.BrailRequests.getAllExchangeRates();
+    return Object.entries(response.data).map(([currency, rateData]: [string, any]) =>
+      BrailMappers.mapBrailExchangeRateToUnified(currency, rateData)
+    );
+  }
+
+  async getExchangeRateByCurrency(currency: string): Promise<UnifiedTypes.UnifiedOfframpRate> {
+    const response = await this.brail.BrailRequests.getExchangeRateByCurrency(currency);
+    return BrailMappers.mapBrailExchangeRateToUnified(currency, response.data);
+  }
+
+  // Brail doesn't have separate payout destinations - uses beneficiaries
+  async createPayoutDestination(
+    workspaceId: string,
+    integrationUserId: string,
+    data: UnifiedTypes.CreatePayoutDestinationInput
+  ): Promise<UnifiedTypes.UnifiedPayoutDestination> {
+    throw new Error('Brail uses beneficiaries instead of payout destinations. Use addBeneficiary instead.');
+  }
+
+  async listPayoutDestinations(workspaceId: string, userId?: string): Promise<UnifiedTypes.UnifiedPayoutDestination[]> {
+    throw new Error('Brail uses beneficiaries instead of payout destinations. Use listBeneficiaries instead.');
+  }
+
+  async fetchPayoutDestination(workspaceId: string, destinationId: string): Promise<UnifiedTypes.UnifiedPayoutDestination> {
+    throw new Error('Brail uses beneficiaries instead of payout destinations. Use getBeneficiary instead.');
+  }
+
+  // Brail doesn't have offramp endpoints - these delegate to payout methods
+  async listOfframps(workspaceId: string, filters?: UnifiedTypes.ListPayoutsRequestData): Promise<UnifiedTypes.UnifiedPayout[]> {
+    return this.listPayouts(workspaceId, filters);
+  }
+
+  async retrieveOfframp(workspaceId: string, transferId: string): Promise<UnifiedTypes.UnifiedPayout> {
+    return this.fetchPayout(workspaceId, transferId);
+  }
+
+  async retrieveOfframpRate(data: UnifiedTypes.RetrieveOfframpRateInput): Promise<UnifiedTypes.UnifiedOfframpRate> {
+    return this.getExchangeRateByCurrency(data.toCurrency);
+  }
+
+  async createOfframp(
+    workspaceId: string,
+    integrationUserId: string,
+    data: UnifiedTypes.CreatePayoutInput
+  ): Promise<UnifiedTypes.UnifiedPayout> {
+    return this.createPayout(workspaceId, integrationUserId, data);
+  }
+
+  async acceptOfframpQuote(workspaceId: string, transferId: string): Promise<UnifiedTypes.UnifiedPayout> {
+    return this.finalizePayout(workspaceId, transferId);
   }
 
   async addDocument(entityId: string, data: any): Promise<UnifiedTypes.UnifiedDocument> {
