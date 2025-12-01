@@ -101,7 +101,6 @@ export const getKybStatus = async (workspaceId: Types.ObjectId) => {
 };
 
 export const getDetails = async (workspaceId: Types.ObjectId) => {
-  console.log('Fetching details for workspace:', workspaceId);
   const profile = await findExistingComplianceProfile(workspaceId);
   if (!profile) {
     throw new BadRequestError('No compliance profile exists. Verify your business first.');
