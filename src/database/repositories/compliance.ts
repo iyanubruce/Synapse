@@ -10,14 +10,12 @@ export const createComplianceProfile = async (
 };
 
 export const findExistingComplianceProfile = async (
-  data: {
-    workspaceId: Types.ObjectId;
-  },
+  workspaceId: Types.ObjectId,
   session?: ClientSession
 ): Promise<ComplianceProfileAttributes | null> => {
   return ComplianceProfile.findOne(
     {
-      workspaceId: data.workspaceId
+      workspaceId
     },
     session ? { session } : {}
   ).lean();

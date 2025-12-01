@@ -12,7 +12,7 @@ import { BadRequestError } from '../errors';
 import { status as complianceStatus } from '../constants/compliance-profile';
 import config from '../config/env';
 export const createApiKey = async (workspaceId: Types.ObjectId, data: any) => {
-  const compliance = await findExistingComplianceProfile({ workspaceId });
+  const compliance = await findExistingComplianceProfile(workspaceId);
   const prefix = 'levi_sk';
   const randomPart = crypto.randomBytes(24).toString('base64url'); // 32 chars
   const plaintextKey = `${prefix}_${randomPart}`;

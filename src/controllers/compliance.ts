@@ -20,7 +20,7 @@ export const verifyBusiness = async (
   workspaceId: Types.ObjectId
 ): Promise<{ verified: boolean; complianceProfile: ComplianceProfileAttributes; apiKey?: string }> => {
   // Check if already exists
-  const existing = await findExistingComplianceProfile({ workspaceId });
+  const existing = await findExistingComplianceProfile(workspaceId);
   if (existing) {
     return {
       verified: existing.status === 'verified',
@@ -93,7 +93,7 @@ export const verifyBusiness = async (
 };
 
 export const getKybStatus = async (workspaceId: Types.ObjectId) => {
-  const profile = await findExistingComplianceProfile({ workspaceId });
+  const profile = await findExistingComplianceProfile(workspaceId);
   if (!profile) {
     throw new BadRequestError('No compliance profile exists. Verify your business first.');
   }
@@ -101,7 +101,8 @@ export const getKybStatus = async (workspaceId: Types.ObjectId) => {
 };
 
 export const getDetails = async (workspaceId: Types.ObjectId) => {
-  const profile = await findExistingComplianceProfile({ workspaceId });
+  console.log('Fetching details for workspace:', workspaceId);
+  const profile = await findExistingComplianceProfile(workspaceId);
   if (!profile) {
     throw new BadRequestError('No compliance profile exists. Verify your business first.');
   }
@@ -112,7 +113,7 @@ export const updateDetails = async (
   workspaceId: Types.ObjectId,
   data: Partial<FullComplianceSubmission>
 ): Promise<ComplianceProfileAttributes> => {
-  const profile = await findExistingComplianceProfile({ workspaceId });
+  const profile = await findExistingComplianceProfile(workspaceId);
   if (!profile) {
     throw new BadRequestError('No compliance profile exists. Verify your business first.');
   }
