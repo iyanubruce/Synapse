@@ -137,22 +137,21 @@ export const resetPassword = async (data: PasswordResetInput) => {
 };
 
 export const validateAccessToken = async (token: string) => {
-  try {
-    const decoded = JWT.decode(token);
-
-    const userId = decoded.user;
-
-    const user = await findUser({
-      filter: { _id: userId },
-      select: 'id email firstName lastName workspaceId'
-    });
-
-    if (!user) {
-      return false;
-    }
-
-    return true;
-  } catch (error) {
+  if (!token) {
+    console.log(token);
     return false;
   }
+
+  const decoded = JWT.decode(token);
+
+  const user = await findUser({
+    filter: { _id: decoded.user },
+    select: 'id email firstName lastName workspaceId'
+  });
+
+  if (!user) {
+    return false;
+  }
+
+  return true;
 };

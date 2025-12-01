@@ -9,6 +9,8 @@ import {
 import { validate } from '../../middlewares/validate';
 import * as AuthRequestHandler from '../../request-handlers/auth';
 import { rateLimiter } from '../../middlewares/rate-limiter';
+import { findUser } from '../../../database/repositories/user';
+import JWT from '../../../helpers/jwt';
 
 const authRouter = Router();
 
@@ -25,5 +27,34 @@ authRouter.post('/password-reset/:email', validate(requestPasswordResetSchema), 
 
 authRouter.post('/reset-password', validate(resetPasswordSchema), AuthRequestHandler.resetPassword);
 
-authRouter.get('/validate-access-token', AuthRequestHandler.validateAccessToken);
+authRouter.get('/validate-access-token', async (req, res, next) => {
+  try {
+    const { authorization } = req.headers;
+
+    if (!authorization) {
+      return res.json({ valid: false });
+    }
+
+    const [, token] = authorization.split(' ');
+
+    if (!token) {
+      return res.json({ valid: false });
+    }
+
+    const decoded = JWT.decode(token);
+
+    const user = await findUser({
+      filter: { id: decoded.id }
+    });
+
+    if (!user) {
+      return res.json({ valid: false });
+    }
+
+    return res.json({ valid: true });
+  } catch (error) {
+    return res.json({ valid: false });
+  }
+});
+
 export default authRouter;
