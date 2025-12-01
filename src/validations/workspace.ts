@@ -1,2 +1,2 @@
-import workspace from 'src/api/v1/routes/workspace';
+import workspace from '../api/v1/routes/workspace';
 import z from 'zod';

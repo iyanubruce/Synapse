@@ -2,6 +2,9 @@ import * as UnifiedTypes from '../../interfaces/unified';
 import * as HifiBridgeInterfaces from '../../interfaces/hifi-bridge';
 import { IntegrationUserAttributes } from '../../database/models/integrations/user';
 import { IntegrationKycDocumentAttributes } from '../../database/models/integrations/kyc-document';
+import { IntegrationAccountAttributes } from '../../database/models/integrations/account';
+import { IntegrationBeneficialOwnerAttributes } from '../../database/models/integrations/beneficial-owner';
+import { IntegrationTransactionAttributes } from '../../database/models/integrations/transaction';
 import {
   IntegrationProvider,
   IntegrationKycStatus,
@@ -735,7 +738,7 @@ export function mapHifiBridgeToDatabaseUbo(
   workspaceId: Types.ObjectId,
   integrationUserId: Types.ObjectId,
   providerBusinessId?: string
-): Partial<import('../../database/models/integrations/beneficial-owner').IntegrationBeneficialOwnerAttributes> {
+): Partial<IntegrationBeneficialOwnerAttributes> {
   return {
     workspaceId,
     integrationUserId,
@@ -979,7 +982,7 @@ export function mapHifiBridgeVirtualAccountToDatabaseAccount(
   virtualAccount: HifiBridgeInterfaces.VirtualAccountObject,
   workspaceId: Types.ObjectId,
   integrationUserId: Types.ObjectId
-): Partial<import('../../database/models/integrations/account').IntegrationAccountAttributes> {
+): Partial<IntegrationAccountAttributes> {
   return {
     workspaceId,
     integrationUserId,
@@ -1047,7 +1050,7 @@ export function mapHifiBridgeToDatabaseAccount(
   account: HifiBridgeInterfaces.AccountObject | HifiBridgeInterfaces.VirtualAccountObject,
   workspaceId: Types.ObjectId,
   integrationUserId: Types.ObjectId
-): Partial<import('../../database/models/integrations/account').IntegrationAccountAttributes> {
+): Partial<IntegrationAccountAttributes> {
   // Check if it's a virtual account or bank account
   const isVirtualAccount = 'destination' in account && 'depositInstructions' in account;
 
@@ -1215,7 +1218,7 @@ export function mapHifiBridgeCryptoTransferToDatabase(
   record: HifiBridgeInterfaces.CryptoTransferRecord,
   workspaceId: Types.ObjectId,
   integrationUserId?: Types.ObjectId
-): Partial<import('../../database/models/integrations/transaction').IntegrationTransactionAttributes> {
+): Partial<IntegrationTransactionAttributes> {
   const transfer = record.transferDetails;
   return {
     workspaceId,
@@ -1297,7 +1300,7 @@ export function mapHifiBridgeBatchCryptoTransferToDatabase(
   record: HifiBridgeInterfaces.BatchCryptoTransferRecord,
   workspaceId: Types.ObjectId,
   integrationUserId?: Types.ObjectId
-): Partial<import('../../database/models/integrations/transaction').IntegrationTransactionAttributes> {
+): Partial<IntegrationTransactionAttributes> {
   const transfer = record.transferDetails;
   const totalAmount = transfer.destination.batch.reduce((sum, item) => sum + parseFloat(item.amount), 0);
 
@@ -1332,7 +1335,7 @@ export function mapHifiBridgeBatchCryptoTransferToDatabase(
 }
 
 export function mapDatabaseTransactionToUnified(
-  transaction: import('../../database/models/integrations/transaction').IntegrationTransactionAttributes
+  transaction: IntegrationTransactionAttributes
 ): UnifiedTypes.UnifiedTransaction {
   return {
     id: transaction._id.toString(),
@@ -1430,7 +1433,7 @@ export function mapHifiBridgeBridgingRequestToDatabase(
   record: HifiBridgeInterfaces.BridgeAssetTransferObject,
   workspaceId: Types.ObjectId,
   integrationUserId?: Types.ObjectId
-): Partial<import('../../database/models/integrations/transaction').IntegrationTransactionAttributes> {
+): Partial<IntegrationTransactionAttributes> {
   return {
     workspaceId,
     integrationUserId,
@@ -1475,7 +1478,7 @@ export function mapHifiBridgeBridgingRequestToDatabase(
 }
 
 export function mapDatabaseBridgingRequestToUnified(
-  transaction: import('../../database/models/integrations/transaction').IntegrationTransactionAttributes
+  transaction: IntegrationTransactionAttributes
 ): UnifiedTypes.UnifiedBridgingRequest {
   return {
     id: transaction.providerTransactionId,
@@ -1548,7 +1551,7 @@ export function mapHifiBridgeSwapToDatabase(
   record: HifiBridgeInterfaces.WalletSwapObject,
   workspaceId: Types.ObjectId,
   integrationUserId?: Types.ObjectId
-): Partial<import('../../database/models/integrations/transaction').IntegrationTransactionAttributes> {
+): Partial<IntegrationTransactionAttributes> {
   const totalFees = record.transferDetails.billingInformation?.fees.reduce((sum, fee) => sum + fee.amount, 0) || 0;
 
   return {
@@ -1596,7 +1599,7 @@ export function mapHifiBridgeSwapToDatabase(
 }
 
 export function mapDatabaseSwapToUnified(
-  transaction: import('../../database/models/integrations/transaction').IntegrationTransactionAttributes
+  transaction: IntegrationTransactionAttributes
 ): UnifiedTypes.UnifiedSwap {
   return {
     id: transaction.providerTransactionId,
@@ -1798,7 +1801,7 @@ export function mapHifiBridgeOfframpToDatabaseTransaction(
   offramp: HifiBridgeInterfaces.OfframpRecordObject,
   workspaceId: Types.ObjectId,
   integrationUserId: Types.ObjectId
-): Partial<import('../../database/models/integrations/transaction').IntegrationTransactionAttributes> {
+): Partial<IntegrationTransactionAttributes> {
   const details = offramp.transferDetails;
 
   return {

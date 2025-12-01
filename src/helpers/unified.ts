@@ -4,7 +4,7 @@ import GraphIntegration from '../integrations/graph/index';
 import * as GraphMappers from './mappers/graph';
 import * as HifiBridgeMappers from './mappers/hifi-bridge';
 import * as BrailMappers from './mappers/brail';
-import BrailIntegration from 'src/integrations/brail';
+import BrailIntegration from '../integrations/brail';
 import * as IntegrationUserRepo from '../database/repositories/integrations/user';
 import * as IntegrationKycRepo from '../database/repositories/integrations/kyc';
 import * as DatabaseMappers from './mappers/database';

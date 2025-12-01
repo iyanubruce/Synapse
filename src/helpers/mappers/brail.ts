@@ -1,5 +1,5 @@
 import * as UnifiedTypes from '../../interfaces/unified';
-import * as BrailInterfaces from '../../interfaces/brail';
+import type * as BrailInterfaces from '../../interfaces/brail.d';
 import {
   IntegrationProvider,
   IntegrationKycStatus,
@@ -13,6 +13,10 @@ import {
 } from '../../constants/integrations';
 import { Types } from 'mongoose';
 import { IntegrationUserAttributes } from '../../database/models/integrations/user';
+import { IntegrationAccountAttributes } from '../../database/models/integrations/account';
+import { IntegrationCardAttributes } from '../../database/models/integrations/card';
+import { IntegrationTransactionAttributes } from '../../database/models/integrations/transaction';
+import { IntegrationPayoutDestinationAttributes } from '../../database/models/integrations/payout-destination';
 
 /**
  * Maps unified CreateIndividualInput to Brail customer creation format
@@ -307,7 +311,7 @@ export function mapBrailToDatabaseVirtualAccount(
   response: BrailInterfaces.CreateVirtualAccountResponseData,
   workspaceId: Types.ObjectId,
   integrationUserId: Types.ObjectId
-): Partial<import('../../database/models/integrations/account').IntegrationAccountAttributes> {
+): Partial<IntegrationAccountAttributes> {
   const account = response.data;
 
   return {
@@ -531,15 +535,15 @@ export function mapToBrailWithdrawFromCard(
  */
 export function mapBrailFundResponseToCardUpdate(
   responseData: BrailInterfaces.TopUpCardTransactionData,
-  existingCard: import('../../database/models/integrations/card').IntegrationCardAttributes
-): Partial<import('../../database/models/integrations/card').IntegrationCardAttributes> {
+  existingCard: IntegrationCardAttributes
+): Partial<IntegrationCardAttributes> {
   // Calculate new balance after funding
   const currentBalance = existingCard.balance?.current || 0;
   const fundAmount = typeof responseData.amount === 'number' ? responseData.amount : 0;
   const newBalance = currentBalance + fundAmount;
   const currency = responseData.currency || existingCard.currency || 'USD';
 
-  const payload: Partial<import('../../database/models/integrations/card').IntegrationCardAttributes> = {
+  const payload: Partial<IntegrationCardAttributes> = {
     balance: {
       current: newBalance,
       available: newBalance,
@@ -560,16 +564,16 @@ export function mapBrailFundResponseToCardUpdate(
  */
 export function mapBrailFundResponseToTransactionPayload(
   responseData: BrailInterfaces.TopUpCardTransactionData,
-  existingCard: import('../../database/models/integrations/card').IntegrationCardAttributes,
+  existingCard: IntegrationCardAttributes,
   input: UnifiedTypes.FundCardInput
-): Partial<import('../../database/models/integrations/transaction').IntegrationTransactionAttributes> {
+): Partial<IntegrationTransactionAttributes> {
   const createdAt = responseData.createdAt;
   const status = responseData.status || 'completed';
   const amount = responseData.amount || input.amount;
   const currency = responseData.currency || existingCard.currency || 'USD';
   const reference = responseData.reference || input.reference || input.idempotencyKey;
 
-  const payload: Partial<import('../../database/models/integrations/transaction').IntegrationTransactionAttributes> = {
+  const payload: Partial<IntegrationTransactionAttributes> = {
     workspaceId: existingCard.workspaceId,
     integrationUserId: existingCard.integrationUserId,
     integrationCardId: existingCard._id,
@@ -596,15 +600,15 @@ export function mapBrailFundResponseToTransactionPayload(
  */
 export function mapBrailWithdrawResponseToCardUpdate(
   responseData: BrailInterfaces.CardTransaction,
-  existingCard: import('../../database/models/integrations/card').IntegrationCardAttributes
-): Partial<import('../../database/models/integrations/card').IntegrationCardAttributes> {
+  existingCard: IntegrationCardAttributes
+): Partial<IntegrationCardAttributes> {
   // Calculate new balance after withdrawal
   const currentBalance = existingCard.balance?.current || 0;
   const withdrawAmount = typeof responseData.amount === 'string' ? parseFloat(responseData.amount) : responseData.amount || 0;
   const newBalance = Math.max(0, currentBalance - withdrawAmount); // Ensure non-negative balance
   const currency = responseData.currency || existingCard.currency || 'USD';
 
-  const payload: Partial<import('../../database/models/integrations/card').IntegrationCardAttributes> = {
+  const payload: Partial<IntegrationCardAttributes> = {
     balance: {
       current: newBalance,
       available: newBalance,
@@ -625,16 +629,16 @@ export function mapBrailWithdrawResponseToCardUpdate(
  */
 export function mapBrailWithdrawResponseToTransactionPayload(
   responseData: BrailInterfaces.CardTransaction,
-  existingCard: import('../../database/models/integrations/card').IntegrationCardAttributes,
+  existingCard: IntegrationCardAttributes,
   input: UnifiedTypes.WithdrawFromCardInput
-): Partial<import('../../database/models/integrations/transaction').IntegrationTransactionAttributes> {
+): Partial<IntegrationTransactionAttributes> {
   const createdAt = responseData.createdAt;
   const status = responseData.status || 'completed';
   const amount = parseFloat(responseData.amount) || input.amount;
   const currency = responseData.currency || existingCard.currency || 'USD';
   const reference = responseData.reference || input.reference || input.idempotencyKey;
 
-  const payload: Partial<import('../../database/models/integrations/transaction').IntegrationTransactionAttributes> = {
+  const payload: Partial<IntegrationTransactionAttributes> = {
     workspaceId: existingCard.workspaceId,
     integrationUserId: existingCard.integrationUserId,
     integrationCardId: existingCard._id,
@@ -687,7 +691,7 @@ export function mapBrailCardTransactionToDatabase(
   transaction: BrailInterfaces.CardTransaction,
   workspaceId: Types.ObjectId,
   integrationCardId?: string
-): Partial<import('../../database/models/integrations/transaction').IntegrationTransactionAttributes> {
+): Partial<IntegrationTransactionAttributes> {
   return {
     workspaceId,
     integrationCardId: integrationCardId ? new Types.ObjectId(integrationCardId) : undefined,
@@ -735,7 +739,7 @@ export function mapBrailTransactionToUnified(transaction: any): UnifiedTypes.Uni
 export function mapBrailTransactionToDatabase(
   transaction: any,
   workspaceId: Types.ObjectId
-): Partial<import('../../database/models/integrations/transaction').IntegrationTransactionAttributes> {
+): Partial<IntegrationTransactionAttributes> {
   return {
     workspaceId,
     provider: IntegrationProvider.Brail,
@@ -757,9 +761,7 @@ export function mapBrailTransactionToDatabase(
   };
 }
 
-export function mapDatabaseTransactionToUnified(
-  transaction: import('../../database/models/integrations/transaction').IntegrationTransactionAttributes
-): UnifiedTypes.UnifiedTransaction {
+export function mapDatabaseTransactionToUnified(transaction: IntegrationTransactionAttributes): UnifiedTypes.UnifiedTransaction {
   return {
     id: transaction._id.toString(),
     provider: 'brails' as UnifiedTypes.ProviderTypeString,
@@ -872,7 +874,7 @@ export function mapBrailSwapToDatabase(
   response: BrailInterfaces.InitializeSwapResponseData | BrailInterfaces.FinalizeSwapResponseData,
   workspaceId: Types.ObjectId,
   integrationUserId?: Types.ObjectId
-): Partial<import('../../database/models/integrations/transaction').IntegrationTransactionAttributes> {
+): Partial<IntegrationTransactionAttributes> {
   // Check if this is initialize or finalize response
   const isInitialize = 'expiration' in response.data;
   const swapData = response.data;
@@ -947,9 +949,7 @@ export function mapBrailSwapToDatabase(
   }
 }
 
-export function mapDatabaseSwapToUnified(
-  transaction: import('../../database/models/integrations/transaction').IntegrationTransactionAttributes
-): UnifiedTypes.UnifiedSwap {
+export function mapDatabaseSwapToUnified(transaction: IntegrationTransactionAttributes): UnifiedTypes.UnifiedSwap {
   return {
     id: transaction.providerTransactionId,
     requestId: transaction.reference || transaction.providerTransactionId,
@@ -1024,7 +1024,7 @@ export function mapBrailBeneficiaryToDatabasePayoutDestination(
   beneficiary: BrailInterfaces.Beneficiary,
   workspaceId: Types.ObjectId,
   integrationUserId: Types.ObjectId
-): Partial<import('../../database/models/integrations/payout-destination').IntegrationPayoutDestinationAttributes> {
+): Partial<IntegrationPayoutDestinationAttributes> {
   return {
     workspaceId,
     integrationUserId,
@@ -1151,7 +1151,7 @@ export function mapBrailPayoutToDatabaseTransaction(
   payout: BrailInterfaces.InitiatePayoutResponseData | BrailInterfaces.FinalizePayoutResponseData,
   workspaceId: Types.ObjectId,
   integrationUserId: Types.ObjectId
-): Partial<import('../../database/models/integrations/transaction').IntegrationTransactionAttributes> {
+): Partial<IntegrationTransactionAttributes> {
   const data = payout.data;
   const isFinalizedPayout = 'exchangeRate' in data;
 

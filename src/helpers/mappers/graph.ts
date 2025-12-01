@@ -1,5 +1,6 @@
 import * as UnifiedTypes from '../../interfaces/unified';
-import * as GraphInterfaces from '../../interfaces/graph';
+import { GRAPH_DOCUMENT_TYPES } from '../../interfaces/graph.d';
+import type * as GraphInterfaces from '../../interfaces/graph.d';
 import {
   IntegrationProvider,
   IntegrationKycStatus,
@@ -16,7 +17,12 @@ import {
 import { Types } from 'mongoose';
 import { IntegrationUserAttributes } from '../../database/models/integrations/user';
 import { IntegrationKycAttributes } from '../../database/models/integrations/kyc';
-import { IntegrationKycDocumentAttributes } from 'src/database/models/integrations/kyc-document';
+import { IntegrationKycDocumentAttributes } from '../../database/models/integrations/kyc-document';
+import { IntegrationAccountAttributes } from '../../database/models/integrations/account';
+import { IntegrationBeneficialOwnerAttributes } from '../../database/models/integrations/beneficial-owner';
+import { IntegrationCardAttributes } from '../../database/models/integrations/card';
+import { IntegrationTransactionAttributes } from '../../database/models/integrations/transaction';
+import { IntegrationPayoutDestinationAttributes } from '../../database/models/integrations/payout-destination';
 export function mapToGraphIndividualUser(data: UnifiedTypes.CreateIndividualUserInput): GraphInterfaces.CreatePersonRequestData {
   if (data.type !== 'individual') {
     throw new Error('mapToGraphIndividualUser expects an individual CreateUserInput');
@@ -35,8 +41,8 @@ export function mapToGraphIndividualUser(data: UnifiedTypes.CreateIndividualUser
 
   if (!data.idType) {
     errors.push('ID type is required');
-  } else if (!GraphInterfaces.GRAPH_DOCUMENT_TYPES.includes(data.idType as GraphInterfaces.GraphDocumentType)) {
-    errors.push(`Invalid idType. Must be one of: ${GraphInterfaces.GRAPH_DOCUMENT_TYPES.join(', ')}`);
+  } else if (!GRAPH_DOCUMENT_TYPES.includes(data.idType as GraphInterfaces.GraphDocumentType)) {
+    errors.push(`Invalid idType. Must be one of: ${GRAPH_DOCUMENT_TYPES.join(', ')}`);
   }
 
   // Address validation
@@ -82,7 +88,7 @@ export function mapToGraphIndividualUser(data: UnifiedTypes.CreateIndividualUser
       data.documents
         ?.filter((doc): doc is NonNullable<typeof doc> & { type: string; url: string } => {
           if (!doc?.type || !doc?.url) return false;
-          return GraphInterfaces.GRAPH_DOCUMENT_TYPES.includes(doc.type as GraphInterfaces.GraphDocumentType);
+          return GRAPH_DOCUMENT_TYPES.includes(doc.type as GraphInterfaces.GraphDocumentType);
         })
         .map((doc) => ({
           type: doc.type as GraphInterfaces.GraphDocumentType,
@@ -443,7 +449,7 @@ export function mapToGraphUserUpdate(data: Partial<UnifiedTypes.UnifiedUser>): P
         documents: data.documents
           .filter((doc): doc is NonNullable<typeof doc> & { type: string; url: string } => {
             if (!doc?.type || !doc?.url) return false;
-            return GraphInterfaces.GRAPH_DOCUMENT_TYPES.includes(doc.type as GraphInterfaces.GraphDocumentType);
+            return GRAPH_DOCUMENT_TYPES.includes(doc.type as GraphInterfaces.GraphDocumentType);
           })
           .map((doc) => ({
             type: doc.type as GraphInterfaces.GraphDocumentType,
@@ -501,7 +507,7 @@ export function mapToGraphUserUpdate(data: Partial<UnifiedTypes.UnifiedUser>): P
         documents: data.documents
           .filter((doc): doc is NonNullable<typeof doc> & { type: string; url: string } => {
             if (!doc?.type || !doc?.url) return false;
-            return GraphInterfaces.GRAPH_DOCUMENT_TYPES.includes(doc.type as GraphInterfaces.GraphDocumentType);
+            return GRAPH_DOCUMENT_TYPES.includes(doc.type as GraphInterfaces.GraphDocumentType);
           })
           .map((doc) => ({
             type: doc.type as GraphInterfaces.GraphDocumentType,
@@ -706,12 +712,12 @@ export function mapGraphToDatabaseUbo(
   personData: GraphInterfaces.PersonRecord | null,
   workspaceId: Types.ObjectId,
   integrationUserId: Types.ObjectId
-): Partial<import('../../database/models/integrations/beneficial-owner').IntegrationBeneficialOwnerAttributes> {
+): Partial<IntegrationBeneficialOwnerAttributes> {
   // Generate a unique provider UBO ID
   const providerUboId = `graph_ubo_${ubo.id}_${Date.now()}`;
 
   // Base UBO data from Graph
-  const baseData: Partial<import('../../database/models/integrations/beneficial-owner').IntegrationBeneficialOwnerAttributes> = {
+  const baseData: Partial<IntegrationBeneficialOwnerAttributes> = {
     workspaceId,
     integrationUserId,
     provider: IntegrationProvider.Graph,
@@ -894,7 +900,7 @@ export function mapGraphToDatabaseAccount(
   account: GraphInterfaces.AccountRecord | GraphInterfaces.BankAccountRecord,
   workspaceId: Types.ObjectId,
   integrationUserId: Types.ObjectId
-): Partial<import('../../database/models/integrations/account').IntegrationAccountAttributes> {
+): Partial<IntegrationAccountAttributes> {
   const { IntegrationAccountStatusDetailed, IntegrationHolderType } = require('../../constants/integrations');
 
   return {
@@ -1099,8 +1105,8 @@ export function mapGraphToDatabaseCard(
  */
 export function mapGraphFundResponseToCardUpdate(
   responseData: GraphInterfaces.TransactionRecord,
-  existingCard: import('../../database/models/integrations/card').IntegrationCardAttributes
-): Partial<import('../../database/models/integrations/card').IntegrationCardAttributes> {
+  existingCard: IntegrationCardAttributes
+): Partial<IntegrationCardAttributes> {
   const balanceRaw = responseData['balance_after'];
   let balanceAfter: number | undefined;
   if (typeof balanceRaw === 'number') {
@@ -1122,7 +1128,7 @@ export function mapGraphFundResponseToCardUpdate(
     balanceAfter = currentBalance + fundAmount;
   }
 
-  const payload: Partial<import('../../database/models/integrations/card').IntegrationCardAttributes> = {
+  const payload: Partial<IntegrationCardAttributes> = {
     providerData: {
       ...(existingCard.providerData || {}),
       lastFundResponse: responseData
@@ -1136,7 +1142,7 @@ export function mapGraphFundResponseToCardUpdate(
       current: balanceAfter,
       available: balanceAfter,
       currency
-    } as import('../../database/models/integrations/card').IntegrationCardAttributes['balance'];
+    } as IntegrationCardAttributes['balance'];
   }
 
   return payload;
@@ -1150,9 +1156,9 @@ export function mapGraphFundResponseToCardUpdate(
  */
 export function mapGraphFundResponseToTransactionPayload(
   responseData: Record<string, unknown>,
-  existingCard: import('../../database/models/integrations/card').IntegrationCardAttributes,
+  existingCard: IntegrationCardAttributes,
   input: UnifiedTypes.FundCardInput
-): Partial<import('../../database/models/integrations/transaction').IntegrationTransactionAttributes> {
+): Partial<IntegrationTransactionAttributes> {
   const createdAt = (responseData['created_at'] ?? responseData['createdAt']) as string | undefined;
   const status = (responseData['status'] as string) || 'completed';
   const amount = responseData['amount'] as unknown as number | undefined;
@@ -1160,7 +1166,7 @@ export function mapGraphFundResponseToTransactionPayload(
   const currency = (responseData['currency'] as string) || existingCard.currency || 'USD';
   const reference = (responseData['custom_reference'] as string) || input.reference || input.idempotencyKey;
 
-  const payload: Partial<import('../../database/models/integrations/transaction').IntegrationTransactionAttributes> = {
+  const payload: Partial<IntegrationTransactionAttributes> = {
     workspaceId: existingCard.workspaceId,
     integrationUserId: existingCard.integrationUserId,
     integrationCardId: existingCard._id,
@@ -1244,8 +1250,8 @@ export function mapToGraphWithdrawFromCard(
  */
 export function mapGraphWithdrawResponseToCardUpdate(
   responseData: GraphInterfaces.TransactionRecord,
-  existingCard: import('../../database/models/integrations/card').IntegrationCardAttributes
-): Partial<import('../../database/models/integrations/card').IntegrationCardAttributes> {
+  existingCard: IntegrationCardAttributes
+): Partial<IntegrationCardAttributes> {
   const balanceRaw = responseData['balance_after'];
   let balanceAfter: number | undefined;
   if (typeof balanceRaw === 'number') {
@@ -1267,7 +1273,7 @@ export function mapGraphWithdrawResponseToCardUpdate(
     balanceAfter = Math.max(0, currentBalance - withdrawAmount); // Ensure non-negative balance
   }
 
-  const payload: Partial<import('../../database/models/integrations/card').IntegrationCardAttributes> = {
+  const payload: Partial<IntegrationCardAttributes> = {
     providerData: {
       ...(existingCard.providerData || {}),
       lastWithdrawResponse: responseData
@@ -1292,9 +1298,9 @@ export function mapGraphWithdrawResponseToCardUpdate(
  */
 export function mapGraphWithdrawResponseToTransactionPayload(
   responseData: Record<string, unknown>,
-  existingCard: import('../../database/models/integrations/card').IntegrationCardAttributes,
+  existingCard: IntegrationCardAttributes,
   input: UnifiedTypes.WithdrawFromCardInput
-): Partial<import('../../database/models/integrations/transaction').IntegrationTransactionAttributes> {
+): Partial<IntegrationTransactionAttributes> {
   const createdAt = (responseData['created_at'] ?? responseData['createdAt']) as string | undefined;
   const status = (responseData['status'] as string) || 'completed';
   const amount = responseData['amount'] as unknown as number | undefined;
@@ -1302,7 +1308,7 @@ export function mapGraphWithdrawResponseToTransactionPayload(
   const currency = (responseData['currency'] as string) || existingCard.currency || 'USD';
   const reference = (responseData['custom_reference'] as string) || input.reference || input.idempotencyKey;
 
-  const payload: Partial<import('../../database/models/integrations/transaction').IntegrationTransactionAttributes> = {
+  const payload: Partial<IntegrationTransactionAttributes> = {
     workspaceId: existingCard.workspaceId,
     integrationUserId: existingCard.integrationUserId,
     integrationCardId: existingCard._id,
@@ -1349,7 +1355,7 @@ export function mapGraphWalletAccountToDatabaseAccount(
   wallet: GraphInterfaces.WalletAccountRecord,
   workspaceId: Types.ObjectId,
   integrationUserId: Types.ObjectId
-): Partial<import('../../database/models/integrations/account').IntegrationAccountAttributes> {
+): Partial<IntegrationAccountAttributes> {
   return {
     workspaceId,
     integrationUserId,
@@ -1463,7 +1469,7 @@ export function mapGraphTransactionToUnified(transaction: GraphInterfaces.Transa
 export function mapGraphTransactionToDatabase(
   transaction: GraphInterfaces.TransactionRecord,
   workspaceId: Types.ObjectId
-): Partial<import('../../database/models/integrations/transaction').IntegrationTransactionAttributes> {
+): Partial<IntegrationTransactionAttributes> {
   return {
     workspaceId,
     provider: IntegrationProvider.Graph,
@@ -1561,7 +1567,7 @@ export function mapGraphPayoutDestinationToDatabase(
   destination: GraphInterfaces.PayoutDestinationRecord,
   workspaceId: Types.ObjectId,
   integrationUserId: Types.ObjectId
-): Partial<import('../../database/models/integrations/payout-destination').IntegrationPayoutDestinationAttributes> {
+): Partial<IntegrationPayoutDestinationAttributes> {
   return {
     workspaceId,
     integrationUserId,
@@ -1648,7 +1654,7 @@ export function mapGraphPayoutToDatabaseTransaction(
   payout: GraphInterfaces.PayoutRecord,
   workspaceId: Types.ObjectId,
   integrationUserId: Types.ObjectId
-): Partial<import('../../database/models/integrations/transaction').IntegrationTransactionAttributes> {
+): Partial<IntegrationTransactionAttributes> {
   return {
     workspaceId,
     integrationUserId,

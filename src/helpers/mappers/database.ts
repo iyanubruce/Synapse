@@ -10,6 +10,7 @@ import { IntegrationKycDocumentAttributes } from '../../database/models/integrat
 import { IntegrationBeneficialOwnerAttributes } from '../../database/models/integrations/beneficial-owner';
 import { IntegrationAccountAttributes } from '../../database/models/integrations/account';
 import { IntegrationTransactionAttributes } from '../../database/models/integrations/transaction';
+import { IntegrationPayoutDestinationAttributes } from '../../database/models/integrations/payout-destination';
 import * as UnifiedTypes from '../../interfaces/unified';
 import { Types } from 'mongoose';
 
@@ -1166,7 +1167,7 @@ export function mapDatabaseCardToUnified(card: any): UnifiedTypes.UnifiedCard {
  * Map database payout destination to unified
  */
 export function mapDatabasePayoutDestinationToUnified(
-  destination: import('../../database/models/integrations/payout-destination').IntegrationPayoutDestinationAttributes
+  destination: IntegrationPayoutDestinationAttributes
 ): UnifiedTypes.UnifiedPayoutDestination {
   return {
     id: destination._id.toString(),
@@ -1217,7 +1218,7 @@ export function mapDatabasePayoutDestinationToUnified(
  * Map database transaction to unified payout (for payout transactions)
  */
 export function mapDatabaseTransactionToUnifiedPayout(
-  transaction: import('../../database/models/integrations/transaction').IntegrationTransactionAttributes
+  transaction: IntegrationTransactionAttributes
 ): UnifiedTypes.UnifiedPayout {
   return {
     id: transaction.providerTransactionId,

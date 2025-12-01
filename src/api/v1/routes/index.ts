@@ -19,6 +19,6 @@ v1Router.use('/compliance', complianceRouter);
 v1Router.use('/workspace', workspaceRouter);
 v1Router.use('/routing', routingRouter);
 v1Router.use('/user', userRouter);
-v1Router.use('/transactions', transactionsRouter);
+// v1Router.use('/transactions', transactionsRouter);
 
 export default v1Router;
