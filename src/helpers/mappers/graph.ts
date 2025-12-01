@@ -5,13 +5,15 @@ import {
   IntegrationKycStatus,
   IntegrationKycLevel,
   IntegrationUserType,
-  IntegrationKycDocumentStatus
+  IntegrationKycDocumentStatus,
+  IntegrationTransactionType,
+  IntegrationTransactionCategory,
+  IntegrationTransactionMethod
 } from '../../constants/integrations';
 import { Types } from 'mongoose';
 import { IntegrationUserAttributes } from '../../database/models/integrations/user';
 import { IntegrationKycAttributes } from '../../database/models/integrations/kyc';
 import { IntegrationKycDocumentAttributes } from 'src/database/models/integrations/kyc-document';
-import { url } from 'inspector';
 export function mapToGraphIndividualUser(data: UnifiedTypes.CreateIndividualUserInput): GraphInterfaces.CreatePersonRequestData {
   if (data.type !== 'individual') {
     throw new Error('mapToGraphIndividualUser expects an individual CreateUserInput');
@@ -861,7 +863,7 @@ export function mapToGraphBankAccountUpdate(
 ): GraphInterfaces.UpdateBankAccountRequestData {
   // Graph API only allows updating the status field
   const status: 'active' | 'inactive' = data.status === 'active' ? 'active' : 'inactive';
-  
+
   return {
     status
   };
@@ -959,3 +961,355 @@ export function mapGraphToDatabaseAccount(
     isPrimary: false
   };
 }
+
+/**
+ * Maps CreateCardInput to Graph's CreateCardRequestData
+ */
+export function mapToGraphCard(data: UnifiedTypes.CreateCardInput): GraphInterfaces.CreateCardRequestData {
+  // Validate that either person_id or business_id is provided
+  if (!data.person_id && !data.business_id) {
+    throw new Error('Either person_id or business_id must be provided for Graph card creation');
+  }
+
+  // Validate required fields for Graph
+  if (!data.label) {
+    throw new Error('label is required for Graph card creation');
+  }
+  if (data.funding_amount === undefined) {
+    throw new Error('funding_amount is required for Graph card creation');
+  }
+
+  return {
+    person_id: data.person_id,
+    business_id: data.business_id,
+    label: data.label,
+    funding_amount: data.funding_amount,
+    secure_settings: data.secure_settings
+  };
+}
+
+/**
+ * Maps unified FundCardInput to Graph's FundCardRequestData
+ * Accepts optional providerCardId (Graph card id). If not provided, the mapper
+ * will try to use `data.providerCardId` if present.
+ */
+export function mapToGraphFundCard(
+  data: UnifiedTypes.FundCardInput,
+  providerCardId?: string
+): GraphInterfaces.FundCardRequestData {
+  const cardId = providerCardId || (data as any).providerCardId;
+  if (!cardId) {
+    throw new Error('provider card id is required to fund a Graph card');
+  }
+
+  if (data.amount === undefined || data.amount === null) {
+    throw new Error('amount is required to fund a Graph card');
+  }
+
+  return {
+    card_id: cardId,
+    amount: data.amount,
+    ...(data.reference && { custom_reference: data.reference })
+  };
+}
+
+/**
+ * Maps Graph's CardRecord to database IntegrationCard format
+ */
+export function mapGraphToDatabaseCard(
+  card: GraphInterfaces.CardRecord,
+  workspaceId: Types.ObjectId,
+  integrationUserId: Types.ObjectId
+) {
+  return {
+    workspaceId,
+    integrationUserId,
+    provider: IntegrationProvider.Graph as any,
+    providerCardId: card.id,
+    cardType: 'virtual' as any, // Graph cards are virtual
+
+    // Card holder information
+    holderName: card.cardholder_name,
+
+    // Card details
+    cardNumber: card.number, // Full decrypted number if available
+    last4Digits: card.number_masked?.slice(-4) || undefined,
+    expiryMonth: card.exp_month?.toString(),
+    expiryYear: card.exp_year?.toString(),
+    cvv: card.cvv, // Should be encrypted in storage
+    brand: card.brand,
+
+    // Card status
+    status: card.status as any,
+    isFrozen: card.status === 'frozen',
+    isTerminated: card.status === 'terminated',
+
+    // Billing address
+    billingAddress: card.billing_address
+      ? {
+          line1: card.billing_address.line1,
+          line2: card.billing_address.line2,
+          city: card.billing_address.city,
+          state: card.billing_address.state,
+          country: card.billing_address.country,
+          postalCode: card.billing_address.postal_code
+        }
+      : undefined,
+
+    // Card balance
+    balance: {
+      current: card.balance,
+      available: card.balance,
+      currency: card.currency
+    },
+
+    // Card settings and security (if available in response)
+    secureSettings: (card as any).secure_settings || undefined,
+
+    // Card metadata
+    currency: card.currency,
+    labelName: card.label,
+
+    // Provider-specific data
+    providerData: {
+      holderId: card.holder_id,
+      holderType: card.holder_type,
+      label: card.label,
+      numberMasked: card.number_masked,
+      pin: card.pin,
+      createdAt: card.created_at,
+      updatedAt: card.updated_at
+    },
+
+    // Raw data
+    raw: card,
+    isDeleted: card.is_deleted || false,
+    isActive: card.status === 'active',
+    isPrimary: false
+  };
+}
+
+/**
+ * Build an IntegrationCard update payload from Graph fund/top-up response
+ * @param responseData - the `response.data` object from Graph
+ * @param existingCard - the IntegrationCard document attributes
+ */
+export function mapGraphFundResponseToCardUpdate(
+  responseData: GraphInterfaces.TransactionRecord,
+  existingCard: import('../../database/models/integrations/card').IntegrationCardAttributes
+): Partial<import('../../database/models/integrations/card').IntegrationCardAttributes> {
+  const balanceRaw = responseData['balance_after'];
+  let balanceAfter: number | undefined;
+  if (typeof balanceRaw === 'number') {
+    balanceAfter = balanceRaw;
+  } else if (typeof balanceRaw === 'string' && balanceRaw.trim() !== '') {
+    const parsed = Number(balanceRaw);
+    if (!Number.isNaN(parsed)) balanceAfter = parsed;
+  }
+
+  // Fallback: Calculate balance if not provided by the response
+  if (balanceAfter === undefined) {
+    const currentBalance = existingCard.balance?.current || 0;
+    const fundAmount = typeof responseData['amount'] === 'number' ? responseData['amount'] : 
+                       (typeof responseData['amount'] === 'string' ? parseFloat(responseData['amount']) : 0);
+    balanceAfter = currentBalance + fundAmount;
+  }
+
+  const payload: Partial<import('../../database/models/integrations/card').IntegrationCardAttributes> = {
+    providerData: {
+      ...(existingCard.providerData || {}),
+      lastFundResponse: responseData
+    },
+    raw: responseData
+  };
+
+  if (typeof balanceAfter === 'number' && !Number.isNaN(balanceAfter)) {
+    const currency = (responseData['currency'] as string) || existingCard.currency;
+    payload.balance = {
+      current: balanceAfter,
+      available: balanceAfter,
+      currency
+    } as import('../../database/models/integrations/card').IntegrationCardAttributes['balance'];
+  }
+
+  return payload;
+}
+
+/**
+ * Build a IntegrationTransaction payload from Graph fund response
+ * @param responseData - the `response.data` object from Graph
+ * @param existingCard - the IntegrationCard document attributes
+ * @param input - original UnifiedTypes.FundCardInput
+ */
+export function mapGraphFundResponseToTransactionPayload(
+  responseData: Record<string, unknown>,
+  existingCard: import('../../database/models/integrations/card').IntegrationCardAttributes,
+  input: UnifiedTypes.FundCardInput
+): Partial<import('../../database/models/integrations/transaction').IntegrationTransactionAttributes> {
+  const createdAt = (responseData['created_at'] ?? responseData['createdAt']) as string | undefined;
+  const status = (responseData['status'] as string) || 'completed';
+  const amount = responseData['amount'] as unknown as number | undefined;
+  const finalAmount = amount ?? input.amount;
+  const currency = (responseData['currency'] as string) || existingCard.currency || 'USD';
+  const reference = (responseData['custom_reference'] as string) || input.reference || input.idempotencyKey;
+
+  const payload: Partial<import('../../database/models/integrations/transaction').IntegrationTransactionAttributes> = {
+    workspaceId: existingCard.workspaceId,
+    integrationUserId: existingCard.integrationUserId,
+    integrationCardId: existingCard._id,
+    provider: IntegrationProvider.Graph,
+    providerTransactionId: (responseData['id'] as string) || undefined,
+    transactionType: IntegrationTransactionType.Credit,
+    transactionCategory: IntegrationTransactionCategory.Topup,
+    transactionMethod: IntegrationTransactionMethod.Wallet,
+    status: status as import('../../constants/integrations').IntegrationTransactionStatus,
+    amount: finalAmount as number,
+    currency,
+    reference,
+    providerData: responseData,
+    raw: responseData,
+    initiatedAt: createdAt ? new Date(createdAt) : undefined,
+    completedAt: createdAt ? new Date(createdAt) : undefined
+  };
+
+  return payload;
+}
+// ...existing code...
+export function mapToGraphWithdrawFromCard(
+  data: UnifiedTypes.WithdrawFromCardInput,
+  providerCardId: string
+): GraphInterfaces.WithdrawFundsRequestData {
+  // Graph withdraw request shape differs by integration; build a flexible payload.
+  const payload: any = {
+    card_id: providerCardId,
+    amount: data.amount
+  };
+
+  if (data.currency) payload.currency = data.currency;
+  if (data.reference) payload.reference = data.reference;
+  if (data.idempotencyKey) payload.idempotency_key = data.idempotencyKey;
+  if (data.description) payload.description = data.description;
+  if (data.pin) payload.pin = data.pin;
+  if (data.metadata) payload.metadata = data.metadata;
+  if (typeof data.allowPartial === 'boolean') payload.allow_partial = data.allowPartial;
+  if (data.source) payload.source = data.source;
+
+  if (data.destination) {
+    const dest = data.destination;
+    // Normalize destination for Graph provider using camelCase fields from Unified types
+    if (dest.type === 'bank_account' || dest.accountNumber || dest.bankCode) {
+      payload.destination = {
+        type: 'bank_account',
+        account_number: dest.accountNumber,
+        account_name: dest.accountName,
+        bank_code: dest.bankCode,
+        routing_number: dest.routingNumber,
+        swift: dest.swift,
+        country: dest.country,
+        provider_destination_id: dest.providerDestinationId
+      };
+    } else if (dest.type === 'card' || dest.providerDestinationId) {
+      const cardNum = (dest.accountNumber || '') as string;
+      payload.destination = {
+        type: 'card',
+        card_id: dest.providerDestinationId,
+        card_number: cardNum || undefined,
+        card_last4: cardNum ? cardNum.slice(-4) : undefined
+      };
+    } else if (dest.type === 'wallet' || dest.walletAddress) {
+      payload.destination = {
+        type: 'wallet',
+        wallet_address: dest.walletAddress,
+        chain: dest.chain,
+        provider_destination_id: dest.providerDestinationId
+      };
+    } else {
+      // Fallback: passthrough whatever structure was provided
+      payload.destination = { ...dest };
+    }
+  }
+
+  return payload;
+}
+
+/**
+ * Maps Graph withdraw response to card update payload
+ */
+export function mapGraphWithdrawResponseToCardUpdate(
+  responseData: GraphInterfaces.TransactionRecord,
+  existingCard: import('../../database/models/integrations/card').IntegrationCardAttributes
+): Partial<import('../../database/models/integrations/card').IntegrationCardAttributes> {
+  const balanceRaw = responseData['balance_after'];
+  let balanceAfter: number | undefined;
+  if (typeof balanceRaw === 'number') {
+    balanceAfter = balanceRaw;
+  } else if (typeof balanceRaw === 'string' && balanceRaw.trim() !== '') {
+    const parsed = Number(balanceRaw);
+    if (!Number.isNaN(parsed)) balanceAfter = parsed;
+  }
+
+  // Fallback: Calculate balance if not provided by the response
+  if (balanceAfter === undefined) {
+    const currentBalance = existingCard.balance?.current || 0;
+    const withdrawAmount = typeof responseData['amount'] === 'number' ? responseData['amount'] : 
+                          (typeof responseData['amount'] === 'string' ? parseFloat(responseData['amount']) : 0);
+    balanceAfter = Math.max(0, currentBalance - withdrawAmount); // Ensure non-negative balance
+  }
+
+  const payload: Partial<import('../../database/models/integrations/card').IntegrationCardAttributes> = {
+    providerData: {
+      ...(existingCard.providerData || {}),
+      lastWithdrawResponse: responseData
+    },
+    raw: responseData
+  };
+
+  if (typeof balanceAfter === 'number' && !Number.isNaN(balanceAfter)) {
+    const currency = (responseData['currency'] as string) || existingCard.currency;
+    payload.balance = {
+      current: balanceAfter,
+      available: balanceAfter,
+      currency
+    };
+  }
+
+  return payload;
+}
+
+/**
+ * Maps Graph withdraw response to transaction payload
+ */
+export function mapGraphWithdrawResponseToTransactionPayload(
+  responseData: Record<string, unknown>,
+  existingCard: import('../../database/models/integrations/card').IntegrationCardAttributes,
+  input: UnifiedTypes.WithdrawFromCardInput
+): Partial<import('../../database/models/integrations/transaction').IntegrationTransactionAttributes> {
+  const createdAt = (responseData['created_at'] ?? responseData['createdAt']) as string | undefined;
+  const status = (responseData['status'] as string) || 'completed';
+  const amount = responseData['amount'] as unknown as number | undefined;
+  const finalAmount = amount ?? input.amount;
+  const currency = (responseData['currency'] as string) || existingCard.currency || 'USD';
+  const reference = (responseData['custom_reference'] as string) || input.reference || input.idempotencyKey;
+
+  const payload: Partial<import('../../database/models/integrations/transaction').IntegrationTransactionAttributes> = {
+    workspaceId: existingCard.workspaceId,
+    integrationUserId: existingCard.integrationUserId,
+    integrationCardId: existingCard._id,
+    provider: IntegrationProvider.Graph,
+    providerTransactionId: (responseData['id'] as string) || undefined,
+    transactionType: IntegrationTransactionType.Debit,
+    transactionCategory: IntegrationTransactionCategory.Withdrawal,
+    transactionMethod: IntegrationTransactionMethod.Wallet,
+    status: status as import('../../constants/integrations').IntegrationTransactionStatus,
+    amount: finalAmount as number,
+    currency,
+    reference,
+    providerData: responseData,
+    raw: responseData,
+    initiatedAt: createdAt ? new Date(createdAt) : undefined,
+    completedAt: createdAt ? new Date(createdAt) : undefined
+  };
+
+  return payload;
+}
+// ...existing code...

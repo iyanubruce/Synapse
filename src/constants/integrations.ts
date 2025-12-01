@@ -8,7 +8,8 @@ export enum IntegrationProvider {
 // User types
 export enum IntegrationUserType {
   Individual = 'individual',
-  Business = 'business'
+  Business = 'business',
+  CardUser = 'card_user'
 }
 
 // KYC Status

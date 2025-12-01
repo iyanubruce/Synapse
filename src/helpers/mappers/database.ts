@@ -6,8 +6,6 @@ import { IntegrationBeneficialOwnerAttributes } from '../../database/models/inte
 import { IntegrationAccountAttributes } from '../../database/models/integrations/account';
 import { IntegrationTransactionAttributes } from '../../database/models/integrations/transaction';
 import * as UnifiedTypes from '../../interfaces/unified';
-import { Doc } from 'zod/v4/core';
-import { DocumentStatus } from '../../interfaces/unified';
 import { Types } from 'mongoose';
 
 /**
@@ -83,6 +81,39 @@ export function parseUpdatePayload(
     ...(payload.dateOfBirth && { dateOfBirth: payload.dateOfBirth }),
     raw: unifiedResponse.raw,
     updatedAt: new Date()
+  };
+}
+
+/**
+ * Maps database IntegrationUser to UnifiedCardUser format
+ * Used specifically for virtual card users in Brail integration
+ */
+export function mapDatabaseUserToUnifiedCardUser(user: IntegrationUserAttributes): UnifiedTypes.UnifiedCardUser {
+  return {
+    id: user._id.toString(),
+    provider: user.provider as UnifiedTypes.ProviderTypeString,
+    customerEmail: user.email || '',
+    firstName: user.firstName || '',
+    lastName: user.lastName || '',
+    phoneNumber: user.phone || '',
+    dateOfBirth: user.dateOfBirth,
+    idNumber: user.raw?.idNumber || user.raw?.id_number || '',
+    idType: user.raw?.idType || user.raw?.id_type || '',
+    bvn: user.raw?.bvn || user.raw?.bankIdNumber,
+    userPhoto: user.raw?.userPhoto || user.raw?.user_photo,
+    address: user.address
+      ? {
+          line1: user.address.line1 || '',
+          houseName: user.address.line2 || user.raw?.houseName,
+          city: user.address.city || '',
+          state: user.address.state || '',
+          zipCode: user.address.postalCode || user.address.zipCode || ''
+        }
+      : undefined,
+    status: user.isActive ? 'active' : 'inactive',
+    createdAt: user.createdAt?.toISOString() || new Date().toISOString(),
+    updatedAt: user.updatedAt?.toISOString(),
+    raw: user.raw
   };
 }
 
@@ -747,9 +778,7 @@ export function mapDatabaseTransactionToUnifiedVirtualAccountTransaction(
     // Provider-specific data
     providerData: transaction.providerData,
 
-    // Reconciliation
-    isReconciled: transaction.isReconciled,
-    reconciledAt: transaction.reconciledAt?.toISOString(),
+    // Reconciliation fields are intentionally omitted to match the unified interface
 
     // Timestamps
     initiatedAt: transaction.initiatedAt?.toISOString(),
@@ -760,6 +789,61 @@ export function mapDatabaseTransactionToUnifiedVirtualAccountTransaction(
 
     // Raw provider response
     raw: transaction.raw
+  };
+}
+
+/**
+ * Maps a database transaction document to a general UnifiedTransaction
+ * @param transaction - IntegrationTransactionAttributes document from the database
+ * @returns UnifiedTransaction object
+ */
+export function mapDatabaseTransactionToUnified(transaction: IntegrationTransactionAttributes): UnifiedTypes.UnifiedTransaction {
+  return {
+    id: transaction._id.toString(),
+    provider: transaction.provider,
+    workspaceId: transaction.workspaceId?.toString(),
+
+    // Related entities
+    integrationUserId: transaction.integrationUserId?.toString(),
+    integrationAccountId: transaction.integrationAccountId?.toString(),
+    integrationCardId: transaction.integrationCardId?.toString(),
+
+    // Provider identification
+    providerTransactionId: transaction.providerTransactionId,
+
+    // Transaction classification
+    transactionType: transaction.transactionType,
+    transactionCategory: transaction.transactionCategory,
+    transactionMethod: transaction.transactionMethod,
+
+    // Status
+    status: transaction.status,
+
+    // Amount details
+    amount: transaction.amount,
+    currency: transaction.currency,
+    fee: transaction.fee,
+    netAmount: transaction.netAmount,
+
+    // Parties
+    sender: transaction.sender,
+    recipient: transaction.recipient,
+
+    // Descriptions & references
+    description: transaction.description,
+    reference: transaction.reference,
+
+    // Timing
+    initiatedAt: transaction.initiatedAt?.toISOString(),
+    completedAt: transaction.completedAt?.toISOString(),
+    createdAt: transaction.createdAt?.toISOString() || new Date().toISOString(),
+    updatedAt: transaction.updatedAt?.toISOString(),
+
+    // Provider-specific payloads
+    providerData: transaction.providerData,
+    raw: transaction.raw
+
+    // Reconciliation fields are intentionally omitted to match the unified interface
   };
 }
 
@@ -860,4 +944,213 @@ export function buildVirtualAccountTransactionsFilter(
   }
 
   return filter;
+}
+
+/**
+ * Builds a filter object for querying cards from the database
+ */
+export function buildCardFilter(
+  workspaceId: string,
+  provider: IntegrationProvider,
+  filters?: UnifiedTypes.ListCardsRequestData
+): any {
+  const filter: any = {
+    workspaceId: new Types.ObjectId(workspaceId),
+    provider,
+    isDeleted: false
+  };
+
+  if (!filters) {
+    return filter;
+  }
+
+  const f: any = filters;
+
+  // User filters
+  if (f.userId) {
+    filter.integrationUserId = new Types.ObjectId(f.userId);
+  }
+
+  if (f.integrationUserId) {
+    filter.integrationUserId = new Types.ObjectId(f.integrationUserId);
+  }
+
+  // Card ID filter
+  if (f.cardId) {
+    filter._id = new Types.ObjectId(f.cardId);
+  }
+
+  // Card type filter
+  if (f.cardType) {
+    filter.cardType = f.cardType;
+  }
+
+  // Card brand filter
+  if (f.cardBrand) {
+    filter.brand = f.cardBrand;
+  }
+
+  // Status filter
+  if (f.status) {
+    // Handle special statuses
+    if (f.status === 'deleted') {
+      filter.isDeleted = true;
+    } else if (f.status === 'frozen') {
+      filter.isFrozen = true;
+    } else if (f.status === 'terminated') {
+      filter.isTerminated = true;
+    } else {
+      filter.status = f.status;
+    }
+  }
+
+  // Currency filter
+  if (f.currency) {
+    filter.currency = f.currency.toUpperCase();
+  }
+
+  // Last 4 digits filter
+  if (f.last4) {
+    filter.last4Digits = f.last4;
+  }
+
+  // Holder filters
+  if (f.holderId) {
+    filter['providerData.holderId'] = f.holderId;
+  }
+
+  if (f.holderType) {
+    filter['providerData.holderType'] = f.holderType;
+  }
+
+  // Boolean status filters
+  if (f.isActive !== undefined) {
+    filter.isActive = f.isActive;
+  }
+
+  if (f.isDeleted !== undefined) {
+    filter.isDeleted = f.isDeleted;
+  }
+
+  if (f.isFrozen !== undefined) {
+    filter.isFrozen = f.isFrozen;
+  }
+
+  if (f.isTerminated !== undefined) {
+    filter.isTerminated = f.isTerminated;
+  }
+
+  if (f.isPrimary !== undefined) {
+    filter.isPrimary = f.isPrimary;
+  }
+
+  // Date range filters - createdAt
+  if (f.createdBefore || f.createdAfter || f.createdAtFrom || f.createdAtTo) {
+    filter.createdAt = {};
+
+    if (f.createdBefore) {
+      filter.createdAt.$lte = new Date(f.createdBefore);
+    }
+    if (f.createdAfter) {
+      filter.createdAt.$gte = new Date(f.createdAfter);
+    }
+    if (f.createdAtFrom) {
+      filter.createdAt.$gte = new Date(f.createdAtFrom);
+    }
+    if (f.createdAtTo) {
+      filter.createdAt.$lte = new Date(f.createdAtTo);
+    }
+  }
+
+  // Date range filters - updatedAt
+  if (f.updatedAtFrom || f.updatedAtTo) {
+    filter.updatedAt = {};
+    if (f.updatedAtFrom) {
+      filter.updatedAt.$gte = new Date(f.updatedAtFrom);
+    }
+    if (f.updatedAtTo) {
+      filter.updatedAt.$lte = new Date(f.updatedAtTo);
+    }
+  }
+
+  // Date range filters - activatedAt
+  if (f.activatedAtFrom || f.activatedAtTo) {
+    filter.activatedAt = {};
+    if (f.activatedAtFrom) {
+      filter.activatedAt.$gte = new Date(f.activatedAtFrom);
+    }
+    if (f.activatedAtTo) {
+      filter.activatedAt.$lte = new Date(f.activatedAtTo);
+    }
+  }
+
+  return filter;
+}
+
+/**
+ * Maps database IntegrationCard to UnifiedCard format
+ */
+export function mapDatabaseCardToUnified(card: any): UnifiedTypes.UnifiedCard {
+  // Determine status based on various fields
+  let status: any = card.status || 'active';
+  if (card.isDeleted) {
+    status = 'deleted';
+  } else if (card.isTerminated) {
+    status = 'terminated';
+  } else if (card.isFrozen) {
+    status = 'frozen';
+  }
+
+  return {
+    id: card._id.toString(),
+    userId: card.integrationUserId.toString(),
+    provider: card.provider,
+    providerId: card.providerCardId,
+
+    // Holder Information
+    holderType: card.providerData?.holderType,
+    cardholderName: card.holderName,
+    customerEmail: card.providerData?.customerEmail,
+
+    // Card Details
+    cardNumber: card.cardNumber,
+    cardNumberMasked: card.providerData?.numberMasked || card.cardNumber,
+    last4: card.last4Digits,
+    cardBrand: card.brand || '',
+    cardType: card.cardType,
+    label: card.labelName || card.providerData?.label,
+
+    // Financial Information
+    balance: card.balance?.current || card.balance?.available || 0,
+    currency: card.currency || card.balance?.currency || '',
+
+    // Security Details
+    expMonth: card.expiryMonth ? parseInt(card.expiryMonth) : undefined,
+    expYear: card.expiryYear ? parseInt(card.expiryYear) : undefined,
+    expiry: card.expiryMonth && card.expiryYear ? `${card.expiryMonth}/${card.expiryYear}` : card.providerData?.expiry,
+    cvv: card.cvv,
+    pin: card.providerData?.pin,
+
+    // Billing Information
+    billingAddress: card.billingAddress
+      ? {
+          street: card.billingAddress.line1,
+          city: card.billingAddress.city,
+          state: card.billingAddress.state,
+          country: card.billingAddress.country,
+          countryCode: card.billingAddress.countryCode,
+          zipCode: card.billingAddress.zipCode || card.billingAddress.postalCode,
+          postalCode: card.billingAddress.postalCode
+        }
+      : undefined,
+
+    // Status and Metadata
+    status,
+    reference: card.providerData?.reference,
+    createdStatus: card.providerData?.createdStatus,
+
+    // Timestamps
+    createdAt: card.createdAt?.toISOString() || card.providerData?.createdAt || new Date().toISOString(),
+    updatedAt: card.updatedAt?.toISOString() || card.providerData?.updatedAt
+  };
 }

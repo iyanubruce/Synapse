@@ -520,23 +520,52 @@ export interface UnifiedUser {
 export interface UnifiedCard {
   id: string;
   userId: string;
-  cardNumber: string;
+  holderType?: string; // Graph: 'person' | 'business'
+  cardholderName?: string; // Graph: cardholder_name, Brail: cardName
+  customerEmail?: string; // Brail specific
+
+  // Card Details
+  cardNumber?: string;
+  cardNumberMasked?: string;
+  last4?: string;
+  cardBrand: string;
   cardType: 'virtual' | 'physical' | CardType;
+  label?: string;
+
+  // Financial Information
   balance: number;
   currency: string;
-  status: 'active' | 'inactive' | 'frozen' | CardStatus;
-  expiry: string;
-  createdAt: string;
-}
 
-export interface UnifiedTransaction {
-  id: string;
-  amount: number;
-  currency: string;
-  type: 'credit' | 'debit' | TransactionType;
-  status: 'pending' | 'completed' | 'failed' | TransactionStatus;
-  description: string;
+  // Security Details
+  expMonth?: number; // Graph: exp_month
+  expYear?: number; // Graph: exp_year
+  expiry?: string; // Brail: expiry (formatted string)
+  cvv?: string; // Graph: cvv, Brail: cvv2
+  pin?: string; // Graph: pin (encrypted)
+
+  // Billing Information
+  billingAddress?: {
+    street?: string;
+    city?: string;
+    state?: string;
+    country?: string;
+    countryCode?: string;
+    zipCode?: string;
+    postalCode?: string;
+  };
+
+  // Status and Metadata
+  status: 'active' | 'inactive' | 'frozen' | 'terminated' | 'deleted' | 'invalid' | CardStatus;
+  reference?: string; // Brail: reference (transaction or creation reference)
+  createdStatus?: string; // Brail: createdStatus (card creation workflow status)
+
+  // Timestamps
   createdAt: string;
+  updatedAt?: string;
+
+  // Provider Information
+  provider: IntegrationProvider;
+  providerId: string; // Original ID from the provider
 }
 
 export interface UnifiedBeneficiary {
@@ -1175,6 +1204,106 @@ export interface CreateVirtualAccountInput {
   customerId?: string;
 }
 
+export interface CreateCardInput {
+  // Holder identification (required)
+  person_id?: string; // Graph specific
+  business_id?: string; // Graph specific
+
+  // Brail specific fields
+  customerEmail?: string;
+  firstName?: string;
+  lastName?: string;
+  reference?: string;
+
+  // Card details
+  label?: string; // Graph: card label/name
+  cardBrand?: string; // Brail: 'visa', 'mastercard', etc.
+  cardType?: string; // Brail: 'virtual', 'physical'
+
+  // Funding/Amount
+  funding_amount?: number; // Graph: initial funding amount
+  amount?: number; // Brail: card creation amount
+
+  // Security settings (Graph specific)
+  secure_settings?: {
+    atm_withdrawal_enabled?: boolean;
+    online_payment_enabled?: boolean;
+    contactless_payment_enabled?: boolean;
+    daily_withdrawal_limit?: number;
+    daily_payment_limit?: number;
+    [key: string]: any;
+  };
+
+  // Common fields
+  currency?: string;
+}
+
+export interface FundCardInput {
+  // Target card identifiers
+  cardId?: string; // local DB id
+
+  // Amount to fund (required)
+  amount: number;
+  currency?: string;
+
+  // Optional reference/idempotency
+  reference?: string;
+  idempotencyKey?: string;
+
+  // Source of funds/context (e.g., 'wallet', 'external')
+  source?: string;
+
+  // Any provider-specific metadata
+  metadata?: Record<string, any>;
+}
+export interface ListCardsRequestData {
+  // Provider filter
+  provider?: ProviderType | ProviderTypeString;
+
+  // User filters
+  userId?: string;
+
+  // Card filters
+  cardId?: string;
+  cardType?: 'virtual' | 'physical' | CardType | string;
+  cardBrand?: string;
+  status?: 'active' | 'inactive' | 'frozen' | 'terminated' | 'deleted' | 'invalid' | CardStatus | string;
+  currency?: string;
+  last4?: string;
+
+  // Holder filters
+  holderType?: 'person' | 'business' | string;
+
+  // Status filters
+  isActive?: boolean;
+  isDeleted?: boolean;
+  isFrozen?: boolean;
+  isTerminated?: boolean;
+  isPrimary?: boolean;
+
+  // Date range filters
+  createdBefore?: string;
+  createdAfter?: string;
+  createdAtFrom?: Date | string;
+  createdAtTo?: Date | string;
+  updatedAtFrom?: Date | string;
+  updatedAtTo?: Date | string;
+  activatedAtFrom?: Date | string;
+  activatedAtTo?: Date | string;
+
+  // Pagination
+  page?: number;
+  per_page?: number;
+  take?: number;
+  limit?: number;
+  skip?: number;
+
+  // Sorting
+  order?: 'asc' | 'desc' | string;
+  sort?: string | Record<string, 1 | -1>;
+  sortBy?: string;
+}
+
 export interface UnifiedVirtualAccount {
   id: string;
   provider: ProviderType | ProviderTypeString;
@@ -1415,6 +1544,162 @@ export interface UnifiedVirtualAccountTransaction {
   initiatedAt?: string;
   completedAt?: string;
   failedAt?: string;
+  createdAt: string;
+  updatedAt?: string;
+
+  // Raw provider response
+  raw?: any;
+}
+
+export interface UnifiedTransaction {
+  id: string;
+  provider?: IntegrationProvider | ProviderType | ProviderTypeString | string;
+  workspaceId?: string;
+
+  // Related entities
+  integrationUserId?: string;
+  integrationAccountId?: string;
+  integrationCardId?: string;
+
+  // Provider identification
+  providerTransactionId?: string;
+
+  // Transaction classification
+  transactionType?: IntegrationTransactionType | TransactionType | string;
+  transactionCategory?: IntegrationTransactionCategory | string;
+  transactionMethod?: IntegrationTransactionMethod | string;
+
+  // Status
+  status?: IntegrationTransactionStatus | TransactionStatus | string;
+
+  // Amount details
+  amount?: number;
+  currency?: string;
+  fee?: number;
+  netAmount?: number;
+
+  // Parties
+  sender?: any;
+  recipient?: any;
+
+  // Descriptions & references
+  description?: string;
+  reference?: string;
+
+  // Timing
+  initiatedAt?: string;
+  completedAt?: string;
+  createdAt?: string;
+  updatedAt?: string;
+
+  // Provider-specific payloads
+  providerData?: Record<string, any> | any;
+  raw?: any;
+}
+
+export interface WithdrawFromCardInput {
+  cardId: string;
+
+  amount: number;
+
+  currency?: string;
+
+  destination?: {
+    type?: 'bank_account' | 'card' | 'wallet' | 'external' | string;
+    accountNumber?: string;
+    accountName?: string;
+    bankCode?: string;
+    routingNumber?: string;
+    swift?: string;
+    country?: string;
+    providerDestinationId?: string;
+    walletAddress?: string;
+    chain?: string;
+  };
+
+  beneficiaryId?: string;
+
+  reference?: string;
+  description?: string;
+
+  idempotencyKey?: string;
+
+  pin?: string;
+
+  metadata?: Record<string, any>;
+
+  source?: 'balance' | 'funding' | string;
+
+  allowPartial?: boolean;
+}
+
+export interface UpdateCardSecureSettingsInput {
+  // Security settings for card transactions
+  atmWithdrawal?: boolean;
+  onlinePayment?: boolean;
+  contactless?: boolean;
+  posPayment?: boolean;
+  foreignTransaction?: boolean;
+
+  // Additional security options
+  pinEnabled?: boolean;
+
+  // Metadata
+  metadata?: Record<string, any>;
+}
+
+export interface RegisterVirtualCardUserInput {
+  // User identification
+  customerEmail: string;
+  firstName: string;
+  lastName: string;
+  phoneNumber: string;
+  dateOfBirth?: string; // Optional, required only for Ghanaian customers
+
+  // Identity verification
+  idNumber: string;
+  idType: string;
+  bvn: string; // Bank Verification Number
+  userPhoto: string; // URL or base64 encoded image
+
+  // Address information
+  line1: string;
+  houseName: string;
+  city: string;
+  state: string;
+  zipCode: string;
+}
+
+export interface UnifiedCardUser {
+  id: string;
+  provider: ProviderTypeString;
+
+  // User information
+  customerEmail: string;
+  firstName: string;
+  lastName: string;
+  phoneNumber: string;
+  dateOfBirth?: string;
+
+  // Identity information
+  idNumber: string;
+  idType: string;
+  bvn?: string;
+  userPhoto?: string;
+
+  // Address
+  address?: {
+    line1: string;
+    houseName?: string;
+    city: string;
+    state: string;
+    zipCode: string;
+  };
+
+  // Status
+  status: 'active' | 'inactive' | 'pending';
+
+  // Timestamps
   createdAt: string;
   updatedAt?: string;
 

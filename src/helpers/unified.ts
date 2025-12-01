@@ -12,9 +12,9 @@ import {
   IntegrationKycLevel,
   IntegrationKycStatus,
   IntegrationProvider,
-  IntegrationUserType,
-  IntegrationKycDocumentStatus,
-  IntegrationAccountStatusDetailed
+  IntegrationAccountStatusDetailed,
+  IntegrationCardStatus,
+  IntegrationUserType
 } from '../constants/integrations';
 import * as HifiBridgeInterfaces from '../interfaces/hifi-bridge';
 import * as GraphInterfaces from '../interfaces/graph';
@@ -22,10 +22,13 @@ import { Types } from 'mongoose';
 import mongoose from 'mongoose';
 import * as IntegrationKycDocumentRepo from '../database/repositories/integrations/kyc-document';
 import { IntegrationKycAttributes } from '../database/models/integrations/kyc';
+import { IntegrationUserAttributes } from '../database/models/integrations/user';
 import * as BrailInterfaces from '../interfaces/brail';
 import * as UboRepo from '../database/repositories/integrations/beneficial-owner';
 import * as IntegrationAccountRepo from '../database/repositories/integrations/account';
 import * as IntegrationTransactionRepo from '../database/repositories/integrations/transaction';
+import * as IntegrationCardRepo from '../database/repositories/integrations/card';
+import { map } from 'zod';
 interface IProviderAdapter {
   createUser(
     data: UnifiedTypes.CreateUserInput,
@@ -133,13 +136,27 @@ interface IProviderAdapter {
     workspaceId: string,
     data: UnifiedTypes.ListVirtualAccountTransactionsRequestData
   ): Promise<UnifiedTypes.UnifiedVirtualAccountTransaction[]>;
-  createCard(userId: string, data: any): Promise<UnifiedTypes.UnifiedCard>;
-  getCard(cardId: string): Promise<UnifiedTypes.UnifiedCard>;
-  listCards(userId: string): Promise<UnifiedTypes.UnifiedCard[]>;
-  freezeCard(cardId: string): Promise<UnifiedTypes.UnifiedCard>;
-  unfreezeCard(cardId: string): Promise<UnifiedTypes.UnifiedCard>;
-  terminateCard(cardId: string): Promise<void>;
 
+  // Cards
+  createCard(workspaceId: string, userId: string, data: UnifiedTypes.CreateCardInput): Promise<UnifiedTypes.UnifiedCard>;
+  getCard(workspaceId: string, cardId: string): Promise<UnifiedTypes.UnifiedCard>;
+  listCards(workspaceId: string, filter: UnifiedTypes.ListCardsRequestData): Promise<UnifiedTypes.UnifiedCard[]>;
+  fundCard(workspaceId: string, data: UnifiedTypes.FundCardInput): Promise<UnifiedTypes.UnifiedTransaction>;
+  freezeCard(workspaceId: string, cardId: string): Promise<UnifiedTypes.UnifiedCard>;
+  unfreezeCard(workspaceId: string, cardId: string): Promise<UnifiedTypes.UnifiedCard>;
+  withdrawFromCard(workspaceId: string, data: UnifiedTypes.WithdrawFromCardInput): Promise<UnifiedTypes.UnifiedTransaction>;
+  updateSecureSettings(
+    workspaceId: string,
+    cardId: string,
+    data: UnifiedTypes.UpdateCardSecureSettingsInput
+  ): Promise<UnifiedTypes.UnifiedCard>;
+  terminateCard(workspaceId: string, cardId: string): Promise<void>;
+  registerVirtualCardUser(
+    workspaceId: string,
+    data: UnifiedTypes.RegisterVirtualCardUserInput
+  ): Promise<UnifiedTypes.UnifiedCardUser>;
+  listCardUsers(workspaceId: string): Promise<UnifiedTypes.UnifiedCardUser[]>;
+  getCardUser(workspaceId: string, cardUserId: string): Promise<UnifiedTypes.UnifiedCardUser>;
   addTransaction(data: any): Promise<UnifiedTypes.UnifiedTransaction>;
   getTransaction(transactionId: string): Promise<UnifiedTypes.UnifiedTransaction>;
   listTransactions(filters?: any): Promise<UnifiedTypes.UnifiedTransaction[]>;
@@ -280,6 +297,8 @@ class HifiBridgeAdapter implements IProviderAdapter {
     const response = await this.hifiBridge.HifiBridgeRequests.submitKyc(userId, data);
     return response;
   }
+
+  // Withdraw from card (not supported by HifiBridge in this implementation)
 
   async upgradePersonKyc(
     workspaceId: string,
@@ -736,17 +755,28 @@ class HifiBridgeAdapter implements IProviderAdapter {
 
     return transactions.map((txn) => DatabaseMappers.mapDatabaseTransactionToUnifiedVirtualAccountTransaction(txn));
   }
-  async createCard(userId: string, data: any): Promise<UnifiedTypes.UnifiedCard> {
+
+  //Cards
+  async createCard(workspaceId: string, userId: string, data: UnifiedTypes.CreateCardInput): Promise<UnifiedTypes.UnifiedCard> {
+    throw new Error('HifiBridge does not support card issuance');
+  }
+
+  fundCard(workspaceId: string, data: UnifiedTypes.FundCardInput): Promise<UnifiedTypes.UnifiedCard> {
     throw new Error('HifiBridge does not support card issuance');
   }
   async getCard(cardId: string): Promise<UnifiedTypes.UnifiedCard> {
     throw new Error('HifiBridge does not support cards');
   }
 
-  async listCards(userId: string): Promise<UnifiedTypes.UnifiedCard[]> {
-    return [];
+  async listCards(workspaceId: string, filter: UnifiedTypes.ListCardsRequestData): Promise<UnifiedTypes.UnifiedCard[]> {
+    throw new Error('HifiBridge does not support cards');
   }
-
+  async withdrawFromCard(
+    workspaceId: string,
+    data: UnifiedTypes.WithdrawFromCardInput
+  ): Promise<UnifiedTypes.UnifiedTransaction> {
+    throw new Error('HifiBridge does not support withdrawFromCard');
+  }
   async freezeCard(cardId: string): Promise<UnifiedTypes.UnifiedCard> {
     throw new Error('HifiBridge does not support cards');
   }
@@ -755,20 +785,34 @@ class HifiBridgeAdapter implements IProviderAdapter {
     throw new Error('HifiBridge does not support cards');
   }
 
+  updateSecureSettings(
+    workspaceId: string,
+    cardId: string,
+    data: UnifiedTypes.UpdateCardSecureSettingsInput
+  ): Promise<UnifiedTypes.UnifiedCard> {
+    throw new Error('HifiBridge does not support cards');
+  }
   async terminateCard(cardId: string): Promise<void> {
     throw new Error('HifiBridge does not support cards');
   }
 
+  async registerVirtualCardUser(
+    workspaceId: string,
+    data: UnifiedTypes.RegisterVirtualCardUserInput
+  ): Promise<UnifiedTypes.UnifiedCardUser> {
+    throw new Error('HifiBridge does not support virtual card users');
+  }
+
+  async listCardUsers(workspaceId: string): Promise<UnifiedTypes.UnifiedCardUser[]> {
+    throw new Error('HifiBridge does not support virtual card users');
+  }
+
+  async getCardUser(workspaceId: string, cardUserId: string): Promise<UnifiedTypes.UnifiedCardUser> {
+    throw new Error('HifiBridge does not support virtual card users');
+  }
+
   async addTransaction(data: any): Promise<UnifiedTypes.UnifiedTransaction> {
-    return {
-      id: 'txn_' + Date.now(),
-      amount: data.amount,
-      currency: data.currency,
-      type: data.type,
-      status: 'completed',
-      description: data.description,
-      createdAt: new Date().toISOString()
-    };
+    throw new Error('HifiBridge does not support adding transactions');
   }
 
   async getTransaction(transactionId: string): Promise<UnifiedTypes.UnifiedTransaction> {
@@ -1478,6 +1522,340 @@ class GraphAdapter implements IProviderAdapter {
   ): Promise<UnifiedTypes.UnifiedVirtualAccountTransaction[]> {
     throw new Error('Graph does not support Virtual Accounts');
   }
+
+  //Cards
+  async createCard(workspaceId: string, userId: string, data: UnifiedTypes.CreateCardInput): Promise<UnifiedTypes.UnifiedCard> {
+    const existingUser = await IntegrationUserRepo.getIntegrationUserById(new Types.ObjectId(userId));
+    if (!existingUser || existingUser.workspaceId.toString() !== workspaceId) {
+      throw new Error(`User ${userId} not found`);
+    }
+    const requestData = GraphMappers.mapToGraphCard(data);
+    const response = await this.graph.GraphRequests.createCard(requestData);
+
+    const databaseCardData = GraphMappers.mapGraphToDatabaseCard(response.data, existingUser.workspaceId, existingUser._id);
+    const createdCard = await IntegrationCardRepo.createIntegrationCard(databaseCardData);
+    return DatabaseMappers.mapDatabaseCardToUnified(createdCard);
+  }
+
+  async getCard(workspaceId: string, cardId: string): Promise<UnifiedTypes.UnifiedCard> {
+    const existingCard = await IntegrationCardRepo.getIntegrationCardById(new Types.ObjectId(cardId));
+    if (
+      !existingCard ||
+      existingCard.provider !== IntegrationProvider.Graph ||
+      existingCard.workspaceId.toString() !== workspaceId
+    ) {
+      throw new Error(`Card ${cardId} not found`);
+    }
+    return DatabaseMappers.mapDatabaseCardToUnified(existingCard);
+  }
+
+  async listCards(workspaceId: string, filters?: UnifiedTypes.ListCardsRequestData): Promise<UnifiedTypes.UnifiedCard[]> {
+    const filter = DatabaseMappers.buildCardFilter(workspaceId, IntegrationProvider.Graph, filters);
+
+    const cards = await IntegrationCardRepo.getAllIntegrationCards(filter, {
+      limit: filters?.per_page || 100,
+      skip: filters?.page ? (filters.page - 1) * (filters.per_page || 100) : 0,
+      sort: { createdAt: -1 }
+    });
+
+    return cards.map((card) => DatabaseMappers.mapDatabaseCardToUnified(card));
+  }
+
+  async fundCard(workspaceId: string, data: UnifiedTypes.FundCardInput): Promise<UnifiedTypes.UnifiedTransaction> {
+    const existingCard = await IntegrationCardRepo.getIntegrationCardById(new Types.ObjectId(data.cardId));
+    if (
+      !existingCard ||
+      existingCard.workspaceId.toString() !== workspaceId ||
+      existingCard.provider !== IntegrationProvider.Graph
+    ) {
+      throw new Error(`Card ${data.cardId} not found`);
+    }
+    const session = await mongoose.startSession();
+    session.startTransaction();
+    try {
+      const requestData = GraphMappers.mapToGraphFundCard(data, existingCard.providerCardId);
+      const response = await this.graph.GraphRequests.fundCard(requestData);
+
+      const existingTxn = await IntegrationTransactionRepo.getIntegrationTransactionByProvider(
+        existingCard.workspaceId,
+        IntegrationProvider.Graph,
+        response.data.id,
+        session
+      );
+
+      const cardUpdatePayload = GraphMappers.mapGraphFundResponseToCardUpdate(response.data, existingCard);
+
+      if (cardUpdatePayload.balance) {
+        // Ensure balance fields are valid numbers
+        const bal = cardUpdatePayload.balance;
+        if (typeof bal.current !== 'number' || Number.isNaN(bal.current)) delete cardUpdatePayload.balance;
+      }
+
+      await IntegrationCardRepo.updateIntegrationCard(existingCard._id, cardUpdatePayload, session);
+
+      // Create transaction if it does not exist, capture created txn
+      let resultingTxn: import('../database/models/integrations/transaction').IntegrationTransactionAttributes | null =
+        existingTxn || null;
+
+      if (!existingTxn) {
+        const txnPayload = GraphMappers.mapGraphFundResponseToTransactionPayload(
+          response.data as unknown as Record<string, unknown>,
+          existingCard,
+          data
+        );
+        resultingTxn = await IntegrationTransactionRepo.createIntegrationTransaction(txnPayload, session);
+      }
+
+      await session.commitTransaction();
+
+      // Ensure we have the transaction to return
+      if (!resultingTxn) {
+        // Try to fetch by provider id as a fallback
+        const fetched = await IntegrationTransactionRepo.getIntegrationTransactionByProvider(
+          existingCard.workspaceId,
+          IntegrationProvider.Graph,
+          response.data.id
+        );
+        resultingTxn = fetched || null;
+      }
+
+      if (!resultingTxn) {
+        // As a last resort, return the updated card mapped to unified card
+        const finalCard = await IntegrationCardRepo.getIntegrationCardById(existingCard._id);
+        if (!finalCard) {
+          throw new Error('Failed to retrieve updated card');
+        }
+        return DatabaseMappers.mapDatabaseCardToUnified(finalCard);
+      }
+
+      return DatabaseMappers.mapDatabaseTransactionToUnified(resultingTxn);
+    } catch (error) {
+      await session.abortTransaction();
+      throw error;
+    } finally {
+      session.endSession();
+    }
+  }
+
+  async withdrawFromCard(
+    workspaceId: string,
+    data: UnifiedTypes.WithdrawFromCardInput
+  ): Promise<UnifiedTypes.UnifiedTransaction> {
+    const existingCard = await IntegrationCardRepo.getIntegrationCardById(new Types.ObjectId(data.cardId));
+    if (!existingCard || existingCard.workspaceId.toString() !== workspaceId) {
+      throw new Error(`Card ${data.cardId} not found`);
+    }
+
+    const requestData = GraphMappers.mapToGraphWithdrawFromCard(data, existingCard.providerCardId);
+
+    const session = await mongoose.startSession();
+    session.startTransaction();
+    try {
+      const response = await this.graph.GraphRequests.withdrawFunds(requestData);
+
+      const existingTxn = await IntegrationTransactionRepo.getIntegrationTransactionByProvider(
+        existingCard.workspaceId,
+        IntegrationProvider.Graph,
+        response.data.id,
+        session
+      );
+
+      const cardUpdatePayload = GraphMappers.mapGraphWithdrawResponseToCardUpdate(response.data, existingCard);
+
+      if (cardUpdatePayload.balance) {
+        // Ensure balance fields are valid numbers
+        const bal = cardUpdatePayload.balance;
+        if (typeof bal.current !== 'number' || Number.isNaN(bal.current)) delete cardUpdatePayload.balance;
+      }
+
+      await IntegrationCardRepo.updateIntegrationCard(existingCard._id, cardUpdatePayload, session);
+
+      // Create transaction if it does not exist, capture created txn
+      let resultingTxn: any = existingTxn || null;
+
+      if (!existingTxn) {
+        const txnPayload = GraphMappers.mapGraphWithdrawResponseToTransactionPayload(
+          response.data as unknown as Record<string, unknown>,
+          existingCard,
+          data
+        );
+
+        resultingTxn = await IntegrationTransactionRepo.createIntegrationTransaction(txnPayload, session);
+      }
+
+      await session.commitTransaction();
+
+      // Ensure we have the transaction to return
+      if (!resultingTxn) {
+        // Try to fetch by provider id as a fallback
+        resultingTxn = await IntegrationTransactionRepo.getIntegrationTransactionByProvider(
+          existingCard.workspaceId,
+          IntegrationProvider.Graph,
+          response.data.id
+        );
+      }
+
+      if (!resultingTxn) {
+        // As a last resort, return the updated card mapped to unified card
+        const finalCard = await IntegrationCardRepo.getIntegrationCardById(existingCard._id);
+        if (!finalCard) {
+          throw new Error('Failed to retrieve updated card');
+        }
+        return DatabaseMappers.mapDatabaseCardToUnified(finalCard) as any;
+      }
+
+      return DatabaseMappers.mapDatabaseTransactionToUnified(resultingTxn as any) as any;
+    } catch (error) {
+      await session.abortTransaction();
+      throw error;
+    } finally {
+      session.endSession();
+    }
+  }
+
+  async freezeCard(workspaceId: string, cardId: string): Promise<UnifiedTypes.UnifiedCard> {
+    const existingCard = await IntegrationCardRepo.getIntegrationCardById(new Types.ObjectId(cardId));
+    if (
+      !existingCard ||
+      existingCard.workspaceId.toString() !== workspaceId ||
+      existingCard.provider !== IntegrationProvider.Graph
+    ) {
+      throw new Error(`Card ${cardId} not found`);
+    }
+
+    const response = await this.graph.GraphRequests.freezeCard(existingCard.providerCardId, { status: 'inactive' });
+
+    const updatedCard = await IntegrationCardRepo.updateIntegrationCard(existingCard._id, {
+      status: response.data.status as IntegrationCardStatus
+    });
+
+    if (!updatedCard) {
+      throw new Error(`Failed to update card ${cardId}`);
+    }
+
+    return DatabaseMappers.mapDatabaseCardToUnified(updatedCard);
+  }
+
+  async unfreezeCard(workspaceId: string, cardId: string): Promise<UnifiedTypes.UnifiedCard> {
+    const existingCard = await IntegrationCardRepo.getIntegrationCardById(new Types.ObjectId(cardId));
+    if (
+      !existingCard ||
+      existingCard.workspaceId.toString() !== workspaceId ||
+      existingCard.provider !== IntegrationProvider.Graph
+    ) {
+      throw new Error(`Card ${cardId} not found`);
+    }
+
+    const response = await this.graph.GraphRequests.freezeCard(existingCard.providerCardId, { status: 'active' });
+
+    const updatedCard = await IntegrationCardRepo.updateIntegrationCard(existingCard._id, {
+      status: response.data.status as IntegrationCardStatus
+    });
+
+    if (!updatedCard) {
+      throw new Error(`Failed to update card ${cardId}`);
+    }
+
+    return DatabaseMappers.mapDatabaseCardToUnified(updatedCard);
+  }
+  async updateSecureSettings(
+    workspaceId: string,
+    cardId: string,
+    data: UnifiedTypes.UpdateCardSecureSettingsInput
+  ): Promise<UnifiedTypes.UnifiedCard> {
+    const session = await mongoose.startSession();
+    session.startTransaction();
+
+    try {
+      // Find the card in the database
+      const card = await IntegrationCardRepo.getIntegrationCardById(cardId, session);
+
+      if (!card || card.workspaceId.toString() !== workspaceId) {
+        throw new Error(`Card ${cardId} not found`);
+      }
+
+      // Graph API only supports updating mobile and pin, not individual security flags
+      // We'll store the security settings in the database and optionally update pin if provided
+      const updateData: GraphInterfaces.UpdateSecureSettingsRequestData = {};
+
+      if (data.pinEnabled !== undefined && data.metadata?.pin) {
+        updateData.pin = data.metadata.pin;
+      }
+      if (data.metadata?.mobile) {
+        updateData.mobile = data.metadata.mobile;
+      }
+
+      // Only call Graph API if we have mobile or pin to update
+      if (Object.keys(updateData).length > 0) {
+        const response = await this.graph.GraphRequests.updateSecureSettings(card.providerCardId, updateData);
+
+        if (response.status !== 'success') {
+          throw new Error(`Failed to update secure settings: ${response.message}`);
+        }
+      }
+
+      // Update the card in the database with the security settings
+      const secureSettings = {
+        atmWithdrawal: data.atmWithdrawal ?? card.secureSettings?.atmWithdrawal ?? true,
+        onlinePayment: data.onlinePayment ?? card.secureSettings?.onlinePayment ?? true,
+        contactless: data.contactless ?? card.secureSettings?.contactless ?? true,
+        posPayment: data.posPayment ?? card.secureSettings?.posPayment ?? true,
+        foreignTransaction: data.foreignTransaction ?? card.secureSettings?.foreignTransaction ?? true
+      };
+
+      const updatePayload = {
+        secureSettings,
+        providerData: {
+          ...card.providerData,
+          pinSet: data.pinEnabled ?? card.providerData?.pinSet
+        },
+        updatedAt: new Date()
+      };
+
+      const updatedCard = await IntegrationCardRepo.updateIntegrationCard(cardId, updatePayload, session);
+
+      if (!updatedCard) {
+        throw new Error(`Failed to update card ${cardId} in database`);
+      }
+
+      await session.commitTransaction();
+      return DatabaseMappers.mapDatabaseCardToUnified(updatedCard);
+    } catch (error) {
+      await session.abortTransaction();
+      throw error;
+    } finally {
+      session.endSession();
+    }
+  }
+  async terminateCard(workspaceId: string, cardId: string): Promise<void> {
+    const existingCard = await IntegrationCardRepo.getIntegrationCardById(new Types.ObjectId(cardId));
+    if (
+      !existingCard ||
+      existingCard.workspaceId.toString() !== workspaceId ||
+      existingCard.provider !== IntegrationProvider.Graph
+    ) {
+      throw new Error(`Card ${cardId} not found`);
+    }
+
+    await this.graph.GraphRequests.closeCard(existingCard.providerCardId);
+
+    await IntegrationCardRepo.deleteIntegrationCard(cardId);
+  }
+
+  async registerVirtualCardUser(
+    workspaceId: string,
+    data: UnifiedTypes.RegisterVirtualCardUserInput
+  ): Promise<UnifiedTypes.UnifiedCardUser> {
+    throw new Error('Graph does not support virtual card user registration');
+  }
+
+  async listCardUsers(workspaceId: string): Promise<UnifiedTypes.UnifiedCardUser[]> {
+    throw new Error('Graph does not support listing card users');
+  }
+
+  async getCardUser(workspaceId: string, cardUserId: string): Promise<UnifiedTypes.UnifiedCardUser> {
+    throw new Error('Graph does not support retrieving card users');
+  }
   async createAccount(userId: string, data: any): Promise<UnifiedTypes.UnifiedBankAccount> {
     return {
       id: 'acc_' + Date.now(),
@@ -1500,50 +1878,8 @@ class GraphAdapter implements IProviderAdapter {
     // DELETE /bank_account/{account_id}
   }
 
-  async createCard(userId: string, data: any): Promise<UnifiedTypes.UnifiedCard> {
-    return {
-      id: 'card_' + Date.now(),
-      userId,
-      cardNumber: data.cardNumber,
-      cardType: 'virtual',
-      balance: data.funding_amount || 0,
-      currency: 'USD',
-      status: 'active',
-      expiry: data.expiry,
-      createdAt: new Date().toISOString()
-    };
-  }
-
-  async getCard(cardId: string): Promise<UnifiedTypes.UnifiedCard> {
-    return { id: cardId } as UnifiedTypes.UnifiedCard;
-  }
-
-  async listCards(userId: string): Promise<UnifiedTypes.UnifiedCard[]> {
-    return [];
-  }
-
-  async freezeCard(cardId: string): Promise<UnifiedTypes.UnifiedCard> {
-    return { id: cardId, status: 'frozen' } as UnifiedTypes.UnifiedCard;
-  }
-
-  async unfreezeCard(cardId: string): Promise<UnifiedTypes.UnifiedCard> {
-    return { id: cardId, status: 'active' } as UnifiedTypes.UnifiedCard;
-  }
-
-  async terminateCard(cardId: string): Promise<void> {
-    // DELETE /card/{card_id}
-  }
-
   async addTransaction(data: any): Promise<UnifiedTypes.UnifiedTransaction> {
-    return {
-      id: 'txn_' + Date.now(),
-      amount: data.amount,
-      currency: data.currency,
-      type: data.type,
-      status: 'completed',
-      description: data.description,
-      createdAt: new Date().toISOString()
-    };
+    throw new Error('Method not implemented.');
   }
 
   async getTransaction(transactionId: string): Promise<UnifiedTypes.UnifiedTransaction> {
@@ -1922,6 +2258,254 @@ class BrailsAdapter implements IProviderAdapter {
 
     return transactions.map((txn) => DatabaseMappers.mapDatabaseTransactionToUnifiedVirtualAccountTransaction(txn));
   }
+
+  // Cards
+
+  async createCard(workspaceId: string, userId: string, data: UnifiedTypes.CreateCardInput): Promise<UnifiedTypes.UnifiedCard> {
+    const existingUser = await IntegrationUserRepo.getIntegrationUserById(new Types.ObjectId(userId));
+    if (
+      !existingUser ||
+      existingUser.workspaceId.toString() !== workspaceId ||
+      existingUser.provider !== IntegrationProvider.Brail
+    ) {
+      throw new Error(`User ${userId} not found`);
+    }
+    const requestData = BrailMappers.mapToBrailCard(data);
+    const response = await this.brail.BrailRequests.createCard(requestData);
+
+    // Fetch full card details after creation
+    const cardDetails = await this.brail.BrailRequests.fetchCard(response.data.id);
+
+    const databaseCardData = BrailMappers.mapBrailToDatabaseCard(cardDetails.data, existingUser.workspaceId, existingUser._id);
+    const createdCard = await IntegrationCardRepo.createIntegrationCard(databaseCardData);
+    return DatabaseMappers.mapDatabaseCardToUnified(createdCard);
+  }
+
+  async getCard(workspaceId: string, cardId: string): Promise<UnifiedTypes.UnifiedCard> {
+    const existingCard = await IntegrationCardRepo.getIntegrationCardById(new Types.ObjectId(cardId));
+    if (
+      !existingCard ||
+      existingCard.provider !== IntegrationProvider.Brail ||
+      existingCard.workspaceId.toString() !== workspaceId
+    ) {
+      throw new Error(`Card ${cardId} not found`);
+    }
+    return DatabaseMappers.mapDatabaseCardToUnified(existingCard);
+  }
+
+  async listCards(workspaceId: string, filters?: UnifiedTypes.ListCardsRequestData): Promise<UnifiedTypes.UnifiedCard[]> {
+    const filter = DatabaseMappers.buildCardFilter(workspaceId, IntegrationProvider.Brail, filters);
+
+    const cards = await IntegrationCardRepo.getAllIntegrationCards(filter, {
+      limit: filters?.per_page || 100,
+      skip: filters?.page ? (filters.page - 1) * (filters.per_page || 100) : 0,
+      sort: { createdAt: -1 }
+    });
+
+    return cards.map((card) => DatabaseMappers.mapDatabaseCardToUnified(card));
+  }
+
+  async fundCard(workspaceId: string, data: UnifiedTypes.FundCardInput): Promise<UnifiedTypes.UnifiedTransaction> {
+    const existingCard = await IntegrationCardRepo.getIntegrationCardById(new Types.ObjectId(data.cardId));
+    if (
+      !existingCard ||
+      existingCard.workspaceId.toString() !== workspaceId ||
+      existingCard.provider !== IntegrationProvider.Brail
+    ) {
+      throw new Error(`Card ${data.cardId} not found`);
+    }
+
+    const session = await mongoose.startSession();
+    session.startTransaction();
+    try {
+      const requestData = BrailMappers.mapToBrailFundCard(data, existingCard.providerCardId);
+
+      const response = await this.brail.BrailRequests.topUpCard(requestData);
+
+      const existingTxn = await IntegrationTransactionRepo.getIntegrationTransactionByProvider(
+        existingCard.workspaceId,
+        IntegrationProvider.Brail,
+        response.data.id,
+        session
+      );
+
+      const cardUpdatePayload = BrailMappers.mapBrailFundResponseToCardUpdate(response.data, existingCard);
+
+      if (cardUpdatePayload.balance) {
+        // Ensure balance fields are valid numbers
+        const bal = cardUpdatePayload.balance;
+        if (typeof bal.current !== 'number' || Number.isNaN(bal.current)) delete cardUpdatePayload.balance;
+      }
+
+      await IntegrationCardRepo.updateIntegrationCard(existingCard._id, cardUpdatePayload, session);
+
+      let resultingTxn: any = existingTxn || null;
+      if (!existingTxn) {
+        const txnPayload = BrailMappers.mapBrailFundResponseToTransactionPayload(response.data, existingCard, data);
+
+        resultingTxn = await IntegrationTransactionRepo.createIntegrationTransaction(txnPayload, session);
+      }
+
+      await session.commitTransaction();
+
+      // Ensure we have a txn to return — try fetching without session as fallback
+      if (!resultingTxn) {
+        resultingTxn = await IntegrationTransactionRepo.getIntegrationTransactionByProvider(
+          existingCard.workspaceId,
+          IntegrationProvider.Brail,
+          response.data.id
+        );
+      }
+
+      if (!resultingTxn) {
+        // Last resort: return updated card mapped to unified card
+        const finalCard = await IntegrationCardRepo.getIntegrationCardById(existingCard._id);
+        if (!finalCard) {
+          throw new Error('Failed to retrieve updated card after top-up');
+        }
+        return DatabaseMappers.mapDatabaseCardToUnified(finalCard) as any;
+      }
+
+      return DatabaseMappers.mapDatabaseTransactionToUnified(resultingTxn as any) as any;
+    } catch (error) {
+      await session.abortTransaction();
+      throw error;
+    } finally {
+      session.endSession();
+    }
+  }
+
+  async withdrawFromCard(
+    workspaceId: string,
+    data: UnifiedTypes.WithdrawFromCardInput
+  ): Promise<UnifiedTypes.UnifiedTransaction> {
+    const existingCard = await IntegrationCardRepo.getIntegrationCardById(new Types.ObjectId(data.cardId));
+    if (
+      !existingCard ||
+      existingCard.workspaceId.toString() !== workspaceId ||
+      existingCard.provider !== IntegrationProvider.Brail
+    ) {
+      throw new Error(`Card ${data.cardId} not found`);
+    }
+
+    const requestData = BrailMappers.mapToBrailWithdrawFromCard(data, existingCard.providerCardId);
+
+    const session = await mongoose.startSession();
+    session.startTransaction();
+    try {
+      const response = await this.brail.BrailRequests.withdrawFromCard(requestData);
+
+      const existingTxn = await IntegrationTransactionRepo.getIntegrationTransactionByProvider(
+        existingCard.workspaceId,
+        IntegrationProvider.Brail,
+        response.data.id,
+        session
+      );
+
+      const cardUpdatePayload = BrailMappers.mapBrailWithdrawResponseToCardUpdate(response.data, existingCard);
+
+      if (cardUpdatePayload.balance) {
+        // Ensure balance fields are valid numbers
+        const bal = cardUpdatePayload.balance;
+        if (typeof bal.current !== 'number' || Number.isNaN(bal.current)) delete cardUpdatePayload.balance;
+      }
+
+      await IntegrationCardRepo.updateIntegrationCard(existingCard._id, cardUpdatePayload, session);
+
+      let resultingTxn: any = existingTxn || null;
+
+      if (!existingTxn) {
+        const txnPayload = BrailMappers.mapBrailWithdrawResponseToTransactionPayload(response.data, existingCard, data);
+
+        resultingTxn = await IntegrationTransactionRepo.createIntegrationTransaction(txnPayload, session);
+      }
+
+      await session.commitTransaction();
+
+      if (!resultingTxn) {
+        resultingTxn = await IntegrationTransactionRepo.getIntegrationTransactionByProvider(
+          existingCard.workspaceId,
+          IntegrationProvider.Brail,
+          response.data.id
+        );
+      }
+
+      if (!resultingTxn) {
+        const finalCard = await IntegrationCardRepo.getIntegrationCardById(existingCard._id);
+        if (!finalCard) {
+          throw new Error('Failed to retrieve updated card');
+        }
+        return DatabaseMappers.mapDatabaseCardToUnified(finalCard) as any;
+      }
+
+      return DatabaseMappers.mapDatabaseTransactionToUnified(resultingTxn as any) as any;
+    } catch (error) {
+      await session.abortTransaction();
+      throw error;
+    } finally {
+      session.endSession();
+    }
+  }
+
+  async freezeCard(cardId: string): Promise<UnifiedTypes.UnifiedCard> {
+    const existingCard = await IntegrationCardRepo.getIntegrationCardById(new Types.ObjectId(cardId));
+    if (!existingCard || existingCard.provider !== IntegrationProvider.Brail) {
+      throw new Error(`Card ${cardId} not found`);
+    }
+
+    const response = await this.brail.BrailRequests.freezeCard({ cardId: existingCard.providerCardId });
+
+    const updatedCard = await IntegrationCardRepo.updateIntegrationCard(existingCard._id, {
+      status: response.data.status as IntegrationCardStatus
+    });
+
+    if (!updatedCard) {
+      throw new Error(`Failed to update card ${cardId}`);
+    }
+
+    return DatabaseMappers.mapDatabaseCardToUnified(updatedCard);
+  }
+  async unfreezeCard(cardId: string): Promise<UnifiedTypes.UnifiedCard> {
+    return { id: cardId, status: 'active' } as UnifiedTypes.UnifiedCard;
+  }
+  async updateSecureSettings(
+    workspaceId: string,
+    cardId: string,
+    data: UnifiedTypes.UpdateCardSecureSettingsInput
+  ): Promise<UnifiedTypes.UnifiedCard> {
+    throw new Error('Brails does not support updating card secure settings');
+  }
+
+  async terminateCard(workspaceId: string, cardId: string): Promise<void> {
+    const existingCard = await IntegrationCardRepo.getIntegrationCardById(new Types.ObjectId(cardId));
+    if (
+      !existingCard ||
+      existingCard.workspaceId.toString() !== workspaceId ||
+      existingCard.provider !== IntegrationProvider.Brail
+    ) {
+      throw new Error(`Card ${cardId} not found`);
+    }
+
+    await this.brail.BrailRequests.terminateCard({ cardId: existingCard.providerCardId });
+
+    await IntegrationCardRepo.deleteIntegrationCard(cardId);
+  }
+  async listCardUsers(workspaceId: string): Promise<UnifiedTypes.UnifiedCardUser[]> {
+    const cardUsers = await IntegrationUserRepo.getAllIntegrationUsers(
+      {
+        workspaceId,
+        provider: IntegrationProvider.Brail,
+        userType: IntegrationUserType.CardUser
+      },
+      {
+        limit: 100,
+        skip: 0,
+        sort: { createdAt: -1 }
+      }
+    );
+
+    return cardUsers.map((user) => DatabaseMappers.mapDatabaseUserToUnifiedCardUser(user));
+  }
   async createAccount(userId: string, data: any): Promise<UnifiedTypes.UnifiedBankAccount> {
     return {
       id: 'acc_' + Date.now(),
@@ -1944,50 +2528,88 @@ class BrailsAdapter implements IProviderAdapter {
     // Brails does not support account deletion
   }
 
-  async createCard(userId: string, data: any): Promise<UnifiedTypes.UnifiedCard> {
-    return {
-      id: 'card_' + Date.now(),
-      userId,
-      cardNumber: data.cardNumber,
-      cardType: 'virtual',
-      balance: data.amount || 0,
-      currency: 'USD',
-      status: 'active',
-      expiry: data.expiry,
-      createdAt: new Date().toISOString()
+  async registerVirtualCardUser(
+    workspaceId: string,
+    data: UnifiedTypes.RegisterVirtualCardUserInput
+  ): Promise<UnifiedTypes.UnifiedCardUser> {
+    // Map the unified input to Brail's format
+    const brailData: BrailInterfaces.RegisterVirtualCardUserRequestData = {
+      customerEmail: data.customerEmail,
+      idNumber: data.idNumber,
+      idType: data.idType,
+      firstName: data.firstName,
+      lastName: data.lastName,
+      phoneNumber: data.phoneNumber,
+      city: data.city,
+      state: data.state,
+      zipCode: data.zipCode,
+      line1: data.line1,
+      houseName: data.houseName,
+      bvn: data.bvn,
+      userPhoto: data.userPhoto,
+      dateOfBirth: data.dateOfBirth
     };
+
+    // Call Brail API
+    const response = await this.brail.BrailRequests.registerVirtualCardUser(brailData);
+
+    if (!response.status) {
+      throw new Error(`Failed to register virtual card user: ${response.message}`);
+    }
+
+    // Save card user to database
+    const cardUserData: Partial<IntegrationUserAttributes> = {
+      workspaceId: new Types.ObjectId(workspaceId),
+      provider: IntegrationProvider.Brail,
+      providerUserId: `${data.customerEmail}_${Date.now()}`,
+      userType: IntegrationUserType.CardUser,
+      email: data.customerEmail,
+      firstName: data.firstName,
+      lastName: data.lastName,
+      phone: data.phoneNumber,
+      dateOfBirth: data.dateOfBirth,
+      address: {
+        line1: data.line1,
+        line2: data.houseName,
+        city: data.city,
+        state: data.state,
+        postalCode: data.zipCode,
+        zipCode: data.zipCode,
+        country: ''
+      },
+      isActive: true,
+      isDeleted: false,
+      raw: {
+        ...response,
+        idNumber: data.idNumber,
+        idType: data.idType,
+        bvn: data.bvn,
+        userPhoto: data.userPhoto,
+        houseName: data.houseName
+      }
+    };
+
+    const createdUser = await IntegrationUserRepo.createIntegrationUser(cardUserData);
+
+    if (!createdUser) {
+      throw new Error('Failed to save card user to database');
+    }
+
+    return DatabaseMappers.mapDatabaseUserToUnifiedCardUser(createdUser);
   }
 
-  async getCard(cardId: string): Promise<UnifiedTypes.UnifiedCard> {
-    return { id: cardId } as UnifiedTypes.UnifiedCard;
-  }
+  async getCardUser(workspaceId: string, cardUserId: string): Promise<UnifiedTypes.UnifiedCardUser> {
+    const cardUser = await IntegrationUserRepo.getIntegrationUserById(new Types.ObjectId(cardUserId));
 
-  async listCards(userId: string): Promise<UnifiedTypes.UnifiedCard[]> {
-    return [];
-  }
+    if (!cardUser || cardUser.workspaceId.toString() !== workspaceId || cardUser.provider !== IntegrationProvider.Brail) {
+      throw new Error(`Card user ${cardUserId} not found`);
+    }
 
-  async freezeCard(cardId: string): Promise<UnifiedTypes.UnifiedCard> {
-    return { id: cardId, status: 'frozen' } as UnifiedTypes.UnifiedCard;
-  }
-
-  async unfreezeCard(cardId: string): Promise<UnifiedTypes.UnifiedCard> {
-    return { id: cardId, status: 'active' } as UnifiedTypes.UnifiedCard;
-  }
-
-  async terminateCard(cardId: string): Promise<void> {
-    // POST /virtualcards/terminate
+    return DatabaseMappers.mapDatabaseUserToUnifiedCardUser(cardUser);
   }
 
   async addTransaction(data: any): Promise<UnifiedTypes.UnifiedTransaction> {
-    return {
-      id: 'txn_' + Date.now(),
-      amount: data.amount,
-      currency: data.currency,
-      type: data.type,
-      status: 'completed',
-      description: data.description,
-      createdAt: new Date().toISOString()
-    };
+    throw new Error('Method not implemented.');
   }
 
   async getTransaction(transactionId: string): Promise<UnifiedTypes.UnifiedTransaction> {

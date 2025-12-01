@@ -1,6 +1,13 @@
 import * as UnifiedTypes from '../../interfaces/unified';
 import * as BrailInterfaces from '../../interfaces/brail';
-import { IntegrationProvider, IntegrationKycStatus, IntegrationUserType } from '../../constants/integrations';
+import {
+  IntegrationProvider,
+  IntegrationKycStatus,
+  IntegrationUserType,
+  IntegrationTransactionType,
+  IntegrationTransactionCategory,
+  IntegrationTransactionMethod
+} from '../../constants/integrations';
 import { Types } from 'mongoose';
 import { IntegrationUserAttributes } from '../../database/models/integrations/user';
 
@@ -340,3 +347,309 @@ export function mapBrailToDatabaseVirtualAccount(
     isPrimary: false
   };
 }
+
+/**
+ * Maps CreateCardInput to Brail's CreateCardRequestData
+ */
+export function mapToBrailCard(data: UnifiedTypes.CreateCardInput): BrailInterfaces.CreateCardRequestData {
+  // Validate required fields for Brail
+  if (!data.customerEmail) {
+    throw new Error('customerEmail is required for Brail card creation');
+  }
+  if (!data.firstName) {
+    throw new Error('firstName is required for Brail card creation');
+  }
+  if (!data.lastName) {
+    throw new Error('lastName is required for Brail card creation');
+  }
+  if (!data.cardBrand) {
+    throw new Error('cardBrand is required for Brail card creation');
+  }
+  if (!data.cardType) {
+    throw new Error('cardType is required for Brail card creation');
+  }
+  if (data.amount === undefined) {
+    throw new Error('amount is required for Brail card creation');
+  }
+  if (!data.reference) {
+    throw new Error('reference is required for Brail card creation');
+  }
+
+  return {
+    customerEmail: data.customerEmail,
+    firstName: data.firstName,
+    lastName: data.lastName,
+    cardBrand: data.cardBrand,
+    cardType: data.cardType,
+    amount: data.amount,
+    reference: data.reference
+  };
+}
+
+/**
+ * Maps Brail's CardDetails to database IntegrationCard format
+ */
+export function mapBrailToDatabaseCard(
+  card: BrailInterfaces.CardDetails,
+  workspaceId: Types.ObjectId,
+  integrationUserId: Types.ObjectId
+) {
+  return {
+    workspaceId,
+    integrationUserId,
+    provider: IntegrationProvider.Brail as any,
+    providerCardId: card.id,
+    cardType: card.cardType as any,
+
+    // Card holder information
+    holderName: card.cardName,
+    cardUserId: card.cardUserId,
+
+    // Card details
+    cardNumber: card.cardNumber,
+    last4Digits: card.last4,
+    expiryMonth: card.expiry ? card.expiry.split('/')[0] : undefined,
+    expiryYear: card.expiry ? card.expiry.split('/')[1] : undefined,
+    cvv: card.cvv2,
+    brand: card.cardBrand,
+
+    // Card status
+    status: card.status as any,
+    isFrozen: card.status === 'frozen',
+    isTerminated: card.status === 'terminated',
+
+    // Billing address
+    billingAddress: card.billingAddress
+      ? {
+          line1: card.billingAddress.street,
+          city: card.billingAddress.city,
+          country: card.billingAddress.country,
+          postalCode: card.billingAddress.zipCode
+        }
+      : undefined,
+
+    // Card balance
+    balance: {
+      current: card.balance,
+      available: card.balance,
+      currency: 'USD' // Brail default currency
+    },
+
+    // Card metadata
+    currency: 'USD',
+    labelName: card.cardName,
+
+    // Provider-specific data
+    providerData: {
+      cardUserId: card.cardUserId,
+      customerEmail: card.customerEmail,
+      customerId: card.customerId,
+      reference: card.reference,
+      createdStatus: card.createdStatus,
+      valid: card.valid,
+      expiry: card.expiry,
+      createdAt: card.createdAt,
+      updatedAt: card.updatedAt
+    },
+
+    // Raw data
+    raw: card,
+    isDeleted: false,
+    isActive: card.status === 'active',
+    isPrimary: false
+  };
+}
+
+/**
+ * Maps Unified FundCardInput into Brail TopUpCardInputData
+ */
+export function mapToBrailTopUp(data: UnifiedTypes.FundCardInput, providerCardId?: string): BrailInterfaces.TopUpCardInputData {
+  const cardId = providerCardId || (data as any).providerCardId;
+  if (!cardId) {
+    throw new Error('provider card id is required to top up a Brail card');
+  }
+
+  if (data.amount === undefined || data.amount === null) {
+    throw new Error('amount is required to top up a Brail card');
+  }
+
+  return {
+    amount: data.amount,
+    cardId,
+    reference: data.reference || data.idempotencyKey || `${Date.now()}`
+  };
+}
+
+// ...existing code...
+export function mapToBrailFundCard(
+  data: UnifiedTypes.FundCardInput,
+  providerCardId: string
+): BrailInterfaces.TopUpCardInputData | any {
+  // Brail top-up payload expects the provider card identifier and amount.
+  // Include optional fields when provided (reference, idempotency key, currency, metadata).
+  const payload: any = {
+    card_id: providerCardId,
+    amount: data.amount
+  };
+
+  if (data.currency) payload.currency = data.currency;
+  if (data.reference) payload.reference = data.reference;
+  if (data.idempotencyKey) payload.idempotency_key = data.idempotencyKey;
+  if (data.metadata) payload.metadata = data.metadata;
+
+  return payload;
+}
+
+/**
+ * Maps Unified WithdrawFromCardInput into Brail WithdrawFromCardRequestData
+ */
+export function mapToBrailWithdrawFromCard(
+  data: UnifiedTypes.WithdrawFromCardInput,
+  providerCardId: string
+): BrailInterfaces.WithdrawFromCardRequestData | any {
+  const cardId = providerCardId || (data as any).providerCardId;
+  if (!cardId) {
+    throw new Error('provider card id is required to withdraw from a Brail card');
+  }
+
+  if (data.amount === undefined || data.amount === null) {
+    throw new Error('amount is required to withdraw from a Brail card');
+  }
+
+  return {
+    amount: data.amount,
+    cardId,
+    reference: data.reference || data.idempotencyKey || `${Date.now()}`
+  };
+}
+
+/**
+ * Maps Brail fund/topup card response to card update payload
+ */
+export function mapBrailFundResponseToCardUpdate(
+  responseData: BrailInterfaces.TopUpCardTransactionData,
+  existingCard: import('../../database/models/integrations/card').IntegrationCardAttributes
+): Partial<import('../../database/models/integrations/card').IntegrationCardAttributes> {
+  // Calculate new balance after funding
+  const currentBalance = existingCard.balance?.current || 0;
+  const fundAmount = typeof responseData.amount === 'number' ? responseData.amount : 0;
+  const newBalance = currentBalance + fundAmount;
+  const currency = responseData.currency || existingCard.currency || 'USD';
+
+  const payload: Partial<import('../../database/models/integrations/card').IntegrationCardAttributes> = {
+    balance: {
+      current: newBalance,
+      available: newBalance,
+      currency
+    },
+    providerData: {
+      ...(existingCard.providerData || {}),
+      lastFundResponse: responseData
+    },
+    raw: responseData
+  };
+
+  return payload;
+}
+
+/**
+ * Maps Brail fund/topup card response to transaction payload
+ */
+export function mapBrailFundResponseToTransactionPayload(
+  responseData: BrailInterfaces.TopUpCardTransactionData,
+  existingCard: import('../../database/models/integrations/card').IntegrationCardAttributes,
+  input: UnifiedTypes.FundCardInput
+): Partial<import('../../database/models/integrations/transaction').IntegrationTransactionAttributes> {
+  const createdAt = responseData.createdAt;
+  const status = responseData.status || 'completed';
+  const amount = responseData.amount || input.amount;
+  const currency = responseData.currency || existingCard.currency || 'USD';
+  const reference = responseData.reference || input.reference || input.idempotencyKey;
+
+  const payload: Partial<import('../../database/models/integrations/transaction').IntegrationTransactionAttributes> = {
+    workspaceId: existingCard.workspaceId,
+    integrationUserId: existingCard.integrationUserId,
+    integrationCardId: existingCard._id,
+    provider: IntegrationProvider.Brail,
+    providerTransactionId: responseData.id,
+    transactionType: IntegrationTransactionType.Credit,
+    transactionCategory: IntegrationTransactionCategory.Topup,
+    transactionMethod: IntegrationTransactionMethod.Wallet,
+    status: status as import('../../constants/integrations').IntegrationTransactionStatus,
+    amount,
+    currency,
+    reference,
+    providerData: responseData,
+    raw: responseData,
+    initiatedAt: createdAt ? new Date(createdAt) : undefined,
+    completedAt: createdAt ? new Date(createdAt) : undefined
+  };
+
+  return payload;
+}
+
+/**
+ * Maps Brail withdraw response to card update payload
+ */
+export function mapBrailWithdrawResponseToCardUpdate(
+  responseData: BrailInterfaces.CardTransaction,
+  existingCard: import('../../database/models/integrations/card').IntegrationCardAttributes
+): Partial<import('../../database/models/integrations/card').IntegrationCardAttributes> {
+  // Calculate new balance after withdrawal
+  const currentBalance = existingCard.balance?.current || 0;
+  const withdrawAmount = typeof responseData.amount === 'string' ? parseFloat(responseData.amount) : (responseData.amount || 0);
+  const newBalance = Math.max(0, currentBalance - withdrawAmount); // Ensure non-negative balance
+  const currency = responseData.currency || existingCard.currency || 'USD';
+
+  const payload: Partial<import('../../database/models/integrations/card').IntegrationCardAttributes> = {
+    balance: {
+      current: newBalance,
+      available: newBalance,
+      currency
+    },
+    providerData: {
+      ...(existingCard.providerData || {}),
+      lastWithdrawResponse: responseData
+    },
+    raw: responseData
+  };
+
+  return payload;
+}
+
+/**
+ * Maps Brail withdraw response to transaction payload
+ */
+export function mapBrailWithdrawResponseToTransactionPayload(
+  responseData: BrailInterfaces.CardTransaction,
+  existingCard: import('../../database/models/integrations/card').IntegrationCardAttributes,
+  input: UnifiedTypes.WithdrawFromCardInput
+): Partial<import('../../database/models/integrations/transaction').IntegrationTransactionAttributes> {
+  const createdAt = responseData.createdAt;
+  const status = responseData.status || 'completed';
+  const amount = parseFloat(responseData.amount) || input.amount;
+  const currency = responseData.currency || existingCard.currency || 'USD';
+  const reference = responseData.reference || input.reference || input.idempotencyKey;
+
+  const payload: Partial<import('../../database/models/integrations/transaction').IntegrationTransactionAttributes> = {
+    workspaceId: existingCard.workspaceId,
+    integrationUserId: existingCard.integrationUserId,
+    integrationCardId: existingCard._id,
+    provider: IntegrationProvider.Brail,
+    providerTransactionId: responseData.id,
+    transactionType: IntegrationTransactionType.Debit,
+    transactionCategory: IntegrationTransactionCategory.Withdrawal,
+    transactionMethod: IntegrationTransactionMethod.Wallet,
+    status: status as import('../../constants/integrations').IntegrationTransactionStatus,
+    amount,
+    currency,
+    reference,
+    providerData: responseData,
+    raw: responseData,
+    initiatedAt: createdAt ? new Date(createdAt) : undefined,
+    completedAt: createdAt ? new Date(createdAt) : undefined
+  };
+
+  return payload;
+}
+// ...existing code...
