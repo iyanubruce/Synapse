@@ -1,6 +1,5 @@
 import { Router } from 'express';
 import { verifyApiKey } from '../../middlewares/verify-api-key';
-import { validateBody, validateQuery, validateParams } from '../../middlewares/validate-zod';
 import * as userHandler from '../request-handlers/user';
 import { createUserSchema, listUsersSchema, updateUserSchema } from '../validations/user';
 
