@@ -25,3 +25,13 @@ export const getWorkspaceRouting: RequestHandler = async (req, res, next) => {
     next(error);
   }
 };
+
+export const getAvailableFunctions: RequestHandler = async (req, res, next) => {
+  try {
+    const response = await routingController.getAvailableFunctions();
+
+    res.status(200).json(utilities.itemResponse(response, 200, 'available functions retrieved successfully'));
+  } catch (error) {
+    next(error);
+  }
+};

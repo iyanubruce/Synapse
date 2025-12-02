@@ -16,5 +16,5 @@ routingRouter.post(
 );
 
 routingRouter.get('/', routingRequestHandler.getWorkspaceRouting);
-
+routingRouter.get('/functions/available', routingRequestHandler.getAvailableFunctions);
 export default routingRouter;

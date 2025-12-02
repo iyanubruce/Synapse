@@ -11,7 +11,6 @@ import {
   IntegrationTransactionCategory,
   IntegrationTransactionMethod,
   IntegrationTransactionStatus,
-  IntegrationPayoutDestinationType,
   IntegrationPayoutDestinationStatus
 } from '../../constants/integrations';
 import { Types } from 'mongoose';
@@ -33,27 +32,51 @@ export function mapToGraphIndividualUser(data: UnifiedTypes.CreateIndividualUser
   // Validate required fields
   const errors: string[] = [];
 
+  if (!data.firstName) {
+    errors.push('First name is required');
+  }
+  if (!data.lastName) {
+    errors.push('Last name is required');
+  }
   if (!data.phone) {
     errors.push('Phone number is required');
   }
-
-  if (!data.bankIdNumber) {
-    errors.push('Bank ID number is required');
+  if (!data.email) {
+    errors.push('Email is required');
   }
-
+  if (!data.dateOfBirth) {
+    errors.push('Date of birth is required');
+  }
   if (!data.idType) {
     errors.push('ID type is required');
   } else if (!GRAPH_DOCUMENT_TYPES.includes(data.idType as GraphInterfaces.GraphDocumentType)) {
     errors.push(`Invalid idType. Must be one of: ${GRAPH_DOCUMENT_TYPES.join(', ')}`);
   }
-
+  if (!data.idNumber) {
+    errors.push('ID number is required');
+  }
+  if (!data.idCountry) {
+    errors.push('ID country is required');
+  }
+  if (!data.bankIdNumber) {
+    errors.push('Bank ID number is required');
+  }
   // Address validation
   if (!data.address) {
     errors.push('Address is required');
   } else {
-    if (!data.address.line1) errors.push('Address line 1 is required');
-    if (!data.address.city) errors.push('City is required');
-    if (!data.address.country) errors.push('Country is required');
+    if (!data.address.line1) {
+      errors.push('Address line 1 is required');
+    }
+    if (!data.address.city) {
+      errors.push('City is required');
+    }
+    if (!data.address.state) {
+      errors.push('State is required');
+    }
+    if (!data.address.country) {
+      errors.push('Country is required');
+    }
     if (!data.address.postalCode && !data.address.zipCode) {
       errors.push('Postal code or zip code is required');
     }
@@ -144,7 +167,7 @@ export function mapGraphToDatabaseUserAndKyc(
     },
     isActive: true,
     isDeleted: false,
-    raw: response
+    raw: response.data
   };
 
   // Map KYC data if available
@@ -178,7 +201,7 @@ export function mapGraphToDatabaseUserAndKyc(
       lastUpdated: new Date(),
       isActive: true,
       isDeleted: false,
-      raw: response
+      raw: response.data
     };
   }
 
@@ -263,9 +286,62 @@ export function mapGraphBusinessToDatabaseUserAndKyc(
 }
 
 export function mapToGraphBusinessUser(data: UnifiedTypes.CreateBusinessUserInput): GraphInterfaces.CreateBusinessRequestData {
-  if (!data.address || !data.address.line1 || !data.address.city || !data.address.country) {
-    throw new Error('Complete address is required for Graph business users');
+  // Validate required fields
+  const errors: string[] = [];
+
+  if (!data.businessName) {
+    errors.push('Business name is required');
   }
+  if (!data.businessType) {
+    errors.push('Business type is required');
+  }
+  if (!data.industry) {
+    errors.push('Industry is required');
+  }
+
+  if (!data.idType) {
+    errors.push('ID type is required');
+  }
+
+  if (!data.businessRegistrationNumber) {
+    errors.push('Business registration number is required');
+  }
+  if (!data.email) {
+    errors.push('Email is required');
+  }
+  // if (!data.idType) errors.push('ID type is required');
+  if (!data.phone) {
+    errors.push('Phone number is required');
+  }
+  if (!data.dateOfFormation) {
+    errors.push('Date of formation is required');
+  }
+  // Address validation
+  if (!data.address) {
+    errors.push('Address is required');
+  } else {
+    if (!data.address.line1) {
+      errors.push('Address line 1 is required');
+    }
+    if (!data.address.city) {
+      errors.push('City is required');
+    }
+    if (!data.address.state) {
+      errors.push('State is required');
+    }
+    if (!data.address.country) {
+      errors.push('Country is required');
+    }
+    if (!data.address.postalCode && !data.address.zipCode) {
+      errors.push('Postal code or zip code is required');
+    }
+  }
+
+  // Throw all errors at once
+  if (errors.length > 0) {
+    throw new MissingInputError(`Graph business user validation failed:\n- ${errors.join('\n- ')}`);
+  }
+
   const ALLOWED_DOC_TYPES = [
     'passport',
     'drivers_license',
@@ -279,6 +355,7 @@ export function mapToGraphBusinessUser(data: UnifiedTypes.CreateBusinessUserInpu
   ] as const;
   return {
     name: data.businessName,
+    owner_id: data.ownerId,
     business_type: data.businessType,
     industry: data.industry,
     id_number: data.businessRegistrationNumber || '', // You may need to add this to CreateBusinessInput

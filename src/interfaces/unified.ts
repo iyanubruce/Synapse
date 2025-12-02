@@ -183,7 +183,8 @@ export interface CreateIndividualUserInput {
 
 export interface CreateBusinessUserInput {
   type: 'business' | UserType.Business;
-
+  ownerId?: string;
+  idType?: string;
   // Business identification
   businessName: string;
   businessType?: string;

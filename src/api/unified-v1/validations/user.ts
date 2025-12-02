@@ -39,7 +39,7 @@ export const createIndividualUserSchema = celebrate(
       nameOther: string.allow('', null).optional(),
       email: string.email().required(),
       phone: string.optional(),
-      dateOfBirth: string.isoDate().required(),
+      dateOfBirth: string.required(),
       idType: string.required(),
       idNumber: string.required(),
       idCountry: string.required(),

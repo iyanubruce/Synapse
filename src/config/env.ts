@@ -56,7 +56,7 @@ export default {
       token: process.env.YOUVERIFY_TOKEN || ''
     },
     graph: {
-      baseUrl: process.env.GRAPH_BASE_URL || 'https://GRAPH',
+      baseUrl: process.env.GRAPH_BASE_URL || 'https://api.useoval.com/',
       secretKey: process.env.GRAPH_SECRET_KEY || '==secret'
     },
     brail: {

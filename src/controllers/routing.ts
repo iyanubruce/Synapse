@@ -2,12 +2,11 @@ import { UserAttributes } from '../database/models/user';
 import { WorkspaceFunctionRouting } from '../database/models/workspace-function-routing';
 import { BadRequestError } from '../errors';
 import { Types } from 'mongoose';
-
+import { validFunctions } from '../validations/routing';
 export const assignFunctionToProvider = async (user: UserAttributes, providerId: string, functionId: string) => {
   const workspaceId = user.workspaceId;
 
   //:TODO
-  const validFunctions = ['createAccount', 'getBalance', 'listTransactions'];
   if (!validFunctions.includes(functionId)) {
     throw new BadRequestError('invalidFunction');
   }
@@ -36,4 +35,8 @@ export const getWorkspaceRouting = async (workspaceId: Types.ObjectId) => {
   });
 
   return routingMap;
+};
+
+export const getAvailableFunctions = async () => {
+  return validFunctions;
 };

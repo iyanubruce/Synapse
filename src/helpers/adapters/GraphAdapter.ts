@@ -58,7 +58,7 @@ export class GraphAdapter implements IProviderAdapter {
       const databaseUserData = GraphMappers.mapGraphToDatabaseUserAndKyc(requestData, response, new Types.ObjectId(workspaceId));
       const session = await mongoose.startSession();
       session.startTransaction();
-
+      console.log(databaseUserData);
       try {
         const createdUser = await IntegrationUserRepo.createIntegrationUser(databaseUserData.user, session);
 

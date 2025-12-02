@@ -1,10 +1,11 @@
 // src/models/WorkspaceFunctionRouting.ts
 import { Schema, model, Types } from 'mongoose';
+import { validFunctions } from '../../validations/routing';
 
 export interface WorkspaceFunctionRoutingAttributes {
   _id: Types.ObjectId;
   workspaceId: Types.ObjectId;
-  functionId: string;
+  functionId: (typeof validFunctions)[number];
   providerId: string;
 }
 
