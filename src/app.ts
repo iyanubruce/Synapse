@@ -1,4 +1,4 @@
-import express, { Application, Request, Response } from 'express';
+import express, { Application, NextFunction, Request, Response } from 'express';
 import morgan from 'morgan';
 import helmet from 'helmet';
 import cors from 'cors';
@@ -13,12 +13,21 @@ import unifiedV1Router from './api/unified-v1/routes';
 initializeRedis(new Redis(env.redis));
 const app: Application = express();
 
+const noCache = (req: Request, res: Response, next: NextFunction) => {
+  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
+  res.setHeader('Pragma', 'no-cache');
+  res.setHeader('Expires', '0');
+  res.removeHeader('ETag');
+  next();
+};
+
 // Middleware
 app.use(helmet());
 app.use(cors());
 app.use(compression());
 app.use(express.json());
 app.use(morgan('dev'));
+app.use(noCache);
 
 // Health check endpoint
 app.get('/health', (_req: Request, res: Response) => {
