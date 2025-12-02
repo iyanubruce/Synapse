@@ -16,7 +16,7 @@ export const createApiKey = async (workspaceId: Types.ObjectId, data: any) => {
   const prefix = 'levi_sk';
   const randomPart = crypto.randomBytes(24).toString('base64url'); // 32 chars
   const plaintextKey = `${prefix}_${randomPart}`;
-  const hashedKey = await encrypt(plaintextKey, config.crypto.credential_encryption_secret);
+  const hashedKey = encrypt(plaintextKey, config.crypto.credential_encryption_secret);
   if (data.type === ApiKeyType.production && !compliance) {
     throw new BadRequestError('Complete Kyb to create production api keys');
   }
@@ -31,7 +31,9 @@ export const createApiKey = async (workspaceId: Types.ObjectId, data: any) => {
     type: data.type,
     isActive: true
   });
-
+  if (!apiKeyDoc) {
+    throw new Error('Failed to create API key');
+  }
   return { plaintextKey };
 };
 

@@ -13,12 +13,12 @@ export const getApiKeyById = async (id: Types.ObjectId): Promise<ApiKeyAttribute
   return ApiKey.findById(id);
 };
 export const getApiKeysByWorkspace = async (workspaceId: Types.ObjectId): Promise<ApiKeyAttributes[]> => {
-  return ApiKey.find({ workspace: workspaceId });
+  return ApiKey.find({ workspaceId: workspaceId });
 };
 export const updateApiKey = async (id: Types.ObjectId, data: Partial<ApiKeyAttributes>): Promise<ApiKeyAttributes | null> => {
   return ApiKey.findByIdAndUpdate(id, data, { new: true });
 };
 
 export const deleteApiKey = async (workspaceId: Types.ObjectId, id: Types.ObjectId): Promise<ApiKeyAttributes | null> => {
-  return ApiKey.findOneAndDelete({ _id: id, workspace: workspaceId });
+  return ApiKey.findOneAndDelete({ _id: id, workspaceId: workspaceId });
 };

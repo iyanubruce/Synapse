@@ -20,14 +20,15 @@ const noCache = (req: Request, res: Response, next: NextFunction) => {
   res.removeHeader('ETag');
   next();
 };
+app.use(noCache);
 
 // Middleware
 app.use(helmet());
+
 app.use(cors());
 app.use(compression());
 app.use(express.json());
 app.use(morgan('dev'));
-app.use(noCache);
 
 // Health check endpoint
 app.get('/health', (_req: Request, res: Response) => {
