@@ -122,7 +122,7 @@ export interface CreateAccountRequestData {
   person_id?: string;
   business_id?: string;
   label: string;
-  currency: AccountCurrency;
+  currency: string;
   autosweep_enabled?: boolean;
   whitelist_enabled?: boolean;
   whitelist?: Whitelist;
@@ -186,7 +186,7 @@ export interface UpdatePersonRequestBody {
 }
 
 export interface UpdatePersonData {
-  (person_id: string, data?: UpdatePersonRequestBody, env: 'test' | 'live'): Promise<FetchPersonDataResponseData>;
+  (person_id: string, data: UpdatePersonRequestBody, env: 'test' | 'live'): Promise<FetchPersonDataResponseData>;
 }
 
 export interface UpgradePersonKycData {
@@ -423,6 +423,9 @@ export interface BankAddress {
   state?: string;
   country?: string;
   zip_code?: string;
+  line1?: string;
+  line2?: string;
+  postal_code?: string;
   [key: string]: unknown;
 }
 
@@ -456,15 +459,6 @@ export interface GetAccountResponseData {
 
 export interface FetchAccountData {
   (account_id: string): Promise<GetAccountResponseData>;
-}
-
-export interface BankAddress {
-  city: string;
-  country: string;
-  line1: string;
-  line2?: string;
-  postal_code: string;
-  state: string;
 }
 
 export interface UpdateBankAccountData {

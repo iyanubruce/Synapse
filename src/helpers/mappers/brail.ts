@@ -1,5 +1,5 @@
 import * as UnifiedTypes from '../../interfaces/unified';
-import type * as BrailInterfaces from '../../interfaces/brail.d';
+import type * as BrailInterfaces from '../../interfaces/brail';
 import {
   IntegrationProvider,
   IntegrationKycStatus,

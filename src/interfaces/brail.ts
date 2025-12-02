@@ -612,7 +612,7 @@ export type TransactionMethod = 'topup' | 'purchase' | 'refund' | 'transfer';
 export interface TopUpCardResponseData {
   status: true;
   message: string;
-  data: TransactionData;
+  data: TopUpCardTransactionData;
 }
 
 export interface TopUpCardTransactionData {

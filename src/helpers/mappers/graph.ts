@@ -1,6 +1,6 @@
 import * as UnifiedTypes from '../../interfaces/unified';
-import { GRAPH_DOCUMENT_TYPES } from '../../interfaces/graph.d';
-import type * as GraphInterfaces from '../../interfaces/graph.d';
+import { GRAPH_DOCUMENT_TYPES } from '../../interfaces/graph';
+import type * as GraphInterfaces from '../../interfaces/graph';
 import {
   IntegrationProvider,
   IntegrationKycStatus,
