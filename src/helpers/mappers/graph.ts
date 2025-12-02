@@ -13,6 +13,7 @@ import {
   IntegrationTransactionStatus,
   IntegrationPayoutDestinationStatus
 } from '../../constants/integrations';
+import * as IntegrationUserRepo from '../../database/repositories/integrations/user';
 import { Types } from 'mongoose';
 import { IntegrationUserAttributes } from '../../database/models/integrations/user';
 import { IntegrationKycAttributes } from '../../database/models/integrations/kyc';
@@ -22,7 +23,7 @@ import { IntegrationBeneficialOwnerAttributes } from '../../database/models/inte
 import { IntegrationCardAttributes } from '../../database/models/integrations/card';
 import { IntegrationTransactionAttributes } from '../../database/models/integrations/transaction';
 import { IntegrationPayoutDestinationAttributes } from '../../database/models/integrations/payout-destination';
-import { MissingInputError } from '../../errors';
+import { BadGatewayError, MissingInputError } from '../../errors';
 
 export function mapToGraphIndividualUser(data: UnifiedTypes.CreateIndividualUserInput): GraphInterfaces.CreatePersonRequestData {
   if (data.type !== 'individual') {
@@ -285,7 +286,10 @@ export function mapGraphBusinessToDatabaseUserAndKyc(
   return { user, kyc, kycDocuments };
 }
 
-export function mapToGraphBusinessUser(data: UnifiedTypes.CreateBusinessUserInput): GraphInterfaces.CreateBusinessRequestData {
+export async function mapToGraphBusinessUser(
+  workspaceId: string,
+  data: UnifiedTypes.CreateBusinessUserInput
+): Promise<GraphInterfaces.CreateBusinessRequestData> {
   // Validate required fields
   const errors: string[] = [];
 
@@ -309,7 +313,24 @@ export function mapToGraphBusinessUser(data: UnifiedTypes.CreateBusinessUserInpu
   if (!data.email) {
     errors.push('Email is required');
   }
-  // if (!data.idType) errors.push('ID type is required');
+
+  if (data.ownerId) {
+    const existingUser = await IntegrationUserRepo.getIntegrationUserById(data.ownerId);
+
+    if (
+      !existingUser ||
+      existingUser.provider !== IntegrationProvider.Graph ||
+      existingUser.workspaceId.toString() !== workspaceId
+    ) {
+      errors.push('Owner ID does not exist');
+    }
+
+    data.ownerId = existingUser?.providerUserId!;
+  }
+  // if (!data.ultimateBeneficialOwners || data.ultimateBeneficialOwners.length === 0) {
+  //   errors.push('Ultimate beneficial owners are required');
+  // }
+
   if (!data.phone) {
     errors.push('Phone number is required');
   }
@@ -337,10 +358,56 @@ export function mapToGraphBusinessUser(data: UnifiedTypes.CreateBusinessUserInpu
     }
   }
 
+  // Validate each UBO has required fields
+  if (data.ultimateBeneficialOwners) {
+    data.ultimateBeneficialOwners.forEach((ubo, index) => {
+      if (!ubo.share && ubo.share !== 0) {
+        errors.push(`UBO #${index + 1}: share is required`);
+      }
+      if (!ubo.id) {
+        errors.push(`UBO #${index + 1}: id is required - must reference an existing Graph user`);
+      }
+    });
+  }
+
   // Throw all errors at once
   if (errors.length > 0) {
     throw new MissingInputError(`Graph business user validation failed:\n- ${errors.join('\n- ')}`);
   }
+
+  // Find existing users for each UBO and get their provider IDs
+  const ubosWithProviderIds = await Promise.all(
+    data.ultimateBeneficialOwners!.map(async (ubo) => {
+      if (!ubo.id) {
+        throw new MissingInputError(`UBO id is required`);
+      }
+
+      if (!ubo.share && ubo.share !== 0) {
+        throw new MissingInputError(`UBO share is required`);
+      }
+
+      // Find the user by their database ID
+      const existingUser = await IntegrationUserRepo.getIntegrationUserById(ubo.id);
+      if (
+        !existingUser ||
+        existingUser.provider !== IntegrationProvider.Graph ||
+        existingUser.workspaceId.toString() !== workspaceId
+      ) {
+        throw new MissingInputError(
+          `UBO with id ${ubo.id} not found or not a Graph user in this workspace. Please create the individual user first.`
+        );
+      }
+
+      if (!existingUser.providerUserId) {
+        throw new MissingInputError(`UBO ${ubo.id} does not have a provider user ID`);
+      }
+
+      return {
+        id: existingUser.providerUserId,
+        share: ubo.share
+      };
+    })
+  );
 
   const ALLOWED_DOC_TYPES = [
     'passport',
@@ -355,9 +422,10 @@ export function mapToGraphBusinessUser(data: UnifiedTypes.CreateBusinessUserInpu
   ] as const;
   return {
     name: data.businessName,
-    owner_id: data.ownerId,
+    ...(data.ownerId && { owner_id: data.ownerId }),
     business_type: data.businessType,
     industry: data.industry,
+    id_type: data.idType,
     id_number: data.businessRegistrationNumber || '', // You may need to add this to CreateBusinessInput
     id_country: data.address.country,
     dof: data.dateOfFormation || '', // Date of formation - add to CreateBusinessInput if needed
@@ -365,41 +433,43 @@ export function mapToGraphBusinessUser(data: UnifiedTypes.CreateBusinessUserInpu
     contact_phone: data.phone,
     address: {
       line1: data.address.line1,
-      line2: data.address.line2,
+      ...(data.address.line2 && { line2: data.address.line2 }),
       city: data.address.city,
       state: data.address.state!,
       country: data.address.country,
       postal_code: data.address.postalCode || data.address.zipCode!
     },
-    service_information: data.serviceInformation
-      ? {
-          estimated_annual_revenue: data.serviceInformation.estimatedAnnualRevenue,
-          expected_monthly_inflow: data.serviceInformation.expectedMonthlyInflow,
-          financial_services_usage: data.serviceInformation.financialServicesUsage,
-          third_party_usage: data.serviceInformation.thirdPartyUsage
-        }
-      : undefined,
-    beneficial_owners: data.ultimateBeneficialOwners?.map((ubo) => ({
-      person_id: ubo.id, // This should reference an existing Graph person ID
+    ...(data.serviceInformation && {
+      service_information: {
+        estimated_annual_revenue: data.serviceInformation.estimatedAnnualRevenue,
+        expected_monthly_inflow: data.serviceInformation.expectedMonthlyInflow,
+        financial_services_usage: data.serviceInformation.financialServicesUsage,
+        third_party_usage: data.serviceInformation.thirdPartyUsage
+      }
+    }),
+    beneficial_owners: ubosWithProviderIds.map((ubo) => ({
+      person_id: ubo.id,
       share: ubo.share
     })),
-    documents: data.documents
-      ?.filter((doc) => doc.type && doc.url)
-      .map((doc) => {
-        // @ts-ignore - 'includes' check is sufficient for runtime, implies type safety
-        const isValidType = ALLOWED_DOC_TYPES.includes(doc.type);
+    ...(data.documents && {
+      documents: data.documents
+        ?.filter((doc) => doc.type && doc.url)
+        .map((doc) => {
+          // @ts-ignore - 'includes' check is sufficient for runtime, implies type safety
+          const isValidType = ALLOWED_DOC_TYPES.includes(doc.type);
 
-        if (!isValidType) {
-          throw new Error(`Invalid document type: ${doc.type}`);
-        }
+          if (!isValidType) {
+            throw new Error(`Invalid document type: ${doc.type}`);
+          }
 
-        return {
-          type: doc.type as GraphInterfaces.DocumentItem['type'],
-          url: doc.url,
-          issue_date: doc.issueDate,
-          expiry_date: doc.expiryDate
-        };
-      })
+          return {
+            type: doc.type as GraphInterfaces.DocumentItem['type'],
+            url: doc.url,
+            issue_date: doc.issueDate,
+            expiry_date: doc.expiryDate
+          };
+        })
+    })
   };
 }
 
@@ -441,15 +511,6 @@ export function mapGraphIndividualToUnifiedResponse(
   };
 }
 
-/**
- * Maps Graph business person response to unified CreateUserResponse format
- */
-/**
- * Maps Graph business person response to unified CreateUserResponse format
- */
-/**
- * Maps Graph business person response to unified CreateUserResponse format
- */
 export function mapGraphBusinessToUnifiedResponse(
   response: GraphInterfaces.CreateBusinessResponseData
 ): UnifiedTypes.CreateBusinessResponse {

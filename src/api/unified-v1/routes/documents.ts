@@ -1,0 +1,16 @@
+import { Router } from 'express';
+import { verifyApiKey } from '../../middlewares/verify-api-key';
+import * as documentsHandler from '../request-handlers/documents';
+
+const router = Router();
+
+router.use(verifyApiKey());
+
+// Document routes
+router.get('/entity/:entityId', documentsHandler.listAllDocuments);
+router.get('/entity/:entityId/:documentId', documentsHandler.retrieveDocument);
+router.post('/entity/:entityId', documentsHandler.createDocument);
+router.patch('/:documentId', documentsHandler.updateDocument);
+router.delete('/:documentId', documentsHandler.deleteDocument);
+
+export default router;

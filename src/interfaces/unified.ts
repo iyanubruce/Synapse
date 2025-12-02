@@ -397,6 +397,25 @@ export interface CreateBusinessResponse {
   raw?: any;
 }
 
+export interface ListUsersFilters {
+  limit?: number;
+  skip?: number;
+  page?: number;
+  perPage?: number;
+  sort?: any;
+  type?: 'individual' | 'business';
+  status?: string;
+  kycStatus?: string;
+  email?: string;
+  firstName?: string;
+  lastName?: string;
+  businessName?: string;
+  createdAfter?: string;
+  createdBefore?: string;
+  updatedAfter?: string;
+  updatedBefore?: string;
+}
+
 export interface UnifiedUser {
   id: string;
   provider: IntegrationProvider;

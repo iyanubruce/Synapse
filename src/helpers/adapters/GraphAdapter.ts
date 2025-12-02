@@ -38,7 +38,7 @@ import {
   IntegrationTransactionMethod
 } from '../../constants/integrations';
 import * as IntegrationExchangeRateRepo from '../../database/repositories/integrations/exchange-rate';
-import { NotImplementedError } from '../../errors';
+import { BadRequestError, NotImplementedError } from '../../errors';
 import { IProviderAdapter } from './IProviderAdapter';
 
 export class GraphAdapter implements IProviderAdapter {
@@ -80,7 +80,7 @@ export class GraphAdapter implements IProviderAdapter {
         session.endSession();
       }
     } else {
-      const requestData = GraphMappers.mapToGraphBusinessUser(data);
+      const requestData = await GraphMappers.mapToGraphBusinessUser(workspaceId, data);
       const response = await this.graph.GraphRequests.createBusiness(requestData);
       const databaseUserData = GraphMappers.mapGraphBusinessToDatabaseUserAndKyc(
         requestData,
@@ -126,27 +126,29 @@ export class GraphAdapter implements IProviderAdapter {
   async getUser(userId: string, workspaceId: string): Promise<UnifiedTypes.UnifiedUser> {
     const user = await IntegrationUserRepo.getIntegrationUserByProvider(workspaceId, IntegrationProvider.Graph, userId);
 
-    if (!user) {
-      throw new Error(`User ${userId} not found`);
+    if (!user || user.workspaceId.toString() !== workspaceId) {
+      throw new BadRequestError(`User ${userId} not found`);
     }
-
+    if (user.provider !== IntegrationProvider.Graph) {
+      throw new BadRequestError(`User ${userId} is not a Graph user`);
+    }
     return DatabaseMappers.mapDatabaseUserToUnified(user);
   }
 
-  async listUsers(workspaceId: string, filters?: any): Promise<UnifiedTypes.UnifiedUser[]> {
+  async listUsers(workspaceId: string, filters?: UnifiedTypes.ListUsersFilters): Promise<UnifiedTypes.UnifiedUser[]> {
+    const { limit, skip, sort, ...rest } = filters || {};
     const users = await IntegrationUserRepo.getAllIntegrationUsers(
       {
-        workspaceId,
+        workspaceId: workspaceId,
         provider: IntegrationProvider.Graph,
-        ...filters
+        ...rest
       },
       {
-        limit: filters?.limit || 100,
-        skip: filters?.skip || 0,
-        sort: filters?.sort || { createdAt: -1 }
+        limit,
+        skip,
+        sort
       }
     );
-
     return users.map((user) => DatabaseMappers.mapDatabaseUserToUnified(user));
   }
 

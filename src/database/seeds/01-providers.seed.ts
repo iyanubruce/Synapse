@@ -10,23 +10,11 @@ export const seedProviders = async () => {
       currencies: ['USD', 'BRL', 'MXN', 'UGX', 'NGN', 'KES', 'TZS', 'MWK', 'XAF', 'BWP', 'ZAR', 'CNY', 'HKD'],
       chains: ['ETHEREUM', 'POLYGON', 'SOLANA', 'BASE'],
       features: [
-        'user_management',
         'bank_accounts',
         'virtual_accounts',
         'crypto_wallets',
-        'external_wallets',
-        'crypto_transfers',
-        'batch_transfers',
-        'crypto_bridges',
         'offramps',
-        'swaps',
-        'settlement_rules',
-        'transfer_approvals',
-        'kyc_kyb',
-        'document_management',
-        'beneficial_owners',
-        'tos_links',
-        'wallet_deposits'
+        'swaps'
       ],
       accountTypes: ['individual', 'business'],
       documentTypes: [
@@ -51,22 +39,9 @@ export const seedProviders = async () => {
       regions: ['AFRICA', 'UK'],
       currencies: ['USD', 'NGN', 'GBP', 'EUR'],
       features: [
-        'user_management',
         'bank_accounts',
         'cards',
-        'wallet_accounts',
-        'payouts',
-        'deposits',
-        'currency_conversions',
-        'kyc_kyb',
-        'document_management',
-        'beneficial_owners',
-        'whitelist_management',
-        'bank_resolution',
-        'payout_destinations',
-        'deposit_addresses',
-        'transactions',
-        'exchange_rates'
+        'payouts'
       ],
       accountTypes: ['individual', 'business'],
       documentTypes: ['PASSPORT', 'DRIVERS_LICENSE', 'NIN', 'VOTERS_CARD', 'UTILITY_BILL', 'BANK_STATEMENT', 'RESIDENCE_PERMIT'],
@@ -82,17 +57,10 @@ export const seedProviders = async () => {
       regions: ['AFRICA', 'GLOBAL'],
       currencies: ['USD', 'NGN', 'BRL', 'MXN', 'HKD', 'CNY'],
       features: [
-        'user_management',
         'virtual_accounts',
         'cards',
-        'card_user_management',
         'payouts',
-        'swaps',
-        'collections',
-        'beneficiary_management',
-        'kyc_kyb',
-        'transactions',
-        'exchange_rates'
+        'swaps'
       ],
       accountTypes: ['individual', 'business'],
       documentTypes: ['PASSPORT', 'NATIONAL_ID', 'DRIVERS_LICENSE', 'UTILITY_BILL', 'BANK_STATEMENT'],
