@@ -4,7 +4,7 @@ import logger from '../../utils/logger';
 
 import config from '../../config/env';
 import httpClient from '../../helpers/client';
-
+import { ProviderServerError } from '../../errors';
 export default class GraphBase {
   private client = new httpClient({
     baseUrl: config.integrations.graph.baseUrl,
@@ -36,7 +36,7 @@ export default class GraphBase {
     } catch (error: any) {
       logger.error(`GRAPH REQUEST ERROR ==> ${error.response ? JSON.stringify(error.response.data) : error}`);
       Sentry.captureException(`GRAPH REQUEST ERROR ==> ${error.response ? JSON.stringify(error.response.data) : error}`);
-      throw error;
+      throw new ProviderServerError('Error making request to Graph API', error);
     }
   }
 }

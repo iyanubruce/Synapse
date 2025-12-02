@@ -1,8 +1,7 @@
 export enum Provider {
-  CLEARBANK = 'clearbank',
-  MODULR = 'modulr',
-  SOLARIS = 'solaris',
-  RAILSBANK = 'railsbank'
+  Graph = 'graph',
+  Brail = 'brail',
+  HiFiBridge = 'hifi-bridge'
 }
 
 export enum RequirementStatus {

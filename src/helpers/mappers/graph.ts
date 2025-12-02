@@ -23,6 +23,8 @@ import { IntegrationBeneficialOwnerAttributes } from '../../database/models/inte
 import { IntegrationCardAttributes } from '../../database/models/integrations/card';
 import { IntegrationTransactionAttributes } from '../../database/models/integrations/transaction';
 import { IntegrationPayoutDestinationAttributes } from '../../database/models/integrations/payout-destination';
+import { MissingInputError } from '../../errors';
+
 export function mapToGraphIndividualUser(data: UnifiedTypes.CreateIndividualUserInput): GraphInterfaces.CreatePersonRequestData {
   if (data.type !== 'individual') {
     throw new Error('mapToGraphIndividualUser expects an individual CreateUserInput');
@@ -59,7 +61,7 @@ export function mapToGraphIndividualUser(data: UnifiedTypes.CreateIndividualUser
 
   // Throw all errors at once
   if (errors.length > 0) {
-    throw new Error(`Graph individual user validation failed:\n- ${errors.join('\n- ')}`);
+    throw new MissingInputError(`Graph individual user validation failed:\n- ${errors.join('\n- ')}`);
   }
 
   return {

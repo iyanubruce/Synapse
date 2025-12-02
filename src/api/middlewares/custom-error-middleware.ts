@@ -4,6 +4,7 @@ import { z } from 'zod';
 // import * as Sentry from '@sentry/node';
 import { errResponse } from '../../utils/response';
 import logger from '../../utils/logger';
+import { isCelebrateError } from 'celebrate';
 import ErrorHandler from '../../errors/errorHandler';
 import { TokenExpiredError } from 'jsonwebtoken';
 
@@ -50,7 +51,24 @@ export default function handleErrors(err: Error, req: Request, res: Response, _n
   if (err instanceof TokenExpiredError) {
     return errResponse<string>(res, 'Invalid token or code provided', 403);
   }
+  if (isCelebrateError(err)) {
+    const errorBody = err.details.get('body') || err.details.get('query') || err.details.get('params') || { details: [] };
+    console.log(errorBody);
+    const errors = errorBody.details.reduce((acc: { [key: string]: any }, val: { path: any[]; message: string }) => {
+      const key = val.path.join('.');
+      const message = val.message.replace(/['"]+/g, '');
+      acc[key] = { message };
+      return acc;
+    }, {});
 
+    logger.error(`VALIDATION ERROR ==> ${req.method} ${req.path} - ${JSON.stringify(errors)}`);
+
+    return res.status(HttpStatus.BAD_REQUEST).json({
+      status: 'error',
+      message: 'Bad request. Please check your inputs',
+      data: errors
+    });
+  }
   logger.error('INTERNAL SERVER ERROR --> ', {
     name: err.name,
     message: err.message,

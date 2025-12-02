@@ -60,7 +60,7 @@ export default {
       secretKey: process.env.GRAPH_SECRET_KEY || '==secret'
     },
     brail: {
-      baseUrl: process.env.BRAIL_BASE_URL || 'http://BRAIL',
+      baseUrl: process.env.BRAIL_BASE_URL || 'https://sandboxapi.onbrails.com/api/v1/',
       secretKey: process.env.BRAIL_SECRET_KEY || '==secret'
     },
     bridge: {

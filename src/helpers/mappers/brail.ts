@@ -17,7 +17,7 @@ import { IntegrationAccountAttributes } from '../../database/models/integrations
 import { IntegrationCardAttributes } from '../../database/models/integrations/card';
 import { IntegrationTransactionAttributes } from '../../database/models/integrations/transaction';
 import { IntegrationPayoutDestinationAttributes } from '../../database/models/integrations/payout-destination';
-
+import { MissingInputError } from '../../errors';
 /**
  * Maps unified CreateIndividualInput to Brail customer creation format
  */
@@ -28,15 +28,15 @@ export function mapToBrailIndividualUser(
   const errors: string[] = [];
 
   if (!data.phone) {
-    errors.push('Phone number is required');
+    errors.push('phone is required');
   }
 
   if (!data.countryCode) {
-    errors.push('Country code is required for Brail users');
+    errors.push('countryCode is required for Brail users');
   }
 
   if (errors.length > 0) {
-    throw new Error(`Brail individual user validation failed:\n- ${errors.join('\n- ')}`);
+    throw new MissingInputError(`Brail individual user validation failed:\n- ${errors.join('\n- ')}`);
   }
 
   return {

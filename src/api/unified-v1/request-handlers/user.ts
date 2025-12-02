@@ -1,0 +1,57 @@
+import { RequestHandler } from 'express';
+import { errResponse } from '../../../utils/response';
+import * as userController from '../controllers/user';
+
+export const createUser: RequestHandler = async (req, res, next) => {
+  try {
+    const { provider, ...userData } = req.body;
+    const workspaceId = res.locals.workspaceId;
+
+    const user = await userController.createUser(provider, userData, workspaceId);
+
+    return errResponse(res, user, 201);
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const listUsers: RequestHandler = async (req, res, next) => {
+  try {
+    const { provider, limit, skip, sort } = req.query as any;
+    const workspaceId = res.locals.workspaceId;
+
+    const users = await userController.listUsers(provider, workspaceId, { limit, skip, sort });
+
+    return errResponse(res, { users, count: users.length }, 200);
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const getUser: RequestHandler = async (req, res, next) => {
+  try {
+    const { userId } = req.params;
+    const provider = req.query.provider as string;
+    const workspaceId = res.locals.workspaceId;
+
+    const user = await userController.getUser(provider, userId, workspaceId);
+
+    return errResponse(res, user, 200);
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const updateUser: RequestHandler = async (req, res, next) => {
+  try {
+    const { userId } = req.params;
+    const { provider, ...updateData } = req.body;
+    const workspaceId = res.locals.workspaceId;
+
+    const user = await userController.updateUser(provider, workspaceId, userId, updateData);
+
+    return errResponse(res, user, 200);
+  } catch (error) {
+    next(error);
+  }
+};
