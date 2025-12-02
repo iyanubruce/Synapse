@@ -10,10 +10,10 @@ export const createApiKey = async (data: Partial<ApiKeyAttributes>, session?: Cl
 };
 
 export const getApiKeyById = async (id: Types.ObjectId): Promise<ApiKeyAttributes | null> => {
-  return ApiKey.findById(id).populate('workspace');
+  return ApiKey.findById(id);
 };
 export const getApiKeysByWorkspace = async (workspaceId: Types.ObjectId): Promise<ApiKeyAttributes[]> => {
-  return ApiKey.find({ workspace: workspaceId }).populate('workspace');
+  return ApiKey.find({ workspace: workspaceId });
 };
 export const updateApiKey = async (id: Types.ObjectId, data: Partial<ApiKeyAttributes>): Promise<ApiKeyAttributes | null> => {
   return ApiKey.findByIdAndUpdate(id, data, { new: true });

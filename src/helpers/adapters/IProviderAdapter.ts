@@ -6,10 +6,8 @@ import { Types } from 'mongoose';
 
 export interface IProviderAdapter {
   // ==================== USER MANAGEMENT ====================
-  createUser(
-    data: UnifiedTypes.CreateUserInput,
-    workspaceId: string
-  ): Promise<UnifiedTypes.CreateUserResponse | UnifiedTypes.CreateBusinessResponse>;
+  createUser(data: UnifiedTypes.CreateIndividualUserInput, workspaceId: string): Promise<UnifiedTypes.CreateUserResponse>;
+  createBusiness(data: UnifiedTypes.CreateBusinessUserInput, workspaceId: string): Promise<UnifiedTypes.CreateBusinessResponse>;
   getUser(userId: string, workspaceId: string): Promise<UnifiedTypes.UnifiedUser>;
   listUsers(workspaceId: string, filters?: any): Promise<UnifiedTypes.UnifiedUser[]>;
   updateUser(workspaceId: string, userId: string, data: Partial<UnifiedTypes.UnifiedUser>): Promise<UnifiedTypes.UnifiedUser>;

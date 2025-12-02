@@ -48,81 +48,80 @@ export class GraphAdapter implements IProviderAdapter {
     this.graph = new GraphIntegration();
   }
 
-  async createUser(
-    data: UnifiedTypes.CreateUserInput,
-    workspaceId: string
-  ): Promise<UnifiedTypes.CreateUserResponse | UnifiedTypes.CreateBusinessResponse> {
-    if (data.type === 'individual') {
-      const requestData = GraphMappers.mapToGraphIndividualUser(data);
-      const response = await this.graph.GraphRequests.createPerson(requestData);
-      const databaseUserData = GraphMappers.mapGraphToDatabaseUserAndKyc(requestData, response, new Types.ObjectId(workspaceId));
-      const session = await mongoose.startSession();
-      session.startTransaction();
-      console.log(databaseUserData);
-      try {
-        const createdUser = await IntegrationUserRepo.createIntegrationUser(databaseUserData.user, session);
+  async createUser(data: UnifiedTypes.CreateIndividualUserInput, workspaceId: string): Promise<UnifiedTypes.CreateUserResponse> {
+    const requestData = GraphMappers.mapToGraphIndividualUser(data);
+    const response = await this.graph.GraphRequests.createPerson(requestData);
+    const databaseUserData = GraphMappers.mapGraphToDatabaseUserAndKyc(requestData, response, new Types.ObjectId(workspaceId));
+    const session = await mongoose.startSession();
+    session.startTransaction();
+    console.log(databaseUserData);
+    try {
+      const createdUser = await IntegrationUserRepo.createIntegrationUser(databaseUserData.user, session);
 
-        if (databaseUserData.kyc) {
-          const kycDataWithUserId = {
-            ...databaseUserData.kyc,
-            userId: createdUser._id,
-            workspaceId: createdUser.workspaceId
-          };
-          await IntegrationKycRepo.createIntegrationKyc(kycDataWithUserId, session);
-        }
-
-        await session.commitTransaction();
-        return GraphMappers.mapGraphIndividualToUnifiedResponse(response);
-      } catch (error) {
-        await session.abortTransaction();
-        throw new Error('Failed to create individual user in database');
-      } finally {
-        session.endSession();
+      if (databaseUserData.kyc) {
+        const kycDataWithUserId = {
+          ...databaseUserData.kyc,
+          userId: createdUser._id,
+          workspaceId: createdUser.workspaceId
+        };
+        await IntegrationKycRepo.createIntegrationKyc(kycDataWithUserId, session);
       }
-    } else {
-      const requestData = await GraphMappers.mapToGraphBusinessUser(workspaceId, data);
-      const response = await this.graph.GraphRequests.createBusiness(requestData);
-      const databaseUserData = GraphMappers.mapGraphBusinessToDatabaseUserAndKyc(
-        requestData,
-        response,
-        new Types.ObjectId(workspaceId)
-      );
-      const session = await mongoose.startSession();
-      session.startTransaction();
-      try {
-        const createdUser = await IntegrationUserRepo.createIntegrationUser(databaseUserData.user, session);
 
-        if (databaseUserData.kyc) {
-          const kycDataWithUserId = {
-            ...databaseUserData.kyc,
-            userId: createdUser._id,
-            workspaceId: createdUser.workspaceId
-          };
-          await IntegrationKycRepo.createIntegrationKyc(kycDataWithUserId, session);
-        }
-
-        if (databaseUserData.kycDocuments && databaseUserData.kycDocuments.length > 0) {
-          for (const doc of databaseUserData.kycDocuments) {
-            const kycDocumentDataWithUserId = {
-              ...doc,
-              userId: createdUser._id,
-              workspaceId: createdUser.workspaceId
-            };
-            await IntegrationKycDocumentRepo.createIntegrationKycDocument(kycDocumentDataWithUserId, session);
-          }
-        }
-
-        await session.commitTransaction();
-        return GraphMappers.mapGraphBusinessToUnifiedResponse(response);
-      } catch (error) {
-        await session.abortTransaction();
-        throw new Error('Failed to create business user in database');
-      } finally {
-        session.endSession();
-      }
+      await session.commitTransaction();
+      return GraphMappers.mapGraphIndividualToUnifiedResponse(response);
+    } catch (error) {
+      await session.abortTransaction();
+      throw new Error('Failed to create individual user in database');
+    } finally {
+      session.endSession();
     }
   }
 
+  async createBusiness(
+    data: UnifiedTypes.CreateBusinessUserInput,
+    workspaceId: string
+  ): Promise<UnifiedTypes.CreateBusinessResponse> {
+    const requestData = await GraphMappers.mapToGraphBusinessUser(workspaceId, data);
+    const response = await this.graph.GraphRequests.createBusiness(requestData);
+    const databaseUserData = GraphMappers.mapGraphBusinessToDatabaseUserAndKyc(
+      requestData,
+      response,
+      new Types.ObjectId(workspaceId)
+    );
+    const session = await mongoose.startSession();
+    session.startTransaction();
+    try {
+      const createdUser = await IntegrationUserRepo.createIntegrationUser(databaseUserData.user, session);
+
+      if (databaseUserData.kyc) {
+        const kycDataWithUserId = {
+          ...databaseUserData.kyc,
+          userId: createdUser._id,
+          workspaceId: createdUser.workspaceId
+        };
+        await IntegrationKycRepo.createIntegrationKyc(kycDataWithUserId, session);
+      }
+
+      if (databaseUserData.kycDocuments && databaseUserData.kycDocuments.length > 0) {
+        for (const doc of databaseUserData.kycDocuments) {
+          const kycDocumentDataWithUserId = {
+            ...doc,
+            userId: createdUser._id,
+            workspaceId: createdUser.workspaceId
+          };
+          await IntegrationKycDocumentRepo.createIntegrationKycDocument(kycDocumentDataWithUserId, session);
+        }
+      }
+
+      await session.commitTransaction();
+      return GraphMappers.mapGraphBusinessToUnifiedResponse(response);
+    } catch (error) {
+      await session.abortTransaction();
+      throw new Error('Failed to create business user in database');
+    } finally {
+      session.endSession();
+    }
+  }
   async getUser(userId: string, workspaceId: string): Promise<UnifiedTypes.UnifiedUser> {
     const user = await IntegrationUserRepo.getIntegrationUserByProvider(workspaceId, IntegrationProvider.Graph, userId);
 

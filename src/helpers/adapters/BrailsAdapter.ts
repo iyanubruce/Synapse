@@ -31,14 +31,8 @@ import * as IntegrationAccountRepo from '../../database/repositories/integration
 import * as IntegrationTransactionRepo from '../../database/repositories/integrations/transaction';
 import * as IntegrationCardRepo from '../../database/repositories/integrations/card';
 import * as IntegrationPayoutDestinationRepo from '../../database/repositories/integrations/payout-destination';
-import {
-  IntegrationPayoutDestinationStatus,
-  IntegrationPayoutDestinationType,
-  IntegrationTransactionStatus,
-  IntegrationTransactionMethod
-} from '../../constants/integrations';
-import * as IntegrationExchangeRateRepo from '../../database/repositories/integrations/exchange-rate';
-import { NotImplementedError } from '../../errors';
+
+import { NotImplementedError, NotSupportedError } from '../../errors';
 import { IProviderAdapter } from './IProviderAdapter';
 
 export class BrailsAdapter implements IProviderAdapter {
@@ -47,39 +41,27 @@ export class BrailsAdapter implements IProviderAdapter {
   constructor() {
     this.brail = new BrailIntegration();
   }
-  async createUser(
-    data: UnifiedTypes.CreateUserInput,
-    workspaceId: string
-  ): Promise<UnifiedTypes.CreateUserResponse | UnifiedTypes.CreateBusinessResponse> {
-    if (data.type === 'individual') {
-      const requestData = BrailMappers.mapToBrailIndividualUser(data);
-      const response = await this.brail.BrailRequests.createCustomer(requestData);
-      const databaseUserData = BrailMappers.mapBrailToDatabaseUser(
-        new Types.ObjectId(workspaceId),
-        requestData,
-        response,
-        'individual'
-      );
-      const databaseUser = await IntegrationUserRepo.createIntegrationUser(databaseUserData);
-      if (!databaseUser) {
-        throw new Error('Failed to create individual user in database');
-      }
-      return BrailMappers.mapBrailIndividualToUnifiedResponse(response);
-    } else {
-      const requestData = BrailMappers.mapToBrailBusinessUser(data);
-      const response = await this.brail.BrailRequests.createCustomer(requestData);
-      const databaseUserData = BrailMappers.mapBrailToDatabaseUser(
-        new Types.ObjectId(workspaceId),
-        requestData,
-        response,
-        'business'
-      );
-      const databaseUser = await IntegrationUserRepo.createIntegrationUser(databaseUserData);
-      if (!databaseUser) {
-        throw new Error('Failed to create business user in database');
-      }
-      return BrailMappers.mapBrailBusinessToUnifiedResponse(response);
+  async createUser(data: UnifiedTypes.CreateIndividualUserInput, workspaceId: string): Promise<UnifiedTypes.CreateUserResponse> {
+    const requestData = BrailMappers.mapToBrailIndividualUser(data);
+    const response = await this.brail.BrailRequests.createCustomer(requestData);
+    const databaseUserData = BrailMappers.mapBrailToDatabaseUser(
+      new Types.ObjectId(workspaceId),
+      requestData,
+      response,
+      'individual'
+    );
+    const databaseUser = await IntegrationUserRepo.createIntegrationUser(databaseUserData);
+    if (!databaseUser) {
+      throw new Error('Failed to create individual user in database');
     }
+    return BrailMappers.mapBrailIndividualToUnifiedResponse(response);
+  }
+
+  async createBusiness(
+    data: UnifiedTypes.CreateBusinessUserInput,
+    workspaceId: string
+  ): Promise<UnifiedTypes.CreateBusinessResponse> {
+    throw new NotSupportedError('Brails Does not support Businesses');
   }
 
   async getUser(userId: string, workspaceId: string): Promise<UnifiedTypes.UnifiedUser> {

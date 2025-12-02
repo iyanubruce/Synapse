@@ -116,7 +116,24 @@ export function mapToHifiBridgeBusinessUser(
 
 export function mapHifiBridgeBusinessToUnifiedResponse(
   response: HifiBridgeInterfaces.BusinessUserV2Object
-): UnifiedTypes.CreateUserResponse {
+): UnifiedTypes.UnifiedUser {
+  return {
+    id: response.id,
+    provider: 'hifibridge' as IntegrationProvider.HifiBridge,
+    type: 'business',
+    businessName: response.name,
+    email: response.email,
+    phone: undefined,
+    status: undefined,
+    kycStatus: undefined,
+    createdAt: response.createdAt,
+    raw: response
+  };
+}
+
+export function mapHifiBridgeCreatedBusinessToUnifiedResponse(
+  response: HifiBridgeInterfaces.BusinessUserV2Object
+): UnifiedTypes.CreateBusinessResponse {
   return {
     id: response.id,
     provider: 'hifibridge',

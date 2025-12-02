@@ -48,32 +48,32 @@ export class HifiBridgeAdapter implements IProviderAdapter {
     this.hifiBridge = new HifiBridgeIntegration();
   }
 
-  async createUser(data: UnifiedTypes.CreateUserInput, workspaceId: string): Promise<UnifiedTypes.CreateUserResponse> {
-    if (data.type === 'individual') {
-      // Create individual x
-      const requestData = HifiBridgeMappers.mapToHifiBridgeIndividualUser(data);
-      const response = await this.hifiBridge.HifiBridgeRequests.createUser(requestData);
-      const databaseUserData = HifiBridgeMappers.mapHifiBridgeToDatabaseUser(workspaceId, requestData, response);
-      const databaseUser = await IntegrationUserRepo.createIntegrationUser(databaseUserData);
-      if (!databaseUser) {
-        throw new Error('Failed to create individual user in database');
-      }
-      const unifiedResponse = HifiBridgeMappers.mapHifiBridgeIndividualToUnifiedResponse(response);
-      return unifiedResponse;
-    } else {
-      // Create business user
-      const requestData = HifiBridgeMappers.mapToHifiBridgeBusinessUser(data);
-      const response = await this.hifiBridge.HifiBridgeRequests.createUser(requestData);
-      const databaseUserData = HifiBridgeMappers.mapHifiBridgeToDatabaseUser(workspaceId, requestData, response);
-      const databaseUser = await IntegrationUserRepo.createIntegrationUser(databaseUserData);
-      if (!databaseUser) {
-        throw new Error('Failed to create business user in database');
-      }
-      const unifiedResponse = HifiBridgeMappers.mapHifiBridgeBusinessToUnifiedResponse(response);
-      return unifiedResponse;
+  async createUser(data: UnifiedTypes.CreateIndividualUserInput, workspaceId: string): Promise<UnifiedTypes.CreateUserResponse> {
+    // Create individual x
+    const requestData = HifiBridgeMappers.mapToHifiBridgeIndividualUser(data);
+    const response = await this.hifiBridge.HifiBridgeRequests.createUser(requestData);
+    const databaseUserData = HifiBridgeMappers.mapHifiBridgeToDatabaseUser(workspaceId, requestData, response);
+    const databaseUser = await IntegrationUserRepo.createIntegrationUser(databaseUserData);
+    if (!databaseUser) {
+      throw new Error('Failed to create individual user in database');
     }
+    const unifiedResponse = HifiBridgeMappers.mapHifiBridgeIndividualToUnifiedResponse(response);
+    return unifiedResponse;
   }
-
+  async createBusiness(
+    data: UnifiedTypes.CreateBusinessUserInput,
+    workspaceId: string
+  ): Promise<UnifiedTypes.CreateBusinessResponse> {
+    const requestData = HifiBridgeMappers.mapToHifiBridgeBusinessUser(data);
+    const response = await this.hifiBridge.HifiBridgeRequests.createUser(requestData);
+    const databaseUserData = HifiBridgeMappers.mapHifiBridgeToDatabaseUser(workspaceId, requestData, response);
+    const databaseUser = await IntegrationUserRepo.createIntegrationUser(databaseUserData);
+    if (!databaseUser) {
+      throw new Error('Failed to create business user in database');
+    }
+    const unifiedResponse = HifiBridgeMappers.mapHifiBridgeCreatedBusinessToUnifiedResponse(response);
+    return unifiedResponse;
+  }
   async getUser(userId: string, workspaceId: string): Promise<UnifiedTypes.UnifiedUser> {
     const user = await IntegrationUserRepo.getIntegrationUserByProvider(workspaceId, IntegrationProvider.HifiBridge, userId);
     if (!user) {

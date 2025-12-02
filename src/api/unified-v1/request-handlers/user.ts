@@ -15,6 +15,19 @@ export const createUser: RequestHandler = async (req, res, next) => {
   }
 };
 
+export const createBusiness: RequestHandler = async (req, res, next) => {
+  try {
+    const { provider, ...businessData } = req.body;
+    const workspaceId = res.locals.workspaceId;
+
+    const business = await userController.createBusiness(provider, businessData, workspaceId);
+
+    return errResponse(res, business, 201);
+  } catch (error) {
+    next(error);
+  }
+};
+
 export const listUsers: RequestHandler = async (req, res, next) => {
   try {
     const { provider, limit, skip, sort } = req.query as any;
