@@ -1,7 +1,7 @@
 import { Types } from 'mongoose';
 import { ApiKeyType } from '../constants/api-key';
 export interface ApiKeyAttributesInterface {
-  workspace: Types.ObjectId;
+  workspaceId: Types.ObjectId;
   name: string;
   hashedKey: string;
   permissions: string[];

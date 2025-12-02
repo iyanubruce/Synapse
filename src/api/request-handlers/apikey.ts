@@ -29,12 +29,3 @@ export const deleteApiKey: RequestHandler = async (req, res, next) => {
     next(error);
   }
 };
-
-export const decryptApiKey: RequestHandler = async (req, res, next) => {
-  try {
-    const decryptedKey = await apiKeyController.decryptApiKey(req.body.incomingKey, res.locals.user.workspaceId);
-    res.status(200).json(utilities.itemResponse(decryptedKey, 200, 'API Key decrypted successfully'));
-  } catch (error) {
-    next(error);
-  }
-};

@@ -24,6 +24,4 @@ apiKeyRouter.delete(
   apiKeyRequestHandler.deleteApiKey
 );
 
-apiKeyRouter.post('/decrypt', validate(decryptApiKeySchema), apiKeyRequestHandler.decryptApiKey);
-
 export default apiKeyRouter;

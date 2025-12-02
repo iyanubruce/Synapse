@@ -3,10 +3,7 @@ import { ApiKeyAttributesInterface } from '../../interfaces/apiKey';
 import { Types } from 'mongoose';
 import { ClientSession } from 'mongoose';
 
-export const createApiKey = async (
-  data: Partial<ApiKeyAttributesInterface>,
-  session?: ClientSession
-): Promise<ApiKeyAttributes> => {
+export const createApiKey = async (data: Partial<ApiKeyAttributes>, session?: ClientSession): Promise<ApiKeyAttributes> => {
   const apiKey = new ApiKey(data);
   await apiKey.save({ session });
   return apiKey;

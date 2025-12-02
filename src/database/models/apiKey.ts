@@ -1,7 +1,8 @@
 import mongoose, { Schema, Document, Types } from 'mongoose';
 import { ApiKeyType } from '../../constants/api-key';
+
 export interface ApiKeyAttributes extends Document {
-  workspace: Types.ObjectId;
+  workspaceId: Types.ObjectId;
   name: string;
   hashedKey: string;
   permissions: string[];
@@ -12,9 +13,9 @@ export interface ApiKeyAttributes extends Document {
 
 const ApiKeySchema = new Schema<ApiKeyAttributes>(
   {
-    workspace: { type: Schema.Types.ObjectId, ref: 'Workspace', required: true },
+    workspaceId: { type: Schema.Types.ObjectId, ref: 'Workspace', required: true },
     name: { type: String, default: 'API Key' },
-    hashedKey: { type: String, required: true }, // never return in queries
+    hashedKey: { type: String, required: true },
     permissions: { type: [String], default: [] },
     type: { type: String, default: ApiKeyType.sandbox },
     lastUsedAt: { type: Date, default: null },

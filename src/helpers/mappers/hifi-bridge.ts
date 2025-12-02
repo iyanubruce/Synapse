@@ -23,6 +23,7 @@ import {
   IntegrationTransactionStatus
 } from '../../constants/integrations';
 import { Types } from 'mongoose';
+import { IntegrationKycAttributes } from 'src/database/models/integrations/kyc';
 
 export function mapToHifiBridgeIndividualUser(
   data: UnifiedTypes.CreateIndividualUserInput
@@ -356,6 +357,55 @@ export function extractHifiBridgeKycData(
   // KYC status must be fetched separately via retrieveKycStatus endpoint
   // Return null to indicate KYC data should be fetched separately
   return null;
+}
+
+/**
+ * Maps HiFi Bridge KYC response to database format with provider-specific fields
+ * Stores fields not in the standard database schema in providerData
+ */
+export function mapHifiBridgeKycResponseToDatabase(
+  response: HifiBridgeInterfaces.RetrieveKycInfoResponse | HifiBridgeInterfaces.SubmitKycResponse | any,
+  workspaceId: Types.ObjectId,
+  userId: Types.ObjectId,
+  providerUserId: string
+): Partial<IntegrationKycAttributes> {
+  // Define standard KYC fields that map to database columns
+  const standardFields = ['id', 'userId', 'kycStatus', 'kycLevel', 'submittedAt', 'createdAt', 'updatedAt'];
+
+  const providerData: Record<string, any> = {};
+  const responseData = response.data || response;
+
+  for (const [key, value] of Object.entries(responseData)) {
+    if (!standardFields.includes(key) && value !== undefined && value !== null) {
+      providerData[key] = value;
+    }
+  }
+
+  // Map standard fields
+  const kycData: Partial<IntegrationKycAttributes> = {
+    workspaceId,
+    userId,
+    provider: IntegrationProvider.HifiBridge,
+    providerUserId,
+    raw: response,
+    updatedAt: new Date(),
+    providerData
+  };
+
+  // Map KYC status if available
+  if (responseData.kycStatus) {
+    const statusMap: Record<string, IntegrationKycStatus> = {
+      APPROVED: IntegrationKycStatus.Active,
+      PENDING: IntegrationKycStatus.Pending,
+      REJECTED: IntegrationKycStatus.Rejected,
+      INCOMPLETE: IntegrationKycStatus.Incomplete,
+      UNDER_REVIEW: IntegrationKycStatus.Pending,
+      EXPIRED: IntegrationKycStatus.Inactive
+    };
+    kycData.kycStatus = statusMap[responseData.kycStatus] || IntegrationKycStatus.Pending;
+  }
+
+  return kycData;
 }
 // ...existing code...
 

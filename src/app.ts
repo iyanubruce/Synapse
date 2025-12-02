@@ -8,6 +8,7 @@ import customErrorMiddleware from './api/middlewares/custom-error-middleware';
 import v1Router from './api/v1/routes';
 import { init as initializeRedis } from './utils/redis';
 import env from './config/env';
+import unifiedV1Router from './api/unified-v1/routes';
 
 initializeRedis(new Redis(env.redis));
 const app: Application = express();
@@ -26,6 +27,7 @@ app.get('/health', (_req: Request, res: Response) => {
 
 // API routes
 app.use('/api/v1', v1Router);
+app.use('/api/unified/v1', unifiedV1Router);
 
 // Error handler
 app.use(customErrorMiddleware);

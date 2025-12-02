@@ -40,7 +40,9 @@ export interface IntegrationKycAttributes extends Document {
     verified?: boolean;
     maxFiles?: number;
   }>;
-
+  providerData?: {
+    [key: string]: any;
+  };
   requiredFields?: Array<{
     field: string;
     required?: boolean;
@@ -130,6 +132,10 @@ const integrationKycSchema = new Schema<IntegrationKycAttributes>(
         maxFiles: Number
       }
     ],
+    providerData: {
+      type: Schema.Types.Mixed,
+      default: {}
+    },
     requiredFields: [
       {
         field: String,

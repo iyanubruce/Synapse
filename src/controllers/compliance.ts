@@ -69,7 +69,7 @@ export const verifyBusiness = async (
       const hashedKey = crypto.createHash('sha256').update(plaintextApiKey).digest('hex');
 
       await createApiKey({
-        workspace: workspaceId,
+        workspaceId: workspaceId,
         name: 'Levi API Key',
         hashedKey,
         permissions: ['admin'],
