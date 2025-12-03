@@ -560,127 +560,125 @@ export function mapGraphBusinessToUnifiedResponse(
 /**
  * Maps unified user update data to Graph update format
  */
-export function mapToGraphUserUpdate(data: Partial<UnifiedTypes.UnifiedUser>): Partial<GraphInterfaces.UpdatePersonData> {
-  if (data.type === 'individual') {
-    return {
-      ...(data.firstName && { first_name: data.firstName }),
-      ...(data.lastName && { last_name: data.lastName }),
-      ...(data.middleName && { middle_name: data.middleName }),
-      ...(data.email && { email: data.email }),
-      ...(data.phone && { phone_number: data.phone }),
-      ...(data.dateOfBirth && { dob: data.dateOfBirth }),
-      ...(data.idType && { id_type: data.idType as GraphInterfaces.GraphDocumentType }),
-      ...(data.idNumber && { id_number: data.idNumber }),
-      ...(data.idCountry && { id_country: data.idCountry }),
-      ...(data.idLevel && { id_level: data.idLevel as 'primary' | 'secondary' }),
-      ...(data.bankIdNumber && { bank_id_number: data.bankIdNumber }),
-      ...(data.address && {
-        address: {
-          line_1: data.address.line1 || data.address.addressLine1!,
-          ...(data.address.line2 && { line_2: data.address.line2 }),
-          city: data.address.city!,
-          state: data.address.state || data.address.stateProvinceRegion,
-          country: data.address.country!,
-          postal_code: data.address.postalCode || data.address.zipCode!
-        }
-      }),
-      ...(data.backgroundInformation && {
-        background_information: {
-          ...(data.backgroundInformation.employmentStatus && {
-            employment_status: data.backgroundInformation.employmentStatus as GraphInterfaces.GraphEmploymentStatus
-          }),
-          ...(data.backgroundInformation.occupation && {
-            occupation: data.backgroundInformation.occupation
-          }),
-          ...(data.backgroundInformation.primaryPurpose && {
-            primary_purpose: data.backgroundInformation.primaryPurpose as GraphInterfaces.GraphPrimaryPurpose
-          }),
-          ...(data.backgroundInformation.sourceOfFunds && {
-            source_of_funds: data.backgroundInformation.sourceOfFunds as GraphInterfaces.GraphSourceOfFunds
-          }),
-          ...(data.backgroundInformation.expectedMonthlyInflow && {
-            expected_monthly_inflow: data.backgroundInformation.expectedMonthlyInflow
-          })
-        }
-      }),
-      ...(data.documents && {
-        documents: data.documents
-          .filter((doc): doc is NonNullable<typeof doc> & { type: string; url: string } => {
-            if (!doc?.type || !doc?.url) return false;
-            return GRAPH_DOCUMENT_TYPES.includes(doc.type as GraphInterfaces.GraphDocumentType);
-          })
-          .map((doc) => ({
-            type: doc.type as GraphInterfaces.GraphDocumentType,
-            url: doc.url,
-            issue_date: doc.issueDate,
-            expiry_date: doc.expiryDate
-          }))
-      })
-    };
-  } else {
-    // Business update
-    return {
-      ...(data.businessName && { business_name: data.businessName }),
-      ...(data.businessType && { business_type: data.businessType }),
-      ...(data.email && { email: data.email }),
-      ...(data.phone && { phone_number: data.phone }),
-      ...(data.address && {
-        address: {
-          line_1: data.address.line1 || data.address.addressLine1!,
-          ...(data.address.line2 && { line_2: data.address.line2 }),
-          city: data.address.city!,
-          state: data.address.state || data.address.stateProvinceRegion,
-          country: data.address.country!,
-          postal_code: data.address.postalCode || data.address.zipCode!
-        }
-      }),
-      ...(data.serviceInformation && {
-        service_information: {
-          ...(data.serviceInformation.estimatedAnnualRevenue && {
-            estimated_annual_revenue: data.serviceInformation.estimatedAnnualRevenue
-          }),
-          ...(data.serviceInformation.expectedMonthlyInflow && {
-            expected_monthly_inflow: data.serviceInformation.expectedMonthlyInflow
-          }),
-          ...(data.serviceInformation.financialServicesUsage !== undefined && {
-            financial_services_usage: data.serviceInformation.financialServicesUsage
-          }),
-          ...(data.serviceInformation.thirdPartyUsage !== undefined && {
-            third_party_usage: data.serviceInformation.thirdPartyUsage
-          })
-        }
-      }),
-      ...(data.ultimateBeneficialOwners && {
-        ultimate_beneficial_owners: data.ultimateBeneficialOwners.map((ubo) => ({
-          ...(ubo.firstName && { first_name: ubo.firstName }),
-          ...(ubo.lastName && { last_name: ubo.lastName }),
-          ...(ubo.dateOfBirth && { dob: ubo.dateOfBirth }),
-          ...(ubo.hasControl !== undefined && { has_control: ubo.hasControl }),
-          ...(ubo.isSigner !== undefined && { is_signer: ubo.isSigner }),
-          ...(ubo.share !== undefined && { share: ubo.share }),
-          ...(ubo.personId && { person_id: ubo.personId })
-        }))
-      }),
-      ...(data.documents && {
-        documents: data.documents
-          .filter((doc): doc is NonNullable<typeof doc> & { type: string; url: string } => {
-            if (!doc?.type || !doc?.url) return false;
-            return GRAPH_DOCUMENT_TYPES.includes(doc.type as GraphInterfaces.GraphDocumentType);
-          })
-          .map((doc) => ({
-            type: doc.type as GraphInterfaces.GraphDocumentType,
-            url: doc.url,
-            issue_date: doc.issueDate,
-            expiry_date: doc.expiryDate
-          }))
-      })
-    };
+
+export function mapToGraphUserUpdate(data: Partial<UnifiedTypes.UnifiedUser>): Partial<GraphInterfaces.UpdatePersonRequestBody> {
+  console.log('MAPPER DATA:', data);
+  if (!data.firstName && !data.lastName && !data.middleName && !data.address && !data.backgroundInformation && !data.documents) {
+    throw new MissingInputError('At least one field must be provided for update');
   }
+  return {
+    ...(data.firstName && { name_first: data.firstName }),
+    ...(data.lastName && { name_last: data.lastName }),
+    ...(data.middleName && { name_other: data.middleName }),
+    ...(data.address &&
+      data.address.line1 && {
+        address: {
+          line1: data.address.line1 || '',
+          ...(data.address.line2 && { line2: data.address.line2 }),
+          city: data.address.city || '',
+          state: data.address.state || data.address.stateProvinceRegion || '',
+          country: data.address.country || '',
+          postal_code: data.address.postalCode || data.address.zipCode || ''
+        }
+      }),
+    ...(data.backgroundInformation && {
+      background_information: {
+        ...(data.backgroundInformation.employmentStatus && {
+          employment_status: data.backgroundInformation.employmentStatus as GraphInterfaces.GraphEmploymentStatus
+        }),
+        ...(data.backgroundInformation.occupation && {
+          occupation: data.backgroundInformation.occupation
+        }),
+        ...(data.backgroundInformation.primaryPurpose && {
+          primary_purpose: data.backgroundInformation.primaryPurpose as GraphInterfaces.GraphPrimaryPurpose
+        }),
+        ...(data.backgroundInformation.sourceOfFunds && {
+          source_of_funds: data.backgroundInformation.sourceOfFunds as GraphInterfaces.GraphSourceOfFunds
+        }),
+        ...(data.backgroundInformation.expectedMonthlyInflow && {
+          expected_monthly_inflow: data.backgroundInformation.expectedMonthlyInflow
+        })
+      }
+    }),
+    ...(data.documents && {
+      documents: data.documents
+        .filter((doc): doc is NonNullable<typeof doc> & { type: string; url: string } => {
+          if (!doc?.type || !doc?.url) return false;
+          return GRAPH_DOCUMENT_TYPES.includes(doc.type as GraphInterfaces.GraphDocumentType);
+        })
+        .map((doc) => ({
+          type: doc.type as GraphInterfaces.GraphDocumentType,
+          url: doc.url,
+          issue_date: doc.issueDate,
+          expiry_date: doc.expiryDate
+        }))
+    })
+  };
+  // } else {
+  //   // Business update
+  //   return {
+  //     ...(data.businessName && { business_name: data.businessName }),
+  //     ...(data.businessType && { business_type: data.businessType }),
+  //     ...(data.email && { email: data.email }),
+  //     ...(data.phone && { phone_number: data.phone }),
+  //     ...(data.address && {
+  //       address: {
+  //         line_1: data.address.line1 || data.address.addressLine1!,
+  //         ...(data.address.line2 && { line_2: data.address.line2 }),
+  //         city: data.address.city!,
+  //         state: data.address.state || data.address.stateProvinceRegion,
+  //         country: data.address.country!,
+  //         postal_code: data.address.postalCode || data.address.zipCode!
+  //       }
+  //     }),
+  //     ...(data.serviceInformation && {
+  //       service_information: {
+  //         ...(data.serviceInformation.estimatedAnnualRevenue && {
+  //           estimated_annual_revenue: data.serviceInformation.estimatedAnnualRevenue
+  //         }),
+  //         ...(data.serviceInformation.expectedMonthlyInflow && {
+  //           expected_monthly_inflow: data.serviceInformation.expectedMonthlyInflow
+  //         }),
+  //         ...(data.serviceInformation.financialServicesUsage !== undefined && {
+  //           financial_services_usage: data.serviceInformation.financialServicesUsage
+  //         }),
+  //         ...(data.serviceInformation.thirdPartyUsage !== undefined && {
+  //           third_party_usage: data.serviceInformation.thirdPartyUsage
+  //         })
+  //       }
+  //     }),
+  //     ...(data.ultimateBeneficialOwners && {
+  //       ultimate_beneficial_owners: data.ultimateBeneficialOwners.map((ubo) => ({
+  //         ...(ubo.firstName && { first_name: ubo.firstName }),
+  //         ...(ubo.lastName && { last_name: ubo.lastName }),
+  //         ...(ubo.dateOfBirth && { dob: ubo.dateOfBirth }),
+  //         ...(ubo.hasControl !== undefined && { has_control: ubo.hasControl }),
+  //         ...(ubo.isSigner !== undefined && { is_signer: ubo.isSigner }),
+  //         ...(ubo.share !== undefined && { share: ubo.share }),
+  //         ...(ubo.personId && { person_id: ubo.personId })
+  //       }))
+  //     }),
+  //     ...(data.documents && {
+  //       documents: data.documents
+  //         .filter((doc): doc is NonNullable<typeof doc> & { type: string; url: string } => {
+  //           if (!doc?.type || !doc?.url) return false;
+  //           return GRAPH_DOCUMENT_TYPES.includes(doc.type as GraphInterfaces.GraphDocumentType);
+  //         })
+  //         .map((doc) => ({
+  //           type: doc.type as GraphInterfaces.GraphDocumentType,
+  //           url: doc.url,
+  //           issue_date: doc.issueDate,
+  //           expiry_date: doc.expiryDate
+  //         }))
+  //     })
+  //   };
+  // }
 }
 
 export function mapGraphUpdateIndividualToUnifiedResponse(
   response: GraphInterfaces.FetchPersonDataResponseData
 ): UnifiedTypes.UnifiedUser {
+  console.log(response);
   return {
     id: response.data.id,
     provider: IntegrationProvider.Graph,

@@ -32,7 +32,7 @@ import * as IntegrationTransactionRepo from '../../database/repositories/integra
 import * as IntegrationCardRepo from '../../database/repositories/integrations/card';
 import * as IntegrationPayoutDestinationRepo from '../../database/repositories/integrations/payout-destination';
 
-import { NotImplementedError, NotSupportedError } from '../../errors';
+import { BadRequestError, NotImplementedError, NotSupportedError } from '../../errors';
 import { IProviderAdapter } from './IProviderAdapter';
 
 export class BrailsAdapter implements IProviderAdapter {
@@ -68,7 +68,7 @@ export class BrailsAdapter implements IProviderAdapter {
     const user = await IntegrationUserRepo.getIntegrationUserByProvider(workspaceId, IntegrationProvider.Brail, userId);
 
     if (!user) {
-      throw new Error(`User ${userId} not found`);
+      throw new BadRequestError(`User ${userId} not found`);
     }
 
     return DatabaseMappers.mapDatabaseUserToUnified(user);

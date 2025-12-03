@@ -109,7 +109,7 @@ export class GraphAdapter implements IProviderAdapter {
     } catch (error) {
       await session.abortTransaction();
       console.log(error);
-      throw new Error('Failed to create business user in database');
+      throw new BadRequestError('Failed to create business user in database');
     } finally {
       session.endSession();
     }
@@ -151,14 +151,15 @@ export class GraphAdapter implements IProviderAdapter {
     const existingUser = await IntegrationUserRepo.getIntegrationUserByProvider(workspaceId, IntegrationProvider.Graph, userId);
 
     if (!existingUser) {
-      throw new Error(`User ${userId} not found`);
+      throw new BadRequestError(`User ${userId} not found`);
     }
 
     if (existingUser.userType === 'business') {
-      throw new Error('Graph does not provide Business user updates');
+      throw new BadRequestError('Graph does not provide Business user updates');
     }
 
     const updateData = GraphMappers.mapToGraphUserUpdate(data);
+    console.log('UPDATE DATA:', updateData);
     const response = await this.graph.GraphRequests.updatePerson(userId, updateData, 'live');
     const unifiedResponse = GraphMappers.mapGraphUpdateIndividualToUnifiedResponse(response);
 

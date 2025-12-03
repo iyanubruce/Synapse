@@ -38,7 +38,7 @@ import {
   IntegrationTransactionMethod
 } from '../../constants/integrations';
 import * as IntegrationExchangeRateRepo from '../../database/repositories/integrations/exchange-rate';
-import { NotImplementedError } from '../../errors';
+import { BadRequestError, NotImplementedError } from '../../errors';
 import { IProviderAdapter } from './IProviderAdapter';
 
 export class HifiBridgeAdapter implements IProviderAdapter {
@@ -77,7 +77,7 @@ export class HifiBridgeAdapter implements IProviderAdapter {
   async getUser(userId: string, workspaceId: string): Promise<UnifiedTypes.UnifiedUser> {
     const user = await IntegrationUserRepo.getIntegrationUserByProvider(workspaceId, IntegrationProvider.HifiBridge, userId);
     if (!user) {
-      throw new Error(`User ${userId} not found`);
+      throw new BadRequestError(`User ${userId} not found`);
     }
     return DatabaseMappers.mapDatabaseUserToUnified(user);
   }

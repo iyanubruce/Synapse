@@ -76,6 +76,7 @@ export function parseUpdatePayload(
   unifiedResponse: UnifiedTypes.CreateUserResponse | UnifiedTypes.UnifiedUser,
   existingUser: IntegrationUserAttributes
 ): Partial<IntegrationUserAttributes> {
+  console.log(payload.firstName);
   return {
     ...(payload.email && { email: payload.email }),
     ...(payload.firstName && { firstName: payload.firstName }),
@@ -1217,9 +1218,7 @@ export function mapDatabasePayoutDestinationToUnified(
 /**
  * Map database transaction to unified payout (for payout transactions)
  */
-export function mapDatabaseTransactionToUnifiedPayout(
-  transaction: IntegrationTransactionAttributes
-): UnifiedTypes.UnifiedPayout {
+export function mapDatabaseTransactionToUnifiedPayout(transaction: IntegrationTransactionAttributes): UnifiedTypes.UnifiedPayout {
   return {
     id: transaction.providerTransactionId,
     provider: transaction.provider,

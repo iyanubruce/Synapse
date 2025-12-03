@@ -25,20 +25,20 @@ router.post('/business', userHandler.createBusiness);
  * @desc    List all users
  * @access  Private (requires API key)
  */
-router.get('/', validateRequest(listUsersSchema), userHandler.listUsers);
+router.get('/', userHandler.listUsers);
 
 /**
  * @route   GET /api/unified/v1/user/:userId
  * @desc    Get a specific user by ID
  * @access  Private (requires API key)
  */
-router.get('/:userId', validateRequest(getUserSchema), userHandler.getUser);
+router.get('/:userId', userHandler.getUser);
 
 /**
  * @route   PATCH /api/unified-v1/user/:userId
  * @desc    Update a user
  * @access  Private (requires API key)
  */
-router.patch('/:userId', validateRequest(updateUserSchema), userHandler.updateUser);
+router.patch('/:userId', userHandler.updateUser);
 
 export default router;

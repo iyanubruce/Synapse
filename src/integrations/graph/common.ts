@@ -16,7 +16,6 @@ export default class GraphBase {
       requestData.headers = requestData.headers || {};
 
       requestData.headers.Authorization = `Bearer ${config.integrations.graph.secretKey}`;
-
       logger.info(`GRAPH ${requestData.method} REQUEST: ${requestData.url} ${JSON.stringify(requestData.data)}`);
       console.log(requestData);
       const response = await this.client.instance({
