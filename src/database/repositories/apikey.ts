@@ -1,5 +1,4 @@
 import ApiKey, { ApiKeyAttributes } from '../models/apiKey';
-import { ApiKeyAttributesInterface } from '../../interfaces/apiKey';
 import { Types } from 'mongoose';
 import { ClientSession } from 'mongoose';
 
@@ -13,7 +12,7 @@ export const getApiKeyById = async (id: Types.ObjectId): Promise<ApiKeyAttribute
   return ApiKey.findById(id);
 };
 export const getApiKeysByWorkspace = async (workspaceId: Types.ObjectId): Promise<ApiKeyAttributes[]> => {
-  return ApiKey.find({ workspaceId: workspaceId });
+  return ApiKey.find({ workspd: workspaceId });
 };
 export const updateApiKey = async (id: Types.ObjectId, data: Partial<ApiKeyAttributes>): Promise<ApiKeyAttributes | null> => {
   return ApiKey.findByIdAndUpdate(id, data, { new: true });

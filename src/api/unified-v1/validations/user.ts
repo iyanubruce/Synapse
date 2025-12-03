@@ -1,355 +1,466 @@
-import { celebrate, Joi, Segments } from 'celebrate';
+import { z } from 'zod';
 import { Provider } from '../../../constants/provider';
-const { string, number, array, boolean } = Joi.types();
 
-// Provider schema - reuse same reference for consistent validation
-const providerSchema = Joi.string()
-  .valid(...Object.values(Provider))
-  .required();
+// Provider enum validation
+const providerEnum = z.enum([Provider.HiFiBridge, Provider.Graph, Provider.Brail] as const);
 
 // Common schemas
-
-const addressSchema = Joi.object({
-  line1: string.required(),
-  line2: string.allow('', null).optional(),
-  city: string.required(),
-  state: string.optional(),
-  stateProvinceRegion: string.optional(),
-  country: string.required(),
-  postalCode: string.optional(),
-  zipCode: string.optional()
+const addressSchema = z.object({
+  line1: z.string().min(1),
+  line2: z.string().optional().nullable(),
+  city: z.string().min(1),
+  state: z.string().optional(),
+  stateProvinceRegion: z.string().optional(),
+  country: z.string().min(1),
+  postalCode: z.string().optional(),
+  zipCode: z.string().optional()
 });
 
-const documentSchema = Joi.object({
-  type: string.required(),
-  url: string.uri().required(),
-  issueDate: string.isoDate().optional(),
-  expiryDate: string.isoDate().optional()
+const documentSchema = z.object({
+  type: z.string().min(1),
+  url: z.string().url(),
+  issueDate: z.string().datetime().optional(),
+  expiryDate: z.string().datetime().optional()
 });
+
+const chainEnum = z.enum(['POLYGON', 'ETHEREUM', 'SOLANA', 'BASE']);
 
 // Individual user validation
-export const createIndividualUserSchema = celebrate(
-  {
-    [Segments.BODY]: Joi.object({
-      provider: providerSchema,
-      type: string.valid('individual').required(),
-      firstName: string.required(),
-      lastName: string.required(),
-      middleName: string.allow('', null).optional(),
-      nameOther: string.allow('', null).optional(),
-      email: string.email().required(),
-      phone: string.optional(),
-      dateOfBirth: string.required(),
-      idType: string.required(),
-      idNumber: string.required(),
-      idCountry: string.required(),
-      idLevel: string.optional(),
-      address: addressSchema.required(),
-      chains: array.items(string.valid('POLYGON', 'ETHEREUM', 'SOLANA', 'BASE')).optional(),
-      signedAgreementId: string.optional(),
-      ipAddress: string.ip().optional(),
-      bankIdNumber: string.optional(),
-      kycLevel: string.valid('preliminary', 'basic').optional(),
-      backgroundInformation: Joi.object({
-        employmentStatus: string.optional(),
-        occupation: string.optional(),
-        primaryPurpose: string.optional(),
-        sourceOfFunds: string.optional(),
-        expectedMonthlyInflow: number.optional()
-      }).optional(),
-      documents: array.items(documentSchema).optional(),
-      countryCode: string.optional()
-    }).required()
-  },
-  {
-    abortEarly: false
-  }
-);
+export const createIndividualUserSchema = z.object({
+  body: z.object({
+    provider: providerEnum,
+    firstName: z.string().min(1),
+    lastName: z.string().min(1),
+    middleName: z.string().optional().nullable(),
+    nameOther: z.string().optional().nullable(),
+    email: z.string().email(),
+    phone: z.string().optional(),
+    dateOfBirth: z.string().min(1),
+    idType: z.string().min(1),
+    idNumber: z.string().min(1),
+    idCountry: z.string().min(1),
+    idLevel: z.string().optional(),
+    address: addressSchema,
+    chains: z.array(chainEnum).optional(),
+    signedAgreementId: z.string().optional(),
+    ipAddress: z
+      .string()
+      .regex(/^(?:[0-9]{1,3}\.){3}[0-9]{1,3}$|^(?:[A-F0-9]{1,4}:){7}[A-F0-9]{1,4}$/i, 'Invalid IP address')
+      .optional(),
+    bankIdNumber: z.string().optional(),
+    kycLevel: z.enum(['preliminary', 'basic']).optional(),
+    backgroundInformation: z
+      .object({
+        employmentStatus: z.string().optional(),
+        occupation: z.string().optional(),
+        primaryPurpose: z.string().optional(),
+        sourceOfFunds: z.string().optional(),
+        expectedMonthlyInflow: z.number().optional()
+      })
+      .optional(),
+    documents: z.array(documentSchema).optional(),
+    countryCode: z.string().optional()
+  })
+});
 
 // Business user validation
-export const createBusinessUserSchema = celebrate(
-  {
-    [Segments.BODY]: Joi.object({
-      provider: providerSchema,
-      type: string.valid('business').required(),
-      businessName: string.required(),
-      businessType: string.optional(),
-      industry: string.optional(),
-      businessRegistrationNumber: string.optional(),
-      dateOfFormation: string.isoDate().optional(),
-      email: string.email().required(),
-      phone: string.optional(),
-      address: addressSchema.required(),
-      chains: array.items(string.valid('POLYGON', 'ETHEREUM', 'SOLANA', 'BASE')).optional(),
-      signedAgreementId: string.optional(),
-      ipAddress: string.ip().optional(),
-      bankIdNumber: string.optional(),
-      countryCode: string.optional(),
-      taxIdNumber: string.optional(),
-      website: string.uri().optional(),
-      entityType: string.optional(),
-      kycLevel: string.valid('preliminary', 'basic').optional(),
-      backgroundInformation: Joi.object({
-        businessPurpose: string.optional(),
-        expectedMonthlyInflow: number.optional(),
-        sourceOfFunds: string.optional()
-      }).optional(),
-      documents: array.items(documentSchema).optional()
-    }).required()
-  },
-  {
-    abortEarly: false
-  }
-);
+export const createBusinessUserSchema = z.object({
+  body: z.object({
+    provider: providerEnum,
+    type: z.literal('business'),
+    businessName: z.string().min(1),
+    businessType: z.string().optional(),
+    industry: z.string().optional(),
+    businessRegistrationNumber: z.string().optional(),
+    dateOfFormation: z.string().optional(),
+    email: z.string().email(),
+    phone: z.string().optional(),
+    address: addressSchema,
+    chains: z.array(chainEnum).optional(),
+    signedAgreementId: z.string().optional(),
+    ipAddress: z
+      .string()
+      .regex(/^(?:[0-9]{1,3}\.){3}[0-9]{1,3}$|^(?:[A-F0-9]{1,4}:){7}[A-F0-9]{1,4}$/i, 'Invalid IP address')
+      .optional(),
+    bankIdNumber: z.string().optional(),
+    countryCode: z.string().optional(),
+    taxIdNumber: z.string().optional(),
+    website: z.string().url().optional(),
+    entityType: z.string().optional(),
+    kycLevel: z.enum(['preliminary', 'basic']).optional(),
+    backgroundInformation: z
+      .object({
+        businessPurpose: z.string().optional(),
+        expectedMonthlyInflow: z.number().optional(),
+        sourceOfFunds: z.string().optional()
+      })
+      .optional(),
+    documents: z.array(documentSchema).optional()
+  })
+});
 
 // Create user validation (handles both individual and business with provider-specific rules)
-export const createUserSchema = celebrate(
-  {
-    [Segments.BODY]: Joi.alternatives()
-      .try(
-        // Individual user schema
-        Joi.object({
-          provider: providerSchema,
-          type: string.valid('individual').required(),
-          firstName: string.required(),
-          lastName: string.required(),
-          middleName: string.allow('', null).optional(),
-          nameOther: string.allow('', null).optional(),
-          email: string.email().required(),
-
-          // Phone - required for Graph and Brail, optional for HiFi Bridge
-          phone: Joi.when('provider', {
-            is: Joi.valid(Provider.Graph, Provider.Brail),
-            then: Joi.string().required(),
-            otherwise: Joi.string().optional()
-          }),
-
-          dateOfBirth: string.isoDate().required(),
-          idType: string.required(),
-          idNumber: string.required(),
-          idCountry: string.required(),
-          idLevel: string.optional(),
+export const createUserSchema = z.object({
+  body: z.preprocess(
+    (data: any) => {
+      // Auto-infer type if not provided based on the presence of businessName
+      if (data && typeof data === 'object' && !data.type) {
+        data.type = data.businessName ? 'business' : 'individual';
+      }
+      return data;
+    },
+    z.discriminatedUnion('type', [
+      // Individual user schema
+      z
+        .object({
+          provider: providerEnum,
+          type: z.literal('individual'),
+          firstName: z.string().min(1),
+          lastName: z.string().min(1),
+          middleName: z.string().optional().nullable(),
+          nameOther: z.string().optional().nullable(),
+          email: z.string(),
+          phone: z.string().optional(),
+          dateOfBirth: z.string(),
+          idType: z.string().min(1),
+          idNumber: z.string().min(1),
+          idCountry: z.string().min(1),
+          idLevel: z.string().optional(),
+          address: addressSchema.optional(),
+          chains: z.array(chainEnum).optional(),
+          signedAgreementId: z.string().optional(),
+          ipAddress: z
+            .string()
+            .regex(/^(?:[0-9]{1,3}\.){3}[0-9]{1,3}$|^(?:[A-F0-9]{1,4}:){7}[A-F0-9]{1,4}$/i, 'Invalid IP address')
+            .optional(),
+          bankIdNumber: z.string().optional(),
+          kycLevel: z.enum(['preliminary', 'basic']).optional(),
+          backgroundInformation: z
+            .object({
+              employmentStatus: z.string().optional(),
+              occupation: z.string().optional(),
+              primaryPurpose: z.string().optional(),
+              sourceOfFunds: z.string().optional(),
+              expectedMonthlyInflow: z.number().optional()
+            })
+            .optional(),
+          documents: z.array(documentSchema).optional(),
+          countryCode: z.string().optional()
+        })
+        .superRefine((data, ctx) => {
+          // Phone - required for Graph and Brail
+          if ((data.provider === Provider.Graph || data.provider === Provider.Brail) && !data.phone) {
+            ctx.addIssue({
+              code: z.ZodIssueCode.custom,
+              message: 'Phone is required for Graph and Brail providers',
+              path: ['phone']
+            });
+          }
 
           // Address - required for HiFi Bridge and Graph
-          address: Joi.when('provider', {
-            is: Provider.HiFiBridge,
-            then: addressSchema.required(),
-            otherwise: Joi.when('provider', {
-              is: Provider.Graph,
-              then: addressSchema.required(),
-              otherwise: addressSchema.optional()
-            })
-          }),
+          if ((data.provider === Provider.HiFiBridge || data.provider === Provider.Graph) && !data.address) {
+            ctx.addIssue({
+              code: z.ZodIssueCode.custom,
+              message: 'Address is required for HiFi Bridge and Graph providers',
+              path: ['address']
+            });
+          }
 
-          // HiFi Bridge specific - required fields
-          chains: array.items(string.valid('POLYGON', 'ETHEREUM', 'SOLANA', 'BASE')).when('provider', {
-            is: Provider.HiFiBridge,
-            then: Joi.optional(),
-            otherwise: Joi.forbidden()
-          }),
-          signedAgreementId: Joi.when('provider', {
-            is: Provider.HiFiBridge,
-            then: Joi.string().required(),
-            otherwise: Joi.forbidden()
-          }),
-          ipAddress: Joi.when('provider', {
-            is: Provider.HiFiBridge,
-            then: Joi.string().ip().optional(),
-            otherwise: Joi.forbidden()
-          }),
+          // signedAgreementId - required for HiFi Bridge
+          if (data.provider === Provider.HiFiBridge && !data.signedAgreementId) {
+            ctx.addIssue({
+              code: z.ZodIssueCode.custom,
+              message: 'signedAgreementId is required for HiFi Bridge provider',
+              path: ['signedAgreementId']
+            });
+          }
 
-          // Graph specific - required fields
-          bankIdNumber: string.when('provider', {
-            is: Provider.Graph,
-            then: Joi.required(),
-            otherwise: Joi.forbidden()
-          }),
-          kycLevel: Joi.when('provider', {
-            is: Provider.Graph,
-            then: Joi.string().valid('preliminary', 'basic').optional(),
-            otherwise: Joi.forbidden()
-          }),
-          backgroundInformation: Joi.when('provider', {
-            is: Provider.Graph,
-            then: Joi.object({
-              employmentStatus: string.optional(),
-              occupation: string.optional(),
-              primaryPurpose: string.optional(),
-              sourceOfFunds: string.optional(),
-              expectedMonthlyInflow: number.optional()
-            }).optional(),
-            otherwise: Joi.forbidden()
-          }),
-          documents: Joi.when('provider', {
-            is: Provider.Graph,
-            then: Joi.array().items(documentSchema).optional(),
-            otherwise: Joi.forbidden()
-          }),
+          // bankIdNumber - required for Graph
+          if (data.provider === Provider.Graph && !data.bankIdNumber) {
+            ctx.addIssue({
+              code: z.ZodIssueCode.custom,
+              message: 'bankIdNumber is required for Graph provider',
+              path: ['bankIdNumber']
+            });
+          }
 
-          // Brail specific - required fields
-          countryCode: Joi.when('provider', {
-            is: Provider.Brail,
-            then: Joi.string().required(),
-            otherwise: Joi.forbidden()
-          })
+          // countryCode - required for Brail
+          if (data.provider === Provider.Brail && !data.countryCode) {
+            ctx.addIssue({
+              code: z.ZodIssueCode.custom,
+              message: 'countryCode is required for Brail provider',
+              path: ['countryCode']
+            });
+          }
+
+          // Provider-specific field restrictions
+          if (data.provider !== Provider.HiFiBridge) {
+            if (data.chains) {
+              ctx.addIssue({
+                code: z.ZodIssueCode.custom,
+                message: 'chains is only allowed for HiFi Bridge provider',
+                path: ['chains']
+              });
+            }
+            if (data.signedAgreementId) {
+              ctx.addIssue({
+                code: z.ZodIssueCode.custom,
+                message: 'signedAgreementId is only allowed for HiFi Bridge provider',
+                path: ['signedAgreementId']
+              });
+            }
+            if (data.ipAddress) {
+              ctx.addIssue({
+                code: z.ZodIssueCode.custom,
+                message: 'ipAddress is only allowed for HiFi Bridge provider',
+                path: ['ipAddress']
+              });
+            }
+          }
+
+          if (data.provider !== Provider.Graph) {
+            if (data.bankIdNumber) {
+              ctx.addIssue({
+                code: z.ZodIssueCode.custom,
+                message: 'bankIdNumber is only allowed for Graph provider',
+                path: ['bankIdNumber']
+              });
+            }
+            if (data.kycLevel) {
+              ctx.addIssue({
+                code: z.ZodIssueCode.custom,
+                message: 'kycLevel is only allowed for Graph provider',
+                path: ['kycLevel']
+              });
+            }
+            if (data.backgroundInformation) {
+              ctx.addIssue({
+                code: z.ZodIssueCode.custom,
+                message: 'backgroundInformation is only allowed for Graph provider',
+                path: ['backgroundInformation']
+              });
+            }
+            if (data.documents) {
+              ctx.addIssue({
+                code: z.ZodIssueCode.custom,
+                message: 'documents is only allowed for Graph provider',
+                path: ['documents']
+              });
+            }
+          }
+
+          if (data.provider !== Provider.Brail && data.countryCode) {
+            ctx.addIssue({
+              code: z.ZodIssueCode.custom,
+              message: 'countryCode is only allowed for Brail provider',
+              path: ['countryCode']
+            });
+          }
         }),
 
-        // Business user schema
-        Joi.object({
-          provider: providerSchema,
-          type: string.valid('business').required(),
-          businessName: string.required(),
-          businessType: string.optional(),
-          industry: string.optional(),
-          businessRegistrationNumber: string.optional(),
-          dateOfFormation: string.isoDate().optional(),
-          email: string.email().required(),
-
-          // Phone - required for Graph and Brail, optional for HiFi Bridge
-          phone: Joi.when('provider', {
-            is: Joi.valid(Provider.Graph, Provider.Brail),
-            then: Joi.string().required(),
-            otherwise: Joi.string().optional()
-          }),
-
-          // Address - required for HiFi Bridge
-          address: Joi.when('provider', {
-            is: Provider.HiFiBridge,
-            then: addressSchema.required(),
-            otherwise: addressSchema.optional()
-          }),
-
-          // HiFi Bridge specific
-          chains: array.items(string.valid('POLYGON', 'ETHEREUM', 'SOLANA', 'BASE')).when('provider', {
-            is: Provider.HiFiBridge,
-            then: Joi.optional(),
-            otherwise: Joi.forbidden()
-          }),
-          signedAgreementId: Joi.when('provider', {
-            is: Provider.HiFiBridge,
-            then: Joi.string().required(),
-            otherwise: Joi.forbidden()
-          }),
-          ipAddress: Joi.when('provider', {
-            is: Provider.HiFiBridge,
-            then: Joi.string().ip().optional(),
-            otherwise: Joi.forbidden()
-          }),
-          ultimateBeneficialOwners: array
-            .items(
-              Joi.object({
-                id: string.optional(),
-                firstName: string.required(),
-                lastName: string.required(),
-                dateOfBirth: string.isoDate().required(),
-                hasControl: boolean.optional(),
-                isSigner: boolean.optional(),
-                share: number.min(0).max(100).optional()
+      // Business user schema
+      z
+        .object({
+          provider: providerEnum,
+          type: z.literal('business'),
+          businessName: z.string().min(1),
+          businessType: z.string().optional(),
+          industry: z.string().optional(),
+          businessRegistrationNumber: z.string().optional(),
+          dateOfFormation: z.string().datetime().optional(),
+          email: z.string().email(),
+          phone: z.string().optional(),
+          address: addressSchema.optional(),
+          chains: z.array(chainEnum).optional(),
+          signedAgreementId: z.string().optional(),
+          ipAddress: z
+            .string()
+            .regex(/^(?:[0-9]{1,3}\.){3}[0-9]{1,3}$|^(?:[A-F0-9]{1,4}:){7}[A-F0-9]{1,4}$/i, 'Invalid IP address')
+            .optional(),
+          ultimateBeneficialOwners: z
+            .array(
+              z.object({
+                id: z.string().optional(),
+                firstName: z.string().min(1),
+                lastName: z.string().min(1),
+                dateOfBirth: z.string().datetime(),
+                hasControl: z.boolean().optional(),
+                isSigner: z.boolean().optional(),
+                share: z.number().min(0).max(100).optional()
               })
             )
-            .when('provider', {
-              is: Provider.HiFiBridge,
-              then: Joi.optional(),
-              otherwise: Joi.forbidden()
-            }),
-
-          // Graph specific
-          bankIdNumber: string.when('provider', {
-            is: Provider.Graph,
-            then: Joi.optional(),
-            otherwise: Joi.forbidden()
-          }),
-          kycLevel: string.valid('preliminary', 'basic').when('provider', {
-            is: Provider.Graph,
-            then: Joi.optional(),
-            otherwise: Joi.forbidden()
-          }),
-          serviceInformation: Joi.when('provider', {
-            is: Provider.Graph,
-            then: Joi.object({
-              estimatedAnnualRevenue: number.optional(),
-              expectedMonthlyInflow: number.optional(),
-              financialServicesUsage: boolean.optional(),
-              thirdPartyUsage: boolean.optional()
-            }).optional(),
-            otherwise: Joi.forbidden()
-          }),
-          documents: Joi.when('provider', {
-            is: Provider.Graph,
-            then: Joi.array().items(documentSchema).optional(),
-            otherwise: Joi.forbidden()
-          }),
-
-          // Brail specific - required fields
-          countryCode: Joi.when('provider', {
-            is: Provider.Brail,
-            then: Joi.string().required(),
-            otherwise: Joi.forbidden()
-          }),
-
-          // Common optional fields
-          taxIdNumber: string.optional(),
-          website: string.uri().optional(),
-          entityType: string.optional()
+            .optional(),
+          bankIdNumber: z.string().optional(),
+          kycLevel: z.enum(['preliminary', 'basic']).optional(),
+          serviceInformation: z
+            .object({
+              estimatedAnnualRevenue: z.number().optional(),
+              expectedMonthlyInflow: z.number().optional(),
+              financialServicesUsage: z.boolean().optional(),
+              thirdPartyUsage: z.boolean().optional()
+            })
+            .optional(),
+          documents: z.array(documentSchema).optional(),
+          countryCode: z.string().optional(),
+          taxIdNumber: z.string().optional(),
+          website: z.string().url().optional(),
+          entityType: z.string().optional()
         })
-      )
-      .required()
-  },
-  {
-    abortEarly: false
-  }
-);
+        .superRefine((data, ctx) => {
+          // Phone - required for Graph and Brail
+          if ((data.provider === Provider.Graph || data.provider === Provider.Brail) && !data.phone) {
+            ctx.addIssue({
+              code: z.ZodIssueCode.custom,
+              message: 'Phone is required for Graph and Brail providers',
+              path: ['phone']
+            });
+          }
+
+          // Address - required for HiFi Bridge
+          if (data.provider === Provider.HiFiBridge && !data.address) {
+            ctx.addIssue({
+              code: z.ZodIssueCode.custom,
+              message: 'Address is required for HiFi Bridge provider',
+              path: ['address']
+            });
+          }
+
+          // signedAgreementId - required for HiFi Bridge
+          if (data.provider === Provider.HiFiBridge && !data.signedAgreementId) {
+            ctx.addIssue({
+              code: z.ZodIssueCode.custom,
+              message: 'signedAgreementId is required for HiFi Bridge provider',
+              path: ['signedAgreementId']
+            });
+          }
+
+          // countryCode - required for Brail
+          if (data.provider === Provider.Brail && !data.countryCode) {
+            ctx.addIssue({
+              code: z.ZodIssueCode.custom,
+              message: 'countryCode is required for Brail provider',
+              path: ['countryCode']
+            });
+          }
+
+          // Provider-specific field restrictions
+          if (data.provider !== Provider.HiFiBridge) {
+            if (data.chains) {
+              ctx.addIssue({
+                code: z.ZodIssueCode.custom,
+                message: 'chains is only allowed for HiFi Bridge provider',
+                path: ['chains']
+              });
+            }
+            if (data.signedAgreementId) {
+              ctx.addIssue({
+                code: z.ZodIssueCode.custom,
+                message: 'signedAgreementId is only allowed for HiFi Bridge provider',
+                path: ['signedAgreementId']
+              });
+            }
+            if (data.ipAddress) {
+              ctx.addIssue({
+                code: z.ZodIssueCode.custom,
+                message: 'ipAddress is only allowed for HiFi Bridge provider',
+                path: ['ipAddress']
+              });
+            }
+            if (data.ultimateBeneficialOwners) {
+              ctx.addIssue({
+                code: z.ZodIssueCode.custom,
+                message: 'ultimateBeneficialOwners is only allowed for HiFi Bridge provider',
+                path: ['ultimateBeneficialOwners']
+              });
+            }
+          }
+
+          if (data.provider !== Provider.Graph) {
+            if (data.bankIdNumber) {
+              ctx.addIssue({
+                code: z.ZodIssueCode.custom,
+                message: 'bankIdNumber is only allowed for Graph provider',
+                path: ['bankIdNumber']
+              });
+            }
+            if (data.kycLevel) {
+              ctx.addIssue({
+                code: z.ZodIssueCode.custom,
+                message: 'kycLevel is only allowed for Graph provider',
+                path: ['kycLevel']
+              });
+            }
+            if (data.serviceInformation) {
+              ctx.addIssue({
+                code: z.ZodIssueCode.custom,
+                message: 'serviceInformation is only allowed for Graph provider',
+                path: ['serviceInformation']
+              });
+            }
+            if (data.documents) {
+              ctx.addIssue({
+                code: z.ZodIssueCode.custom,
+                message: 'documents is only allowed for Graph provider',
+                path: ['documents']
+              });
+            }
+          }
+
+          if (data.provider !== Provider.Brail && data.countryCode) {
+            ctx.addIssue({
+              code: z.ZodIssueCode.custom,
+              message: 'countryCode is only allowed for Brail provider',
+              path: ['countryCode']
+            });
+          }
+        })
+    ])
+  )
+});
 
 // Update user validation
-export const updateUserSchema = celebrate(
-  {
-    [Segments.BODY]: Joi.object({
-      provider: providerSchema,
-      firstName: string.optional(),
-      lastName: string.optional(),
-      middleName: string.allow('', null).optional(),
-      email: string.email().optional(),
-      phone: string.optional(),
+export const updateUserSchema = z.object({
+  body: z
+    .object({
+      provider: providerEnum,
+      firstName: z.string().optional(),
+      lastName: z.string().optional(),
+      middleName: z.string().optional().nullable(),
+      email: z.string().email().optional(),
+      phone: z.string().optional(),
       address: addressSchema.optional(),
-      businessName: string.optional(),
-      businessType: string.optional(),
-      kycLevel: string.valid('preliminary', 'basic').optional(),
-      backgroundInformation: Joi.object().optional()
+      businessName: z.string().optional(),
+      businessType: z.string().optional(),
+      kycLevel: z.enum(['preliminary', 'basic']).optional(),
+      backgroundInformation: z.record(z.string(), z.any()).optional()
     })
-      .min(2)
-      .required() // At least provider + one field to update
-  },
-  {
-    abortEarly: false
-  }
-);
+    .refine(
+      (data) => {
+        const keys = Object.keys(data).filter((key) => key !== 'provider');
+        return keys.length >= 1;
+      },
+      {
+        message: 'At least one field besides provider must be provided for update'
+      }
+    )
+});
 
 // List users validation
-export const listUsersSchema = celebrate(
-  {
-    [Segments.QUERY]: Joi.object({
-      provider: providerSchema,
-      limit: number.integer().min(1).max(100).default(20).optional(),
-      skip: number.integer().min(0).default(0).optional(),
-      sort: string.optional()
-    }).required()
-  },
-  {
-    abortEarly: false
-  }
-);
+export const listUsersSchema = z.object({
+  query: z.object({
+    provider: providerEnum,
+    limit: z.coerce.number().int().min(1).max(100).default(20).optional(),
+    skip: z.coerce.number().int().min(0).default(0).optional(),
+    sort: z.string().optional()
+  })
+});
 
 // Get user validation
-export const getUserSchema = celebrate(
-  {
-    [Segments.PARAMS]: Joi.object({
-      userId: string.required()
-    }).required(),
-    [Segments.QUERY]: Joi.object({
-      provider: providerSchema
-    }).required()
-  },
-  {
-    abortEarly: false
-  }
-);
+export const getUserSchema = z.object({
+  params: z.object({
+    userId: z.string().min(1)
+  }),
+  query: z.object({
+    provider: providerEnum
+  })
+});

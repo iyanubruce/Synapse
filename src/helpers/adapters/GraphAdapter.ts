@@ -90,6 +90,7 @@ export class GraphAdapter implements IProviderAdapter {
     );
     const session = await mongoose.startSession();
     session.startTransaction();
+    console.log(databaseUserData);
     try {
       const createdUser = await IntegrationUserRepo.createIntegrationUser(databaseUserData.user, session);
 
@@ -100,23 +101,14 @@ export class GraphAdapter implements IProviderAdapter {
           workspaceId: createdUser.workspaceId
         };
         await IntegrationKycRepo.createIntegrationKyc(kycDataWithUserId, session);
-      }
-
-      if (databaseUserData.kycDocuments && databaseUserData.kycDocuments.length > 0) {
-        for (const doc of databaseUserData.kycDocuments) {
-          const kycDocumentDataWithUserId = {
-            ...doc,
-            userId: createdUser._id,
-            workspaceId: createdUser.workspaceId
-          };
-          await IntegrationKycDocumentRepo.createIntegrationKycDocument(kycDocumentDataWithUserId, session);
-        }
+        console.log('reached');
       }
 
       await session.commitTransaction();
       return GraphMappers.mapGraphBusinessToUnifiedResponse(response);
     } catch (error) {
       await session.abortTransaction();
+      console.log(error);
       throw new Error('Failed to create business user in database');
     } finally {
       session.endSession();

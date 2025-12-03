@@ -19,6 +19,8 @@ if (!mongodb_uri) {
   process.exit(1);
 }
 
+mongoose.set('strictQuery', true); // This enables strict query mode globally
+
 const connectDB = async (): Promise<void> => {
   const isProd = config.application.isProd;
   const MAX_RETRIES = 3;

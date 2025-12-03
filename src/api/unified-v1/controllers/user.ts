@@ -1,6 +1,7 @@
+import { Types } from 'joi';
 import { getProviderAdapter } from '../../../helpers/adapters/providerAdapter';
 import * as UnifiedTypes from '../../../interfaces/unified';
-
+import { Types as MongooseTypes } from 'mongoose';
 export async function createUser(
   provider: string,
   userData: UnifiedTypes.CreateIndividualUserInput,
@@ -15,6 +16,7 @@ export async function createBusiness(
   businessData: UnifiedTypes.CreateBusinessUserInput,
   workspaceId: string
 ): Promise<UnifiedTypes.CreateBusinessResponse | UnifiedTypes.CreateUserResponse> {
+  console.log('SERVICE WORKSPACE ID:', workspaceId);
   const adapter = getProviderAdapter(provider);
   return await adapter.createBusiness(businessData, workspaceId);
 }

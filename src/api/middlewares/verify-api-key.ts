@@ -27,7 +27,7 @@ export const verifyApiKey = () => {
       await apiKeyDoc.save();
 
       // Attach workspace ID to request for use in unified API
-      res.locals.workspaceId = apiKeyDoc.workspaceId;
+      res.locals.workspaceId = apiKeyDoc.workspaceId.toString();
 
       next();
     } catch (error) {

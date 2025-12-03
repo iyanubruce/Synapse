@@ -185,6 +185,7 @@ export interface CreateBusinessUserInput {
   type: 'business' | UserType.Business;
   ownerId?: string;
   idType?: string;
+  idNumber?: string;
   // Business identification
   businessName: string;
   businessType?: string;

@@ -26,10 +26,6 @@ import { IntegrationPayoutDestinationAttributes } from '../../database/models/in
 import { BadGatewayError, MissingInputError } from '../../errors';
 
 export function mapToGraphIndividualUser(data: UnifiedTypes.CreateIndividualUserInput): GraphInterfaces.CreatePersonRequestData {
-  if (data.type !== 'individual') {
-    throw new Error('mapToGraphIndividualUser expects an individual CreateUserInput');
-  }
-
   // Validate required fields
   const errors: string[] = [];
 
@@ -80,6 +76,21 @@ export function mapToGraphIndividualUser(data: UnifiedTypes.CreateIndividualUser
     }
     if (!data.address.postalCode && !data.address.zipCode) {
       errors.push('Postal code or zip code is required');
+    }
+  }
+  if (!data.dateOfBirth) {
+    errors.push('Date of birth is required');
+  } else {
+    // Validate date of birth format (YYYY-MM-DD)
+    const dobRegex = /^\d{4}-\d{2}-\d{2}$/;
+    if (!dobRegex.test(data.dateOfBirth)) {
+      errors.push('Date of birth must be in the format YYYY-MM-DD');
+    } else {
+      // Additionally validate it's a valid date
+      const dobDate = new Date(data.dateOfBirth);
+      if (isNaN(dobDate.getTime())) {
+        errors.push('Date of birth must be a valid date');
+      }
     }
   }
 
@@ -266,6 +277,7 @@ export function mapGraphBusinessToDatabaseUserAndKyc(
     provider: IntegrationProvider.Graph,
     providerUserId: responseData.id,
     lastUpdated: new Date(),
+    kycStatus: IntegrationKycStatus.Created,
     isActive: true,
     isDeleted: false,
     raw: response
@@ -290,6 +302,7 @@ export async function mapToGraphBusinessUser(
   workspaceId: string,
   data: UnifiedTypes.CreateBusinessUserInput
 ): Promise<GraphInterfaces.CreateBusinessRequestData> {
+  console.log(workspaceId);
   // Validate required fields
   const errors: string[] = [];
 
@@ -376,39 +389,44 @@ export async function mapToGraphBusinessUser(
   }
 
   // Find existing users for each UBO and get their provider IDs
-  const ubosWithProviderIds = await Promise.all(
-    data.ultimateBeneficialOwners!.map(async (ubo) => {
-      if (!ubo.id) {
-        throw new MissingInputError(`UBO id is required`);
-      }
+  // Find existing users for each UBO and get their provider IDs
+  const ubosWithProviderIds =
+    data.ultimateBeneficialOwners && data.ultimateBeneficialOwners.length > 0
+      ? await Promise.all(
+          data.ultimateBeneficialOwners.map(async (ubo) => {
+            console.log('reached');
 
-      if (!ubo.share && ubo.share !== 0) {
-        throw new MissingInputError(`UBO share is required`);
-      }
+            if (!ubo.id) {
+              throw new MissingInputError(`UBO id is required`);
+            }
 
-      // Find the user by their database ID
-      const existingUser = await IntegrationUserRepo.getIntegrationUserById(ubo.id);
-      if (
-        !existingUser ||
-        existingUser.provider !== IntegrationProvider.Graph ||
-        existingUser.workspaceId.toString() !== workspaceId
-      ) {
-        throw new MissingInputError(
-          `UBO with id ${ubo.id} not found or not a Graph user in this workspace. Please create the individual user first.`
-        );
-      }
+            if (!ubo.share && ubo.share !== 0) {
+              throw new MissingInputError(`UBO share is required`);
+            }
 
-      if (!existingUser.providerUserId) {
-        throw new MissingInputError(`UBO ${ubo.id} does not have a provider user ID`);
-      }
+            // Find the user by their database ID
+            const existingUser = await IntegrationUserRepo.getIntegrationUserById(new Types.ObjectId(ubo.id));
+            if (
+              !existingUser ||
+              existingUser.provider !== IntegrationProvider.Graph ||
+              existingUser.workspaceId.toString() !== workspaceId
+            ) {
+              throw new MissingInputError(
+                `UBO with id ${ubo.id} not found or not a Graph user in this workspace. Please create the individual user first.`
+              );
+            }
 
-      return {
-        id: existingUser.providerUserId,
-        share: ubo.share
-      };
-    })
-  );
+            if (!existingUser.providerUserId) {
+              throw new MissingInputError(`UBO ${ubo.id} does not have a provider user ID`);
+            }
 
+            return {
+              id: existingUser.providerUserId,
+              share: ubo.share
+            };
+          })
+        )
+      : [];
   const ALLOWED_DOC_TYPES = [
     'passport',
     'drivers_license',
@@ -426,7 +444,7 @@ export async function mapToGraphBusinessUser(
     business_type: data.businessType,
     industry: data.industry,
     id_type: data.idType,
-    id_number: data.businessRegistrationNumber || '', // You may need to add this to CreateBusinessInput
+    id_number: data.idNumber || '', // You may need to add this to CreateBusinessInput
     id_country: data.address.country,
     dof: data.dateOfFormation || '', // Date of formation - add to CreateBusinessInput if needed
     contact_email: data.email,
