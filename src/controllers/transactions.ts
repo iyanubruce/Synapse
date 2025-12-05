@@ -34,12 +34,12 @@ export const getAllTransactions = async (
     if (!filters?.transactionCategory || filters.transactionCategory === 'all') {
       const hifiBridge = new HifiBridgeAdapter();
       const graph = new GraphAdapter();
-      const brail = new BrailsAdapter();
+      const brails = new BrailsAdapter();
 
       const [cryptoTransactions, graphTransactions, cardTransactions] = await Promise.allSettled([
         hifiBridge.getAllTransactions(workspaceId, { ...filters, transactionCategory: 'crypto_transfer' }).catch(() => []),
         graph.getAllTransactions(workspaceId, filters).catch(() => []),
-        brail.getAllTransactions(workspaceId, { ...filters, transactionCategory: 'card_transaction' }).catch(() => [])
+        brails.getAllTransactions(workspaceId, { ...filters, transactionCategory: 'card_transaction' }).catch(() => [])
       ]);
 
       const allTransactions: UnifiedTypes.UnifiedTransaction[] = [];
@@ -68,7 +68,7 @@ export const getTransaction = async (workspaceId: string, transactionId: string)
     // Try all adapters since we don't know which provider the transaction belongs to
     const hifiBridge = new HifiBridgeAdapter();
     const graph = new GraphAdapter();
-    const brail = new BrailsAdapter();
+    const brails = new BrailsAdapter();
 
     try {
       return await hifiBridge.getTransaction(workspaceId, transactionId);
@@ -76,7 +76,7 @@ export const getTransaction = async (workspaceId: string, transactionId: string)
       try {
         return await graph.getTransaction(workspaceId, transactionId);
       } catch (error) {
-        return await brail.getTransaction(workspaceId, transactionId);
+        return await brails.getTransaction(workspaceId, transactionId);
       }
     }
   } catch (error: any) {

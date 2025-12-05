@@ -3,48 +3,26 @@ import { verifyApiKey } from '../../middlewares/verify-api-key';
 import { validateRequest } from '../../middlewares/validate-zod';
 import * as virtualAccountsHandler from '../request-handlers/virtual-accounts';
 import * as virtualAccountsValidation from '../validations/virtual-accounts';
-
+import { assignVirtualAccountProvider } from '../../middlewares/assign-provider';
+import routingRouter from 'src/api/v1/routes/routing';
 const router = Router();
 
 router.use(verifyApiKey());
-
+router.use(assignVirtualAccountProvider());
 // Virtual account routes
-router.get(
-  '/',
-  validateRequest(virtualAccountsValidation.listVirtualAccountsSchema),
-  virtualAccountsHandler.getAllVirtualAccounts
-);
-router.get(
-  '/:accountId',
-  validateRequest(virtualAccountsValidation.getVirtualAccountSchema),
-  virtualAccountsHandler.getVirtualAccount
-);
-router.post(
-  '/user/:userId',
-  validateRequest(virtualAccountsValidation.createVirtualAccountSchema),
-  virtualAccountsHandler.createVirtualAccount
-);
+router.get('/', virtualAccountsHandler.getAllVirtualAccounts);
+router.get('/:accountId', virtualAccountsHandler.getVirtualAccount);
+router.post('/user/:userId', virtualAccountsHandler.createVirtualAccount);
+router.post('/user-and-account', virtualAccountsHandler.createUserAndVirtualAccount);
 router.patch(
   '/:accountId',
   validateRequest(virtualAccountsValidation.updateVirtualAccountSchema),
   virtualAccountsHandler.updateVirtualAccount
 );
-router.post(
-  '/:accountId/deactivate',
-  validateRequest(virtualAccountsValidation.accountIdParamsSchema),
-  virtualAccountsHandler.deactivateVirtualAccount
-);
-router.post(
-  '/:accountId/reactivate',
-  validateRequest(virtualAccountsValidation.accountIdParamsSchema),
-  virtualAccountsHandler.reactivateVirtualAccount
-);
+router.post('/:accountId/deactivate', virtualAccountsHandler.deactivateVirtualAccount);
+router.post('/:accountId/reactivate', virtualAccountsHandler.reactivateVirtualAccount);
 
 // Transactions
-router.get(
-  '/transactions',
-  validateRequest(virtualAccountsValidation.listVirtualAccountTransactionsSchema),
-  virtualAccountsHandler.getAllVirtualAccountTransactions
-);
+router.get('/transactions', virtualAccountsHandler.getAllVirtualAccountTransactions);
 
 export default router;

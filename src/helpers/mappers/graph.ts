@@ -23,7 +23,7 @@ import { IntegrationBeneficialOwnerAttributes } from '../../database/models/inte
 import { IntegrationCardAttributes } from '../../database/models/integrations/card';
 import { IntegrationTransactionAttributes } from '../../database/models/integrations/transaction';
 import { IntegrationPayoutDestinationAttributes } from '../../database/models/integrations/payout-destination';
-import { BadGatewayError, MissingInputError } from '../../errors';
+import { BadGatewayError, BadRequestError, MissingInputError } from '../../errors';
 
 export function mapToGraphIndividualUser(data: UnifiedTypes.CreateIndividualUserInput): GraphInterfaces.CreatePersonRequestData {
   // Validate required fields
@@ -766,7 +766,7 @@ export function extractGraphKycData(
 export function mapToGraphDocument(data: UnifiedTypes.CreateDocumentInput): GraphInterfaces.CreateDocumentRequestData {
   // Validate required fields
   if (!data.url) {
-    throw new Error('Document URL is required for Graph');
+    throw new BadRequestError('Document URL is required for Graph');
   }
 
   const requestData: GraphInterfaces.CreateDocumentRequestData = {
@@ -1001,11 +1001,15 @@ export function mapGraphUboToUnified(
 /**
  * Maps unified CreateBankAccountInput to Graph CreateAccountRequestData format
  */
-export function mapToGraphBankAccount(data: UnifiedTypes.CreateBankAccountInput): GraphInterfaces.CreateAccountRequestData {
+export function mapToGraphBankAccount(
+  data: UnifiedTypes.CreateBankAccountInput,
+  userId: string
+): GraphInterfaces.CreateAccountRequestData {
   // Graph has a simpler account creation - mainly virtual accounts with labels
+  console.log('MAPPER DATA:', data, userId);
   return {
-    person_id: data.accountHolder?.type === 'individual' ? undefined : undefined, // Should be set from context
-    business_id: data.accountHolder?.type === 'business' ? undefined : undefined, // Should be set from context
+    person_id: data.accountHolder?.type === 'individual' ? userId : '', // Should be set from context
+    business_id: data.accountHolder?.type === 'business' ? userId : '', // Should be set from context
     label: 'Bank Account', // Default label, can be customized
     currency: (data.us?.currency ||
       data.brazil?.currency ||

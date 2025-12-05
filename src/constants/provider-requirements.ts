@@ -1,6 +1,6 @@
 export enum Provider {
   Graph = 'graph',
-  Brail = 'brail',
+  Brails = 'brails',
   HiFiBridge = 'hifi-bridge'
 }
 

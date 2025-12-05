@@ -57,6 +57,6 @@ router.get('/deposits', validateRequest(walletsValidation.listDepositsSchema), w
 router.get('/deposits/:depositId', validateRequest(walletsValidation.fetchDepositSchema), walletsHandler.fetchDeposit);
 router.post('/deposits/mock', validateRequest(walletsValidation.mockDepositSchema), walletsHandler.mockDeposit);
 
-// Brail Wallet
+// Brails Wallet
 router.get('/', validateRequest(walletsValidation.getWalletsSchema), walletsHandler.getWallets);
 export default router;

@@ -1,4 +1,4 @@
-import * as BrailInterfaces from '../../interfaces/brail';
+import * as BrailInterfaces from '../../interfaces/brails';
 import BrailBase from './common';
 import FormData from 'form-data';
 
@@ -50,7 +50,7 @@ export default class BrailRequests extends BrailBase {
 
   public getCountryRequirements: BrailInterfaces.GetCountryRequirementsData = async (countryCode: string) => {
     const response = await this.makeRequest({
-      url: `/wallets/payout/countries/supported-countries/${countryCode}/`,
+      url: `/wallets/payout/supported-countries/${countryCode}`,
       method: 'GET'
     });
     return response.data;

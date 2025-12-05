@@ -78,10 +78,7 @@ export const DOCUMENT_TYPE_MAPPINGS = {
   } as const
 } as const;
 
-export function mapToProviderDocumentType(
-  unifiedType: UnifiedDocumentType,
-  provider: 'hifibridge' | 'graph' | 'brails'
-): string {
+export function mapToProviderDocumentType(unifiedType: UnifiedDocumentType, provider: 'hifibridge' | 'graph' | 'brails'): string {
   const mapping = DOCUMENT_TYPE_MAPPINGS[provider];
   return mapping[unifiedType as keyof typeof mapping] || unifiedType;
 }

@@ -1,7 +1,7 @@
 import * as UnifiedTypes from '../../interfaces/unified';
 import * as HifiBridgeInterfaces from '../../interfaces/hifi-bridge';
 import * as GraphInterfaces from '../../interfaces/graph';
-import * as BrailInterfaces from '../../interfaces/brail';
+import * as BrailInterfaces from '../../interfaces/brails';
 import { Types } from 'mongoose';
 
 export interface IProviderAdapter {
@@ -95,6 +95,11 @@ export interface IProviderAdapter {
     userId: string,
     data: UnifiedTypes.CreateVirtualAccountInput
   ): Promise<UnifiedTypes.UnifiedVirtualAccount>;
+
+  createUserAndVirtualAccount(
+    workspaceId: string,
+    data: UnifiedTypes.CreateVirtualAccountInput
+  ): Promise<{ user: UnifiedTypes.UnifiedUser; virtualAccount: UnifiedTypes.UnifiedVirtualAccount }>;
   updateVirtualAccount(
     workspaceId: string,
     accountId: string,
@@ -176,7 +181,7 @@ export interface IProviderAdapter {
   listDeposits(workspaceId: string, filters?: UnifiedTypes.ListDepositsRequestData): Promise<UnifiedTypes.UnifiedDeposit[]>;
   mockDeposit(workspaceId: string, data: UnifiedTypes.MockDepositInput): Promise<string>;
 
-  // Brail Wallet
+  // Brails Wallet
   getWallets(workspaceId: string): Promise<any>;
   initializeCollection(workspaceId: string, data: BrailInterfaces.InitializeCollectionRequestData): Promise<any>;
 

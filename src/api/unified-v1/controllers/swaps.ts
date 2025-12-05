@@ -11,7 +11,7 @@ const getProviderAdapter = (provider: string): IProviderAdapter => {
       return new HifiBridgeAdapter();
     case 'graph':
       return new GraphAdapter();
-    case 'brail':
+    case 'brails':
       return new BrailsAdapter();
     default:
       throw new BadRequestError('Invalid provider');
@@ -28,11 +28,7 @@ export const listBridgingRequests = async (
   return await adapter.listBridgingRequests(workspaceId, filters);
 };
 
-export const retrieveBridgingRequest = async (
-  workspaceId: string,
-  provider: string,
-  bridgingRequestId: string
-) => {
+export const retrieveBridgingRequest = async (workspaceId: string, provider: string, bridgingRequestId: string) => {
   const adapter = getProviderAdapter(provider);
   return await adapter.retrieveBridgingRequest(workspaceId, bridgingRequestId);
 };
@@ -52,11 +48,7 @@ export const acceptBridgingRequest = async (workspaceId: string, provider: strin
 };
 
 // Swaps
-export const listSwaps = async (
-  workspaceId: string,
-  provider: string,
-  filters?: UnifiedTypes.ListSwapsRequestData
-) => {
+export const listSwaps = async (workspaceId: string, provider: string, filters?: UnifiedTypes.ListSwapsRequestData) => {
   const adapter = getProviderAdapter(provider);
   return await adapter.listSwaps(workspaceId, filters);
 };
@@ -66,11 +58,7 @@ export const retrieveSwap = async (workspaceId: string, provider: string, swapId
   return await adapter.retrieveSwap(workspaceId, swapId);
 };
 
-export const createSwap = async (
-  workspaceId: string,
-  provider: string,
-  data: UnifiedTypes.CreateSwapInput
-) => {
+export const createSwap = async (workspaceId: string, provider: string, data: UnifiedTypes.CreateSwapInput) => {
   const adapter = getProviderAdapter(provider);
   return await adapter.createSwap(workspaceId, data);
 };

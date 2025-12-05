@@ -3,7 +3,7 @@ import ApiKey from '../../database/models/apiKey';
 import { encrypt } from '../../helpers/crypto';
 import config from '../../config/env';
 import { NotAuthenticatedError } from '../../errors';
-
+import { WorkspaceFunctionRouting } from '../../database/models/workspace-function-routing';
 export const verifyApiKey = () => {
   return async (req: Request, res: Response, next: NextFunction) => {
     try {
@@ -28,6 +28,14 @@ export const verifyApiKey = () => {
 
       // Attach workspace ID to request for use in unified API
       res.locals.workspaceId = apiKeyDoc.workspaceId.toString();
+      const routes = await WorkspaceFunctionRouting.find({ workspaceId: apiKeyDoc.workspaceId }).lean();
+      const routingMap: Record<string, string> = {};
+
+      routes.forEach((route) => {
+        routingMap[route.functionId] = route.providerId;
+      });
+
+      res.locals.routing = routingMap;
 
       next();
     } catch (error) {

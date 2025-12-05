@@ -11,7 +11,7 @@ const getProviderAdapter = (provider: string): IProviderAdapter => {
       return new HifiBridgeAdapter();
     case 'graph':
       return new GraphAdapter();
-    case 'brail':
+    case 'brails':
       return new BrailsAdapter();
     default:
       throw new BadRequestError('Invalid provider');
@@ -29,11 +29,7 @@ export const createPayoutDestination = async (
   return await adapter.createPayoutDestination(workspaceId, userId, data);
 };
 
-export const listPayoutDestinations = async (
-  workspaceId: string,
-  provider: string,
-  userId?: string
-) => {
+export const listPayoutDestinations = async (workspaceId: string, provider: string, userId?: string) => {
   const adapter = getProviderAdapter(provider);
   return await adapter.listPayoutDestinations(workspaceId, userId);
 };
@@ -59,11 +55,7 @@ export const fetchPayout = async (workspaceId: string, provider: string, payoutI
   return await adapter.fetchPayout(workspaceId, payoutId);
 };
 
-export const listPayouts = async (
-  workspaceId: string,
-  provider: string,
-  filters?: UnifiedTypes.ListPayoutsRequestData
-) => {
+export const listPayouts = async (workspaceId: string, provider: string, filters?: UnifiedTypes.ListPayoutsRequestData) => {
   const adapter = getProviderAdapter(provider);
   return await adapter.listPayouts(workspaceId, filters);
 };
@@ -87,11 +79,7 @@ export const attachPayoutDocument = async (
 };
 
 // Offramps
-export const listOfframps = async (
-  workspaceId: string,
-  provider: string,
-  filters?: UnifiedTypes.ListPayoutsRequestData
-) => {
+export const listOfframps = async (workspaceId: string, provider: string, filters?: UnifiedTypes.ListPayoutsRequestData) => {
   const adapter = getProviderAdapter(provider);
   return await adapter.listOfframps(workspaceId, filters);
 };
@@ -101,11 +89,7 @@ export const retrieveOfframp = async (workspaceId: string, provider: string, off
   return await adapter.retrieveOfframp(workspaceId, offrampId);
 };
 
-export const retrieveOfframpRate = async (
-  workspaceId: string,
-  provider: string,
-  data: UnifiedTypes.RetrieveOfframpRateInput
-) => {
+export const retrieveOfframpRate = async (workspaceId: string, provider: string, data: UnifiedTypes.RetrieveOfframpRateInput) => {
   const adapter = getProviderAdapter(provider);
   return await adapter.retrieveOfframpRate(data);
 };
@@ -126,11 +110,7 @@ export const acceptOfframpQuote = async (workspaceId: string, provider: string, 
 };
 
 // Beneficiaries
-export const addBeneficiary = async (
-  workspaceId: string,
-  provider: string,
-  data: UnifiedTypes.CreateBeneficiaryInput
-) => {
+export const addBeneficiary = async (workspaceId: string, provider: string, data: UnifiedTypes.CreateBeneficiaryInput) => {
   const adapter = getProviderAdapter(provider);
   return await adapter.addBeneficiary(data);
 };
@@ -157,7 +137,12 @@ export const getAllExchangeRates = async (workspaceId: string, provider: string)
   return await adapter.getAllExchangeRates(workspaceId);
 };
 
-export const getExchangeRateByCurrency = async (workspaceId: string, provider: string, fromCurrency: string, toCurrency: string) => {
+export const getExchangeRateByCurrency = async (
+  workspaceId: string,
+  provider: string,
+  fromCurrency: string,
+  toCurrency: string
+) => {
   const adapter = getProviderAdapter(provider);
   return await adapter.getExchangeRateByCurrency(workspaceId, fromCurrency, toCurrency);
 };

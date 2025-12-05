@@ -1,11 +1,12 @@
 import { Request, Response, NextFunction } from 'express';
 import * as VirtualAccountsController from '../controllers/virtual-accounts';
 import { errResponse } from '../../../utils/response';
+import { UnassignedFunctionRoutingError } from '../../../errors';
 
 export const getAllVirtualAccounts = async (req: Request, res: Response, next: NextFunction) => {
   try {
     const workspaceId = res.locals.workspaceId;
-    const provider = req.query.provider as string;
+    const provider = res.locals.provider;
     const data = await VirtualAccountsController.getAllVirtualAccounts(workspaceId, provider, req.query);
     return errResponse(res, data, 200);
   } catch (error) {
@@ -16,7 +17,7 @@ export const getAllVirtualAccounts = async (req: Request, res: Response, next: N
 export const getVirtualAccount = async (req: Request, res: Response, next: NextFunction) => {
   try {
     const workspaceId = res.locals.workspaceId;
-    const provider = req.query.provider as string;
+    const provider = res.locals.provider;
     const { accountId } = req.params;
     const data = await VirtualAccountsController.getVirtualAccount(workspaceId, provider, accountId);
     return errResponse(res, data, 200);
@@ -28,7 +29,7 @@ export const getVirtualAccount = async (req: Request, res: Response, next: NextF
 export const createVirtualAccount = async (req: Request, res: Response, next: NextFunction) => {
   try {
     const workspaceId = res.locals.workspaceId;
-    const provider = req.query.provider as string;
+    const provider = res.locals.provider;
     const { userId } = req.params;
     const data = await VirtualAccountsController.createVirtualAccount(workspaceId, provider, userId, req.body);
     return errResponse(res, data, 201);
@@ -37,10 +38,20 @@ export const createVirtualAccount = async (req: Request, res: Response, next: Ne
   }
 };
 
+export const createUserAndVirtualAccount = async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const workspaceId = res.locals.workspaceId;
+    const provider = res.locals.provider;
+    const data = await VirtualAccountsController.createUserAndVirtualAccount(workspaceId, provider, req.body);
+    return errResponse(res, data, 201);
+  } catch (error) {
+    next(error);
+  }
+};
 export const updateVirtualAccount = async (req: Request, res: Response, next: NextFunction) => {
   try {
     const workspaceId = res.locals.workspaceId;
-    const provider = req.query.provider as string;
+    const provider = res.locals.provider;
     const { accountId } = req.params;
     const data = await VirtualAccountsController.updateVirtualAccount(workspaceId, provider, accountId, req.body);
     return errResponse(res, data, 200);
@@ -52,7 +63,7 @@ export const updateVirtualAccount = async (req: Request, res: Response, next: Ne
 export const deactivateVirtualAccount = async (req: Request, res: Response, next: NextFunction) => {
   try {
     const workspaceId = res.locals.workspaceId;
-    const provider = req.query.provider as string;
+    const provider = res.locals.provider;
     const { accountId } = req.params;
     await VirtualAccountsController.deactivateVirtualAccount(workspaceId, provider, accountId);
     return errResponse(res, { message: 'Virtual account deactivated successfully' }, 200);
@@ -64,7 +75,7 @@ export const deactivateVirtualAccount = async (req: Request, res: Response, next
 export const reactivateVirtualAccount = async (req: Request, res: Response, next: NextFunction) => {
   try {
     const workspaceId = res.locals.workspaceId;
-    const provider = req.query.provider as string;
+    const provider = res.locals.provider;
     const { accountId } = req.params;
     await VirtualAccountsController.reactivateVirtualAccount(workspaceId, provider, accountId);
     return errResponse(res, { message: 'Virtual account reactivated successfully' }, 200);
@@ -76,7 +87,7 @@ export const reactivateVirtualAccount = async (req: Request, res: Response, next
 export const getAllVirtualAccountTransactions = async (req: Request, res: Response, next: NextFunction) => {
   try {
     const workspaceId = res.locals.workspaceId;
-    const provider = req.query.provider as string;
+    const provider = res.locals.provider;
     const data = await VirtualAccountsController.getAllVirtualAccountTransactions(workspaceId, provider, req.query);
     return errResponse(res, data, 200);
   } catch (error) {

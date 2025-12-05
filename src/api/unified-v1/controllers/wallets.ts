@@ -11,7 +11,7 @@ const getProviderAdapter = (provider: string): IProviderAdapter => {
       return new HifiBridgeAdapter();
     case 'graph':
       return new GraphAdapter();
-    case 'brail':
+    case 'brails':
       return new BrailsAdapter();
     default:
       throw new BadRequestError('Invalid provider');
@@ -108,7 +108,7 @@ export const mockDeposit = async (workspaceId: string, provider: string, data: U
   return await adapter.mockDeposit(workspaceId, data);
 };
 
-// Brail Wallet
+// Brails Wallet
 export const getWallets = async (workspaceId: string, provider: string) => {
   const adapter = getProviderAdapter(provider);
   return await adapter.getWallets(workspaceId);

@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { Provider } from '../../../constants/provider';
 
 // Provider enum validation
-const providerEnum = z.enum([Provider.HiFiBridge, Provider.Graph, Provider.Brail] as const);
+const providerEnum = z.enum([Provider.HiFiBridge, Provider.Graph, Provider.Brails] as const);
 
 // Common schemas
 const addressSchema = z.object({
@@ -148,11 +148,11 @@ export const createUserSchema = z.object({
           countryCode: z.string().optional()
         })
         .superRefine((data, ctx) => {
-          // Phone - required for Graph and Brail
-          if ((data.provider === Provider.Graph || data.provider === Provider.Brail) && !data.phone) {
+          // Phone - required for Graph and Brails
+          if ((data.provider === Provider.Graph || data.provider === Provider.Brails) && !data.phone) {
             ctx.addIssue({
               code: z.ZodIssueCode.custom,
-              message: 'Phone is required for Graph and Brail providers',
+              message: 'Phone is required for Graph and Brails providers',
               path: ['phone']
             });
           }
@@ -184,11 +184,11 @@ export const createUserSchema = z.object({
             });
           }
 
-          // countryCode - required for Brail
-          if (data.provider === Provider.Brail && !data.countryCode) {
+          // countryCode - required for Brails
+          if (data.provider === Provider.Brails && !data.countryCode) {
             ctx.addIssue({
               code: z.ZodIssueCode.custom,
-              message: 'countryCode is required for Brail provider',
+              message: 'countryCode is required for Brails provider',
               path: ['countryCode']
             });
           }
@@ -249,10 +249,10 @@ export const createUserSchema = z.object({
             }
           }
 
-          if (data.provider !== Provider.Brail && data.countryCode) {
+          if (data.provider !== Provider.Brails && data.countryCode) {
             ctx.addIssue({
               code: z.ZodIssueCode.custom,
-              message: 'countryCode is only allowed for Brail provider',
+              message: 'countryCode is only allowed for Brails provider',
               path: ['countryCode']
             });
           }
@@ -307,11 +307,11 @@ export const createUserSchema = z.object({
           entityType: z.string().optional()
         })
         .superRefine((data, ctx) => {
-          // Phone - required for Graph and Brail
-          if ((data.provider === Provider.Graph || data.provider === Provider.Brail) && !data.phone) {
+          // Phone - required for Graph and Brails
+          if ((data.provider === Provider.Graph || data.provider === Provider.Brails) && !data.phone) {
             ctx.addIssue({
               code: z.ZodIssueCode.custom,
-              message: 'Phone is required for Graph and Brail providers',
+              message: 'Phone is required for Graph and Brails providers',
               path: ['phone']
             });
           }
@@ -334,11 +334,11 @@ export const createUserSchema = z.object({
             });
           }
 
-          // countryCode - required for Brail
-          if (data.provider === Provider.Brail && !data.countryCode) {
+          // countryCode - required for Brails
+          if (data.provider === Provider.Brails && !data.countryCode) {
             ctx.addIssue({
               code: z.ZodIssueCode.custom,
-              message: 'countryCode is required for Brail provider',
+              message: 'countryCode is required for Brails provider',
               path: ['countryCode']
             });
           }
@@ -406,10 +406,10 @@ export const createUserSchema = z.object({
             }
           }
 
-          if (data.provider !== Provider.Brail && data.countryCode) {
+          if (data.provider !== Provider.Brails && data.countryCode) {
             ctx.addIssue({
               code: z.ZodIssueCode.custom,
-              message: 'countryCode is only allowed for Brail provider',
+              message: 'countryCode is only allowed for Brails provider',
               path: ['countryCode']
             });
           }

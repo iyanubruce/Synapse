@@ -11,7 +11,7 @@ const getProviderAdapter = (provider: string): IProviderAdapter => {
       return new HifiBridgeAdapter();
     case 'graph':
       return new GraphAdapter();
-    case 'brail':
+    case 'brails':
       return new BrailsAdapter();
     default:
       throw new BadRequestError('Invalid provider');
@@ -42,6 +42,14 @@ export const createVirtualAccount = async (
   return await adapter.createVirtualAccount(workspaceId, userId, data);
 };
 
+export const createUserAndVirtualAccount = async (
+  workspaceId: string,
+  provider: string,
+  data: UnifiedTypes.CreateVirtualAccountInput
+) => {
+  const adapter = getProviderAdapter(provider);
+  return await adapter.createUserAndVirtualAccount(workspaceId, data);
+};
 export const updateVirtualAccount = async (
   workspaceId: string,
   provider: string,

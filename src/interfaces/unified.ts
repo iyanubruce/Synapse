@@ -177,7 +177,7 @@ export interface CreateIndividualUserInput {
     expiryDate?: string;
   }>;
 
-  // Brail specific
+  // Brails specific
   countryCode?: string;
 }
 
@@ -240,7 +240,7 @@ export interface CreateBusinessUserInput {
     expiryDate?: string;
   }>;
 
-  // Brail specific
+  // Brails specific
   countryCode?: string;
 }
 
@@ -283,7 +283,7 @@ export interface CreateUserResponse {
   idLevel?: string; // Graph: 'primary' | 'secondary'
 
   // KYC/Status information
-  status?: string; // HiFi: status, Graph: status, Brail: N/A
+  status?: string; // HiFi: status, Graph: status, Brails: N/A
   kycStatus?: string; // HiFi: kycStatus, Graph: kyc_status
   kycLevel?: string; // Graph: kyc_level (preliminary, basic)
 
@@ -299,10 +299,10 @@ export interface CreateUserResponse {
   tosAccepted?: boolean;
   signedAgreementId?: string;
 
-  // Brail specific
-  blacklist?: boolean; // Brail returns blacklist status
-  countryCode?: string; // Brail
-  customerId?: string; // Brail
+  // Brails specific
+  blacklist?: boolean; // Brails returns blacklist status
+  countryCode?: string; // Brails
+  customerId?: string; // Brails
 
   // Graph specific
   backgroundInformation?: {
@@ -378,8 +378,8 @@ export interface CreateBusinessResponse {
     share?: number;
     personId?: string;
   }>;
-  countryCode?: string; // Brail specific
-  blacklist?: boolean; // Brail specific
+  countryCode?: string; // Brails specific
+  blacklist?: boolean; // Brails specific
   // Graph specific
   serviceInformation?: {
     estimatedAnnualRevenue?: number;
@@ -482,7 +482,7 @@ export interface UnifiedUser {
   tosAccepted?: boolean;
   signedAgreementId?: string;
 
-  // Brail specific
+  // Brails specific
   blacklist?: boolean;
   countryCode?: string;
   customerId?: string;
@@ -542,8 +542,8 @@ export interface UnifiedCard {
   id: string;
   userId: string;
   holderType?: string; // Graph: 'person' | 'business'
-  cardholderName?: string; // Graph: cardholder_name, Brail: cardName
-  customerEmail?: string; // Brail specific
+  cardholderName?: string; // Graph: cardholder_name, Brails: cardName
+  customerEmail?: string; // Brails specific
 
   // Card Details
   cardNumber?: string;
@@ -560,8 +560,8 @@ export interface UnifiedCard {
   // Security Details
   expMonth?: number; // Graph: exp_month
   expYear?: number; // Graph: exp_year
-  expiry?: string; // Brail: expiry (formatted string)
-  cvv?: string; // Graph: cvv, Brail: cvv2
+  expiry?: string; // Brails: expiry (formatted string)
+  cvv?: string; // Graph: cvv, Brails: cvv2
   pin?: string; // Graph: pin (encrypted)
 
   // Billing Information
@@ -577,8 +577,8 @@ export interface UnifiedCard {
 
   // Status and Metadata
   status: 'active' | 'inactive' | 'frozen' | 'terminated' | 'deleted' | 'invalid' | CardStatus;
-  reference?: string; // Brail: reference (transaction or creation reference)
-  createdStatus?: string; // Brail: createdStatus (card creation workflow status)
+  reference?: string; // Brails: reference (transaction or creation reference)
+  createdStatus?: string; // Brails: createdStatus (card creation workflow status)
 
   // Timestamps
   createdAt: string;
@@ -1199,7 +1199,7 @@ export interface CreateVirtualAccountInput {
   destinationChain?: 'POLYGON' | 'ETHEREUM' | 'SOLANA' | 'BASE' | BlockchainType | string;
   externalWalletId?: string;
 
-  // Brail fields
+  // Brails fields
   firstName?: string;
   lastName?: string;
   bvn?: string;
@@ -1220,7 +1220,7 @@ export interface CreateCardInput {
   person_id?: string; // Graph specific
   business_id?: string; // Graph specific
 
-  // Brail specific fields
+  // Brails specific fields
   customerEmail?: string;
   firstName?: string;
   lastName?: string;
@@ -1228,12 +1228,12 @@ export interface CreateCardInput {
 
   // Card details
   label?: string; // Graph: card label/name
-  cardBrand?: string; // Brail: 'visa', 'mastercard', etc.
-  cardType?: string; // Brail: 'virtual', 'physical'
+  cardBrand?: string; // Brails: 'visa', 'mastercard', etc.
+  cardType?: string; // Brails: 'virtual', 'physical'
 
   // Funding/Amount
   funding_amount?: number; // Graph: initial funding amount
-  amount?: number; // Brail: card creation amount
+  amount?: number; // Brails: card creation amount
 
   // Security settings (Graph specific)
   secure_settings?: {
@@ -1432,7 +1432,7 @@ export interface UnifiedVirtualAccount {
   };
 
   // Metadata
-  customerId?: string; // Brail customer ID
+  customerId?: string; // Brails customer ID
   isActive?: boolean;
   isDeleted?: boolean;
 
@@ -2264,7 +2264,7 @@ export interface CreatePayoutDestinationInput {
   chain?: string;
 
   // Provider specific
-  customerId?: string; // Brail
+  customerId?: string; // Brails
   country?: string;
 }
 
@@ -2333,7 +2333,7 @@ export interface UnifiedPayoutDestination {
 export interface CreatePayoutInput {
   // Destination
   destinationId: string;
-  beneficiaryId?: string; // Brail
+  beneficiaryId?: string; // Brails
 
   // Amount
   amount: number;

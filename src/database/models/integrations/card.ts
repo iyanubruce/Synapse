@@ -5,13 +5,13 @@ export interface IntegrationCardAttributes extends Document {
   _id: Types.ObjectId;
   workspaceId: Types.ObjectId;
   integrationUserId: Types.ObjectId; // Reference to IntegrationUser model
-  provider: IntegrationProvider.Brail | IntegrationProvider.Graph;
+  provider: IntegrationProvider.Brails | IntegrationProvider.Graph;
   providerCardId: string; // Card ID from the provider
   cardType: IntegrationCardType;
 
   // Card holder information
   holderName?: string;
-  cardUserId?: string; // Card user ID from provider (Brail)
+  cardUserId?: string; // Card user ID from provider (Brails)
 
   // Card details
   cardNumber?: string; // Masked or encrypted
@@ -112,7 +112,7 @@ const integrationCardSchema = new Schema<IntegrationCardAttributes>(
     provider: {
       type: String,
       required: true,
-      enum: [IntegrationProvider.Brail, IntegrationProvider.Graph],
+      enum: [IntegrationProvider.Brails, IntegrationProvider.Graph],
       index: true
     },
     providerCardId: {

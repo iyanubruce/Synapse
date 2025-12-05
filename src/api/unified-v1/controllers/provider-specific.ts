@@ -13,7 +13,7 @@ const getProviderAdapter = (provider: string): IProviderAdapter => {
       return new HifiBridgeAdapter();
     case 'graph':
       return new GraphAdapter();
-    case 'brail':
+    case 'brails':
       return new BrailsAdapter();
     default:
       throw new BadRequestError('Invalid provider');
@@ -31,12 +31,22 @@ export const getTransferApproval = async (workspaceId: string, provider: string,
   return await adapter.getTransferApproval(workspaceId, approvalId);
 };
 
-export const approveTransfer = async (workspaceId: string, provider: string, approvalId: string, data: HifiBridgeInterfaces.ApproveTransferRequestData) => {
+export const approveTransfer = async (
+  workspaceId: string,
+  provider: string,
+  approvalId: string,
+  data: HifiBridgeInterfaces.ApproveTransferRequestData
+) => {
   const adapter = getProviderAdapter(provider);
   return await adapter.approveTransfer(workspaceId, approvalId, data);
 };
 
-export const rejectTransfer = async (workspaceId: string, provider: string, approvalId: string, data: HifiBridgeInterfaces.RejectTransferRequestData) => {
+export const rejectTransfer = async (
+  workspaceId: string,
+  provider: string,
+  approvalId: string,
+  data: HifiBridgeInterfaces.RejectTransferRequestData
+) => {
   const adapter = getProviderAdapter(provider);
   return await adapter.rejectTransfer(workspaceId, approvalId, data);
 };
@@ -71,7 +81,13 @@ export const updateSettlementRule = async (
   return await adapter.updateSettlementRule(workspaceId, ruleId, data);
 };
 
-export const applySettlementRule = async (workspaceId: string, provider: string, userId: string, accountId: string, ruleId: string) => {
+export const applySettlementRule = async (
+  workspaceId: string,
+  provider: string,
+  userId: string,
+  accountId: string,
+  ruleId: string
+) => {
   const adapter = getProviderAdapter(provider);
   return await adapter.applySettlementRule(workspaceId, userId, accountId, ruleId);
 };
@@ -110,7 +126,11 @@ export const listBanks = async (workspaceId: string, provider: string) => {
 };
 
 // Graph - Conversions
-export const createConversion = async (workspaceId: string, provider: string, data: GraphInterfaces.CreateConversionRequestData) => {
+export const createConversion = async (
+  workspaceId: string,
+  provider: string,
+  data: GraphInterfaces.CreateConversionRequestData
+) => {
   const adapter = getProviderAdapter(provider);
   return await adapter.createConversion(data);
 };

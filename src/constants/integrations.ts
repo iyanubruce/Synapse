@@ -1,7 +1,7 @@
 // Provider types
 export enum IntegrationProvider {
   HifiBridge = 'hifi-bridge',
-  Brail = 'brail',
+  Brails = 'brails',
   Graph = 'graph'
 }
 

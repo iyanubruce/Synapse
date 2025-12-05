@@ -3,8 +3,8 @@ import HifiBridgeIntegration from '../../integrations/hifi-bridge/index';
 import GraphIntegration from '../../integrations/graph/index';
 import * as GraphMappers from '../mappers/graph';
 import * as HifiBridgeMappers from '../mappers/hifi-bridge';
-import * as BrailMappers from '../mappers/brail';
-import BrailIntegration from '../../integrations/brail';
+import * as BrailMappers from '../mappers/brails';
+import BrailIntegration from '../../integrations/brails';
 import * as IntegrationUserRepo from '../../database/repositories/integrations/user';
 import * as IntegrationKycRepo from '../../database/repositories/integrations/kyc';
 import * as DatabaseMappers from '../mappers/database';
@@ -25,7 +25,7 @@ import mongoose from 'mongoose';
 import * as IntegrationKycDocumentRepo from '../../database/repositories/integrations/kyc-document';
 import { IntegrationKycAttributes } from '../../database/models/integrations/kyc';
 import { IntegrationUserAttributes } from '../../database/models/integrations/user';
-import * as BrailInterfaces from '../../interfaces/brail';
+import * as BrailInterfaces from '../../interfaces/brails';
 import * as UboRepo from '../../database/repositories/integrations/beneficial-owner';
 import * as IntegrationAccountRepo from '../../database/repositories/integrations/account';
 import * as IntegrationTransactionRepo from '../../database/repositories/integrations/transaction';
@@ -38,7 +38,7 @@ import {
   IntegrationTransactionMethod
 } from '../../constants/integrations';
 import * as IntegrationExchangeRateRepo from '../../database/repositories/integrations/exchange-rate';
-import { BadRequestError, NotImplementedError } from '../../errors';
+import { BadRequestError, NotImplementedError, NotSupportedError } from '../../errors';
 import { IProviderAdapter } from './IProviderAdapter';
 
 export class GraphAdapter implements IProviderAdapter {
@@ -197,24 +197,24 @@ export class GraphAdapter implements IProviderAdapter {
   }
 
   listAllKycStatuses(data: HifiBridgeInterfaces.ListAllKycStatusesRequestData): Promise<HifiBridgeInterfaces.KycStatusObject[]> {
-    throw new Error('Graph does not provide list all KycStatus functionality');
+    throw new NotSupportedError('Graph does not provide list all KycStatus functionality');
   }
   retrieveKycInfo(userId: string): Promise<HifiBridgeInterfaces.RetrieveKycInfoResponse> {
-    throw new Error('Graph does not provide Retrieve KycInfo functionality');
+    throw new NotSupportedError('Graph does not provide Retrieve KycInfo functionality');
   }
 
   retrieveKycStatus(userId: string): Promise<UnifiedTypes.KycStatus> {
-    throw new Error('Graph does not provide Retrieve KycStatus functionality');
+    throw new NotSupportedError('Graph does not provide Retrieve KycStatus functionality');
   }
 
   async retrieveKycRequirements(userId: string, rails: HifiBridgeInterfaces.RailsEnum): Promise<UnifiedTypes.KycRequirements> {
-    throw new Error('Graph does not provide Retrieve KycRequirements functionality');
+    throw new NotSupportedError('Graph does not provide Retrieve KycRequirements functionality');
   }
 
   generateKycLink(
     userId: HifiBridgeInterfaces.KycLinkForUserCreation | HifiBridgeInterfaces.KycLinkForUnlockingRails
   ): Promise<string> {
-    throw new Error('Graph does not provide Generate KycLink functionality');
+    throw new NotSupportedError('Graph does not provide Generate KycLink functionality');
   }
 
   updateKyc(
@@ -222,14 +222,14 @@ export class GraphAdapter implements IProviderAdapter {
     userId: string,
     data: HifiBridgeInterfaces.IndividualKycUpdate | HifiBridgeInterfaces.BusinessKycUpdate
   ): Promise<HifiBridgeInterfaces.RetrieveKycInfoResponse> {
-    throw new Error('Graph does not provide Update Kyc functionality');
+    throw new NotSupportedError('Graph does not provide Update Kyc functionality');
   }
   submitKyc(
     workspaceId: string,
     userId: string,
     data: HifiBridgeInterfaces.SubmitKycRequest
   ): Promise<HifiBridgeInterfaces.SubmitKycResponse> {
-    throw new Error('Graph does not provide Submit Kyc functionality');
+    throw new NotSupportedError('Graph does not provide Submit Kyc functionality');
   }
 
   async upgradePersonKyc(
@@ -237,13 +237,17 @@ export class GraphAdapter implements IProviderAdapter {
     userId: string,
     data: GraphInterfaces.UpgradePersonKycRequestData
   ): Promise<UnifiedTypes.UnifiedUser> {
-    const existingUser = await IntegrationUserRepo.getIntegrationUserByProvider(workspaceId, IntegrationProvider.Graph, userId);
+    const existingUser = await IntegrationUserRepo.getIntegrationUserById(new Types.ObjectId(userId));
 
-    if (!existingUser) {
-      throw new Error(`User ${userId} not found`);
+    if (
+      !existingUser ||
+      existingUser.workspaceId.toString() !== workspaceId ||
+      existingUser.provider !== IntegrationProvider.Graph
+    ) {
+      throw new BadRequestError(`User ${userId} not found`);
     }
 
-    const response = await this.graph.GraphRequests.upgradePersonKyc(userId, data, 'live');
+    const response = await this.graph.GraphRequests.upgradePersonKyc(existingUser.providerUserId, data, 'live');
 
     const existingKyc = await IntegrationKycRepo.getIntegrationKycByUserAndProvider(existingUser._id, IntegrationProvider.Graph);
     let kyc: IntegrationKycAttributes | null;
@@ -301,7 +305,7 @@ export class GraphAdapter implements IProviderAdapter {
   // DOCUMENTS & BENEFICIAL OWNERS
   async listAllDocuments(entityId: string): Promise<UnifiedTypes.UnifiedDocument[]> {
     const existingUser = await IntegrationUserRepo.getIntegrationUserById(new Types.ObjectId(entityId));
-    if (!existingUser) {
+    if (!existingUser || existingUser.provider !== IntegrationProvider.Graph) {
       throw new Error(`User ${entityId} not found`);
     }
 
@@ -315,12 +319,12 @@ export class GraphAdapter implements IProviderAdapter {
   async retrieveDocument(documentId: string, entityId: string): Promise<UnifiedTypes.UnifiedDocument> {
     const existingUser = await IntegrationUserRepo.getIntegrationUserById(new Types.ObjectId(entityId));
     if (!existingUser) {
-      throw new Error(`User ${entityId} not found`);
+      throw new BadRequestError(`User ${entityId} not found`);
     }
 
     const document = await IntegrationKycDocumentRepo.getIntegrationKycDocumentById(new Types.ObjectId(documentId));
     if (!document) {
-      throw new Error(`Document ${documentId} not found`);
+      throw new BadRequestError(`Document ${documentId} not found`);
     }
 
     return DatabaseMappers.mapDatabaseDocumentToUnified(document);
@@ -333,7 +337,7 @@ export class GraphAdapter implements IProviderAdapter {
   ): Promise<UnifiedTypes.UnifiedDocument> {
     const existingUser = await IntegrationUserRepo.getIntegrationUserById(new Types.ObjectId(entityId));
     if (!existingUser || existingUser?.workspaceId.toString() !== workspaceId) {
-      throw new Error(`User ${entityId} not found`);
+      throw new BadRequestError(`User ${entityId} not found`);
     }
     const requestData = GraphMappers.mapToGraphDocument(data);
     const response = await this.graph.GraphRequests.createDocument(requestData);
@@ -347,7 +351,7 @@ export class GraphAdapter implements IProviderAdapter {
     );
     const document = await IntegrationKycDocumentRepo.createIntegrationKycDocument(databaseDocumentData);
     if (!document) {
-      throw new Error('Failed to create document in database');
+      throw new BadRequestError('Failed to create document in database');
     }
 
     return DatabaseMappers.mapDatabaseDocumentToUnified(document);
@@ -495,9 +499,9 @@ export class GraphAdapter implements IProviderAdapter {
   ): Promise<UnifiedTypes.UnifiedBankAccount> {
     const existingUser = await IntegrationUserRepo.getIntegrationUserById(new Types.ObjectId(userId));
     if (!existingUser || existingUser.workspaceId.toString() !== workspaceId) {
-      throw new Error(`User ${userId} not found`);
+      throw new BadRequestError(`User ${userId} not found`);
     }
-    const requestData = GraphMappers.mapToGraphBankAccount(data);
+    const requestData = GraphMappers.mapToGraphBankAccount(data, existingUser.providerUserId);
     const createResponse = await this.graph.GraphRequests.createAccount(requestData);
 
     const accountDetails = await this.graph.GraphRequests.fetchBankAccount(createResponse.data.id);
@@ -675,7 +679,14 @@ export class GraphAdapter implements IProviderAdapter {
     userId: string,
     data: UnifiedTypes.CreateVirtualAccountInput
   ): Promise<UnifiedTypes.UnifiedVirtualAccount> {
-    throw new Error('Graph does not support Virtual Accounts');
+    throw new NotSupportedError('Graph does not support Virtual Accounts');
+  }
+
+  createUserAndVirtualAccount(
+    workspaceId: string,
+    data: UnifiedTypes.CreateVirtualAccountInput
+  ): Promise<{ user: UnifiedTypes.UnifiedUser; virtualAccount: UnifiedTypes.UnifiedVirtualAccount }> {
+    throw new NotSupportedError('Graph does not support Virtual Accounts');
   }
 
   async updateVirtualAccount(
@@ -1203,11 +1214,11 @@ export class GraphAdapter implements IProviderAdapter {
   }
 
   async getWallets(workspaceId: string): Promise<any> {
-    throw new Error('Graph does not support Brail wallet endpoints');
+    throw new Error('Graph does not support Brails wallet endpoints');
   }
 
   async initializeCollection(workspaceId: string, data: BrailInterfaces.InitializeCollectionRequestData): Promise<any> {
-    throw new Error('Graph does not support Brail collections');
+    throw new Error('Graph does not support Brails collections');
   }
 
   async createAccount(userId: string, data: Record<string, unknown>): Promise<UnifiedTypes.UnifiedBankAccount> {

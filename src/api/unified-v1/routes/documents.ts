@@ -9,14 +9,10 @@ const router = Router();
 router.use(verifyApiKey());
 
 // Document routes
-router.get('/entity/:entityId', validateRequest(documentsValidation.entityIdParamsSchema), documentsHandler.listAllDocuments);
-router.get(
-  '/entity/:entityId/:documentId',
-  validateRequest(documentsValidation.documentIdParamsSchema),
-  documentsHandler.retrieveDocument
-);
-router.post('/entity/:entityId', validateRequest(documentsValidation.createDocumentSchema), documentsHandler.createDocument);
-router.patch('/:documentId', validateRequest(documentsValidation.updateDocumentSchema), documentsHandler.updateDocument);
-router.delete('/:documentId', validateRequest(documentsValidation.deleteDocumentSchema), documentsHandler.deleteDocument);
+router.get('/entity/:entityId', documentsHandler.listAllDocuments);
+router.get('/entity/:entityId/:documentId', documentsHandler.retrieveDocument);
+router.post('/entity/:entityId', documentsHandler.createDocument);
+router.patch('/:documentId', documentsHandler.updateDocument);
+router.delete('/:documentId', documentsHandler.deleteDocument);
 
 export default router;

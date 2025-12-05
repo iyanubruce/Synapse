@@ -9,13 +9,7 @@ export const seedProviders = async () => {
       regions: ['US', 'EU', 'UK', 'AFRICA', 'SOUTH_AMERICA', 'GLOBAL'],
       currencies: ['USD', 'BRL', 'MXN', 'UGX', 'NGN', 'KES', 'TZS', 'MWK', 'XAF', 'BWP', 'ZAR', 'CNY', 'HKD'],
       chains: ['ETHEREUM', 'POLYGON', 'SOLANA', 'BASE'],
-      features: [
-        'bank_accounts',
-        'virtual_accounts',
-        'crypto_wallets',
-        'offramps',
-        'swaps'
-      ],
+      features: ['bank_accounts', 'virtual_accounts', 'crypto_wallets', 'offramps', 'swaps'],
       accountTypes: ['individual', 'business'],
       documentTypes: [
         'PASSPORT',
@@ -38,11 +32,7 @@ export const seedProviders = async () => {
       logoUrl: 'https://dashboard.graph.finance/images/graph-logo-full.svg',
       regions: ['AFRICA', 'UK'],
       currencies: ['USD', 'NGN', 'GBP', 'EUR'],
-      features: [
-        'bank_accounts',
-        'cards',
-        'payouts'
-      ],
+      features: ['bank_accounts', 'cards', 'payouts'],
       accountTypes: ['individual', 'business'],
       documentTypes: ['PASSPORT', 'DRIVERS_LICENSE', 'NIN', 'VOTERS_CARD', 'UTILITY_BILL', 'BANK_STATEMENT', 'RESIDENCE_PERMIT'],
       fees: { accountCreation: 0.0, transactionFee: 'variable' },
@@ -51,17 +41,12 @@ export const seedProviders = async () => {
       strength: 'Africa-focused, simple integration, strong local banking partnerships'
     },
     {
-      _id: 'brail',
-      name: 'Brail',
+      _id: 'brails',
+      name: 'Brails',
       logoUrl: 'https://brails.com/svgs/logo.svg',
       regions: ['AFRICA', 'GLOBAL'],
       currencies: ['USD', 'NGN', 'BRL', 'MXN', 'HKD', 'CNY'],
-      features: [
-        'virtual_accounts',
-        'cards',
-        'payouts',
-        'swaps'
-      ],
+      features: ['virtual_accounts', 'cards', 'payouts', 'swaps'],
       accountTypes: ['individual', 'business'],
       documentTypes: ['PASSPORT', 'NATIONAL_ID', 'DRIVERS_LICENSE', 'UTILITY_BILL', 'BANK_STATEMENT'],
       fees: { cardCreation: 'variable', transactionFee: 'variable', accountCreation: 0.0 },

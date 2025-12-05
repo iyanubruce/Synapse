@@ -12,7 +12,7 @@ router.use(verifyApiKey());
 // Routes
 
 /**
- * @route   POST /api/unified/v1/user
+ * @route   POST /api/unified/v1/<>
  * @desc    Create a new user (individual or business)
  * @access  Private (requires API key)
  */

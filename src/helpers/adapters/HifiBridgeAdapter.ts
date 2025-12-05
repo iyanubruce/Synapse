@@ -3,8 +3,8 @@ import HifiBridgeIntegration from '../../integrations/hifi-bridge/index';
 import GraphIntegration from '../../integrations/graph/index';
 import * as GraphMappers from '../mappers/graph';
 import * as HifiBridgeMappers from '../mappers/hifi-bridge';
-import * as BrailMappers from '../mappers/brail';
-import BrailIntegration from '../../integrations/brail';
+import * as BrailMappers from '../mappers/brails';
+import BrailIntegration from '../../integrations/brails';
 import * as IntegrationUserRepo from '../../database/repositories/integrations/user';
 import * as IntegrationKycRepo from '../../database/repositories/integrations/kyc';
 import * as DatabaseMappers from '../mappers/database';
@@ -25,7 +25,7 @@ import mongoose from 'mongoose';
 import * as IntegrationKycDocumentRepo from '../../database/repositories/integrations/kyc-document';
 import { IntegrationKycAttributes } from '../../database/models/integrations/kyc';
 import { IntegrationUserAttributes } from '../../database/models/integrations/user';
-import * as BrailInterfaces from '../../interfaces/brail';
+import * as BrailInterfaces from '../../interfaces/brails';
 import * as UboRepo from '../../database/repositories/integrations/beneficial-owner';
 import * as IntegrationAccountRepo from '../../database/repositories/integrations/account';
 import * as IntegrationTransactionRepo from '../../database/repositories/integrations/transaction';
@@ -38,7 +38,7 @@ import {
   IntegrationTransactionMethod
 } from '../../constants/integrations';
 import * as IntegrationExchangeRateRepo from '../../database/repositories/integrations/exchange-rate';
-import { BadRequestError, NotImplementedError } from '../../errors';
+import { BadRequestError, NotImplementedError, NotSupportedError } from '../../errors';
 import { IProviderAdapter } from './IProviderAdapter';
 
 export class HifiBridgeAdapter implements IProviderAdapter {
@@ -598,6 +598,13 @@ export class HifiBridgeAdapter implements IProviderAdapter {
     return DatabaseMappers.mapDatabaseAccountToUnifiedVirtualAccount(createdAccount);
   }
 
+  createUserAndVirtualAccount(
+    workspaceId: string,
+    data: UnifiedTypes.CreateVirtualAccountInput
+  ): Promise<{ user: UnifiedTypes.UnifiedUser; virtualAccount: UnifiedTypes.UnifiedVirtualAccount }> {
+    throw new NotSupportedError('HifiBridge does not support createUserAndVirtualAccount operation');
+  }
+
   async updateVirtualAccount(
     workspaceId: string,
     accountId: string,
@@ -1054,11 +1061,11 @@ export class HifiBridgeAdapter implements IProviderAdapter {
   }
 
   async getWallets(workspaceId: string): Promise<any> {
-    throw new Error('HifiBridge does not support Brail wallet endpoints');
+    throw new Error('HifiBridge does not support Brails wallet endpoints');
   }
 
   async initializeCollection(workspaceId: string, data: BrailInterfaces.InitializeCollectionRequestData): Promise<any> {
-    throw new Error('HifiBridge does not support Brail collections');
+    throw new Error('HifiBridge does not support Brails collections');
   }
 
   async getAllTransactions(

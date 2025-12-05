@@ -9,7 +9,7 @@ const router = Router();
 router.use(verifyApiKey());
 
 // KYC Status and Info
-router.post('/statuses', validateRequest(kycValidation.listAllKycStatusesSchema), kycHandler.listAllKycStatuses);
+router.post('/statuses', kycHandler.listAllKycStatuses);
 router.get('/:userId/info', validateRequest(kycValidation.userIdParamsSchema), kycHandler.retrieveKycInfo);
 router.get('/:userId/status', validateRequest(kycValidation.userIdParamsSchema), kycHandler.retrieveKycStatus);
 router.get('/:userId/requirements', validateRequest(kycValidation.kycRequirementsSchema), kycHandler.retrieveKycRequirements);
@@ -17,14 +17,10 @@ router.get('/:userId/requirements', validateRequest(kycValidation.kycRequirement
 // KYC Operations
 router.patch('/:userId', validateRequest(kycValidation.updateKycSchema), kycHandler.updateKyc);
 router.post('/:userId/submit', validateRequest(kycValidation.submitKycSchema), kycHandler.submitKyc);
-router.post('/:userId/upgrade', validateRequest(kycValidation.upgradePersonKycSchema), kycHandler.upgradePersonKyc);
+router.post('/:userId/upgrade', kycHandler.upgradePersonKyc);
 
 // Country Support
-router.get('/countries/supported', validateRequest(kycValidation.userIdParamsSchema), kycHandler.getSupportedCountries);
-router.get(
-  '/countries/:countryCode/requirements',
-  validateRequest(kycValidation.countryCodeParamsSchema),
-  kycHandler.getCountryRequirements
-);
+router.get('/countries/supported', kycHandler.getSupportedCountries);
+router.get('/countries/:countryCode/requirements', kycHandler.getCountryRequirements);
 
 export default router;

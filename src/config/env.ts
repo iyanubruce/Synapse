@@ -59,8 +59,8 @@ export default {
       baseUrl: process.env.GRAPH_BASE_URL || 'https://api.useoval.com/',
       secretKey: process.env.GRAPH_SECRET_KEY || '==secret'
     },
-    brail: {
-      baseUrl: process.env.BRAIL_BASE_URL || 'https://sandboxapi.onbrails.com/api/v1/',
+    brails: {
+      baseUrl: process.env.BRAIL_BASE_URL || 'https://api.onbrails.com/api/v1/',
       secretKey: process.env.BRAIL_SECRET_KEY || '==secret'
     },
     bridge: {

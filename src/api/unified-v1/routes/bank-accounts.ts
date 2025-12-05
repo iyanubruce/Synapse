@@ -11,11 +11,7 @@ router.use(verifyApiKey());
 // Bank account routes
 router.get('/', validateRequest(bankAccountsValidation.listBankAccountsSchema), bankAccountsHandler.listBankAccounts);
 router.get('/:accountId', validateRequest(bankAccountsValidation.getBankAccountSchema), bankAccountsHandler.getBankAccount);
-router.post(
-  '/user/:userId',
-  validateRequest(bankAccountsValidation.createBankAccountSchema),
-  bankAccountsHandler.createBankAccount
-);
+router.post('/user/:userId', bankAccountsHandler.createBankAccount);
 router.patch(
   '/:accountId',
   validateRequest(bankAccountsValidation.updateBankAccountSchema),

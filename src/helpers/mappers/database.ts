@@ -19,7 +19,7 @@ import { Types } from 'mongoose';
  */
 export function mapDatabaseUserToUnified(user: IntegrationUserAttributes): UnifiedTypes.UnifiedUser {
   return {
-    id: user.providerUserId.toString(),
+    id: user._id.toString(),
     provider: user.provider,
     type: user.userType as 'individual' | 'business',
     email: user.email,
@@ -93,7 +93,7 @@ export function parseUpdatePayload(
 
 /**
  * Maps database IntegrationUser to UnifiedCardUser format
- * Used specifically for virtual card users in Brail integration
+ * Used specifically for virtual card users in Brails integration
  */
 export function mapDatabaseUserToUnifiedCardUser(user: IntegrationUserAttributes): UnifiedTypes.UnifiedCardUser {
   return {
@@ -628,7 +628,7 @@ export function mapDatabaseAccountToUnifiedVirtualAccount(
     : undefined;
 
   return {
-    id: account.providerAccountId,
+    id: account._id.toString(),
     provider: account.provider as UnifiedTypes.ProviderTypeString,
     userId: account.integrationUserId.toString(),
     providerUserId: account.providerData?.userId || account.providerData?.customerId,

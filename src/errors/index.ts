@@ -12,3 +12,4 @@ export { default as NotImplementedError } from './notImplementedError';
 export { default as MissingInputError } from './missingInputError';
 export { default as ProviderServerError } from './providerServerError';
 export { default as NotSupportedError } from './notSupportedError';
+export { default as UnassignedFunctionRoutingError } from './unassignedFunctionRoutingError';
