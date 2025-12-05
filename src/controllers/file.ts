@@ -4,25 +4,21 @@ import { ComplianceItemType } from '../constants/compliance-profile';
 import { FileUploadDesignation } from '../constants/file';
 import { BadRequestError } from '../errors';
 import { UploadFileResponse } from '../interfaces/file';
-import cloudinary from '../config/cloudinary';
+import { bucket } from '../config/gcs';
+import config from '../config/env';
 import { allowedMimeTypes } from '../constants/file';
 import logger from '../utils/logger';
 
-export function getSignedUrl(publicId: string, resourceType: string, version: number): string {
-  const expiration = Math.floor(Date.now() / 1000) + 3600;
-
-  const deliveryType = resourceType === 'raw' ? 'download' : 'authenticated';
-
-  const signedUrl = cloudinary.url(publicId, {
-    resource_type: resourceType,
-    type: deliveryType, // <-- Dynamic delivery type based on resource type
-    secure: true,
-    sign_url: true,
-    expires_at: expiration,
-    version: version
+export async function getSignedUrl(fileName: string): Promise<string> {
+  const expiresInSeconds = config.gcs.signedUrlExpiryInSeconds;
+  
+  const [url] = await bucket.file(fileName).getSignedUrl({
+    version: 'v4',
+    action: 'read',
+    expires: Date.now() + expiresInSeconds * 1000
   });
 
-  return signedUrl;
+  return url;
 }
 
 export async function uploadFile(
@@ -44,42 +40,41 @@ export async function uploadFile(
 
   const uniqueSuffix = uuidv4().split('-')[0].substring(0, 6);
 
-  // 2. Add the extension to the Public ID
-  const publicId = `${designation}/${user._id}/${file_type}/${uniqueSuffix}.${ext}`;
+  // 2. Create the file path in GCS
+  const fileName = `${designation}/${user._id}/${file_type}/${uniqueSuffix}.${ext}`;
 
-  console.log('Uploading file to Cloudinary with public ID:', publicId);
+  console.log('Uploading file to Google Cloud Storage:', fileName);
 
   try {
-    const uploadResult = await new Promise<any>((resolve, reject) => {
-      cloudinary.uploader
-        .upload_stream(
-          {
-            public_id: publicId,
-            resource_type: 'auto', // Let Cloudinary auto-detect
-            access_mode: 'authenticated',
-            type: 'authenticated'
-          },
-          (error, result) => {
-            if (error || !result) {
-              reject(error);
-              return;
-            }
-            resolve(result);
-          }
-        )
-        .end(file.buffer);
+    // Upload to GCS
+    const gcsFile = bucket.file(fileName);
+    
+    await gcsFile.save(file.buffer, {
+      metadata: {
+        contentType: file.mimetype,
+        metadata: {
+          userId: user._id.toString(),
+          designation,
+          fileType: file_type
+        }
+      },
+      public: false // Make file private
     });
 
-    const signedUrl = getSignedUrl(uploadResult.public_id, uploadResult.resource_type, uploadResult.version);
+    // Get file metadata
+    const [metadata] = await gcsFile.getMetadata();
+
+    // Generate signed URL for accessing the file
+    const signedUrl = await getSignedUrl(fileName);
 
     return {
       url: signedUrl,
-      publicId: uploadResult.public_id,
-      mimeType: uploadResult.resource_type === 'raw' ? 'application/pdf' : uploadResult.format,
-      size: uploadResult.bytes
+      publicId: fileName,
+      mimeType: file.mimetype,
+      size: metadata.size || file.size
     } as UploadFileResponse;
   } catch (error) {
-    logger.error('Cloudinary upload failed:', error);
+    logger.error('GCS upload failed:', error);
     throw new BadRequestError('Failed to upload file. Please try again.');
   }
 }

@@ -85,6 +85,10 @@ export default {
     client_email: process.env.GOOGLE_CLIENT_EMAIL || 'google-client-email',
     project_id: process.env.GOOGLE_PROJECT_ID || 'google-project-id'
   },
+  gcs: {
+    bucketName: process.env.GCS_BUCKET_NAME || 'levi-uploads',
+    signedUrlExpiryInSeconds: Number(process.env.GCS_SIGNED_URL_EXPIRY_SECONDS) || 3600
+  },
   cloudinary: {
     cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
     api_key: process.env.CLOUDINARY_API_KEY,
