@@ -3,6 +3,7 @@ import * as HifiBridgeInterfaces from '../../interfaces/hifi-bridge';
 import * as GraphInterfaces from '../../interfaces/graph';
 import * as BrailInterfaces from '../../interfaces/brails';
 import { Types } from 'mongoose';
+import workspace from 'src/api/v1/routes/workspace';
 
 export interface IProviderAdapter {
   // ==================== USER MANAGEMENT ====================
@@ -13,10 +14,24 @@ export interface IProviderAdapter {
   updateUser(workspaceId: string, userId: string, data: Partial<UnifiedTypes.UnifiedUser>): Promise<UnifiedTypes.UnifiedUser>;
 
   // ==================== KYC MANAGEMENT ====================
-  listAllKycStatuses(data: HifiBridgeInterfaces.ListAllKycStatusesRequestData): Promise<HifiBridgeInterfaces.KycStatusObject[]>;
-  retrieveKycInfo(userId: string): Promise<HifiBridgeInterfaces.RetrieveKycInfoResponse>;
-  retrieveKycStatus(userId: string): Promise<UnifiedTypes.KycStatus>;
-  retrieveKycRequirements(userId: string, rails: HifiBridgeInterfaces.RailsEnum): Promise<UnifiedTypes.KycRequirements>;
+  listAllKycStatuses(
+    data: {
+      userId?: string;
+      createdAfter?: Date;
+      createdBefore?: Date;
+      status?: string;
+      limit?: number;
+      skip?: number;
+    },
+    workspaceId: string
+  ): Promise<UnifiedTypes.UnifiedKyc[]>;
+  retrieveKycInfo(userId: string, workspaceId: string): Promise<HifiBridgeInterfaces.RetrieveKycInfoResponse>;
+  retrieveKycStatus(userId: string, rails: HifiBridgeInterfaces.RailsEnum, workspaceId: string): Promise<UnifiedTypes.KycStatus>;
+  retrieveKycRequirements(
+    workspaceId: string,
+    userId: string,
+    rails: HifiBridgeInterfaces.RailsEnum
+  ): Promise<UnifiedTypes.KycRequirements>;
   updateKyc(
     workspaceId: string,
     userId: string,

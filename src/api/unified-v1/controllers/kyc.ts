@@ -24,20 +24,33 @@ import * as GraphInterfaces from '../../../interfaces/graph';
 export const listAllKycStatuses = async (
   workspaceId: string,
   provider: string,
-  data: HifiBridgeInterfaces.ListAllKycStatusesRequestData
+  data: {
+    userId?: string;
+    createdAfter?: Date;
+    createdBefore?: Date;
+    status?: string;
+    limit?: number;
+    skip?: number;
+  }
 ) => {
   const adapter = getProviderAdapter(provider);
-  return await adapter.listAllKycStatuses(data);
+
+  return await adapter.listAllKycStatuses(data, workspaceId);
 };
 
 export const retrieveKycInfo = async (workspaceId: string, provider: string, userId: string) => {
   const adapter = getProviderAdapter(provider);
-  return await adapter.retrieveKycInfo(userId);
+  return await adapter.retrieveKycInfo(userId, workspaceId);
 };
 
-export const retrieveKycStatus = async (workspaceId: string, provider: string, userId: string) => {
+export const retrieveKycStatus = async (
+  workspaceId: string,
+  provider: string,
+  userId: string,
+  rails: HifiBridgeInterfaces.RailsEnum
+) => {
   const adapter = getProviderAdapter(provider);
-  return await adapter.retrieveKycStatus(userId);
+  return await adapter.retrieveKycStatus(userId, rails, workspaceId);
 };
 
 export const retrieveKycRequirements = async (
@@ -47,7 +60,7 @@ export const retrieveKycRequirements = async (
   rails: HifiBridgeInterfaces.RailsEnum
 ) => {
   const adapter = getProviderAdapter(provider);
-  return await adapter.retrieveKycRequirements(userId, rails);
+  return await adapter.retrieveKycRequirements(workspaceId, userId, rails);
 };
 
 export const updateKyc = async (

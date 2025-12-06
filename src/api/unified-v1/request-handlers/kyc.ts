@@ -1,12 +1,12 @@
 import { Request, Response, NextFunction } from 'express';
 import * as KycController from '../controllers/kyc';
 import { errResponse } from '../../../utils/response';
-
+import * as HifiBridgeInterfaces from '../../../interfaces/hifi-bridge';
 export const listAllKycStatuses = async (req: Request, res: Response, next: NextFunction) => {
   try {
     const workspaceId = res.locals.workspaceId;
     const provider = req.query.provider as string;
-    const data = await KycController.listAllKycStatuses(workspaceId, provider, req.body);
+    const data = await KycController.listAllKycStatuses(workspaceId, provider, req.query);
     return errResponse(res, data, 200);
   } catch (error) {
     next(error);
@@ -30,7 +30,8 @@ export const retrieveKycStatus = async (req: Request, res: Response, next: NextF
     const workspaceId = res.locals.workspaceId;
     const provider = req.query.provider as string;
     const { userId } = req.params;
-    const data = await KycController.retrieveKycStatus(workspaceId, provider, userId);
+    const { rails } = req.query;
+    const data = await KycController.retrieveKycStatus(workspaceId, provider, userId, rails as HifiBridgeInterfaces.RailsEnum);
     return errResponse(res, data, 200);
   } catch (error) {
     next(error);

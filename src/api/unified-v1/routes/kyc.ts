@@ -9,10 +9,10 @@ const router = Router();
 router.use(verifyApiKey());
 
 // KYC Status and Info
-router.post('/statuses', kycHandler.listAllKycStatuses);
-router.get('/:userId/info', validateRequest(kycValidation.userIdParamsSchema), kycHandler.retrieveKycInfo);
-router.get('/:userId/status', validateRequest(kycValidation.userIdParamsSchema), kycHandler.retrieveKycStatus);
-router.get('/:userId/requirements', validateRequest(kycValidation.kycRequirementsSchema), kycHandler.retrieveKycRequirements);
+router.get('/statuses', kycHandler.listAllKycStatuses);
+router.get('/:userId/info', kycHandler.retrieveKycInfo);
+router.get('/:userId/status', kycHandler.retrieveKycStatus);
+router.get('/:userId/requirements', kycHandler.retrieveKycRequirements);
 
 // KYC Operations
 router.patch('/:userId', validateRequest(kycValidation.updateKycSchema), kycHandler.updateKyc);

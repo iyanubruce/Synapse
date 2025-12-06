@@ -57,7 +57,8 @@ export default {
     },
     graph: {
       baseUrl: process.env.GRAPH_BASE_URL || 'https://api.useoval.com/',
-      secretKey: process.env.GRAPH_SECRET_KEY || '==secret'
+      secretKey: process.env.GRAPH_SECRET_KEY || '==secret',
+      sandboxSecretKey: process.env.GRAPH_API_KEY_TEST || '==sandboxSecret'
     },
     brails: {
       baseUrl: process.env.BRAIL_BASE_URL || 'https://api.onbrails.com/api/v1/',
@@ -69,7 +70,9 @@ export default {
     },
     hifiBridge: {
       baseUrl: process.env.HIFI_BRIDGE_BASE_URL || 'http://HIFI-BRIDGE',
-      secretKey: process.env.HIFI_BRIDGE_SECRET_KEY || '==secret'
+      baseUrlSandbox: process.env.HIFI_BRIDGE_SANDBOX_URL || 'http://HIFI-BRIDGE-SANDBOX',
+      secretKey: process.env.HIFI_BRIDGE_SECRET_KEY || '==secret',
+      sandboxSecretKey: process.env.HIFI_BRIDGE_SANDBOX_API_KEY || '==sandboxSecret'
     }
   },
   aws: {

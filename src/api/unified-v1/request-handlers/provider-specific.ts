@@ -103,7 +103,13 @@ export const applySettlementRule = async (req: Request, res: Response, next: Nex
     const workspaceId = res.locals.workspaceId;
     const provider = req.query.provider as string;
     const { ruleId } = req.params;
-    const data = await ProviderSpecificController.applySettlementRule(workspaceId, provider, req.body.userId, req.body.accountId, ruleId);
+    const data = await ProviderSpecificController.applySettlementRule(
+      workspaceId,
+      provider,
+      req.body.userId,
+      req.body.accountId,
+      ruleId
+    );
     return errResponse(res, data, 200);
   } catch (error) {
     next(error);
@@ -127,7 +133,12 @@ export const removeSettlementRule = async (req: Request, res: Response, next: Ne
     const workspaceId = res.locals.workspaceId;
     const provider = req.query.provider as string;
     const { ruleId } = req.params;
-    const data = await ProviderSpecificController.removeSettlementRule(workspaceId, provider, req.body.userId, req.body.accountId);
+    const data = await ProviderSpecificController.removeSettlementRule(
+      workspaceId,
+      provider,
+      req.body.userId,
+      req.body.accountId
+    );
     return errResponse(res, data, 200);
   } catch (error) {
     next(error);
@@ -151,7 +162,7 @@ export const generateTosLink = async (req: Request, res: Response, next: NextFun
   try {
     const workspaceId = res.locals.workspaceId;
     const provider = req.query.provider as string;
-    const { userId } = req.params;
+    // const { userId } = req.params;
     const data = await ProviderSpecificController.generateTosLink(workspaceId, provider, req.body);
     return errResponse(res, data, 201);
   } catch (error) {

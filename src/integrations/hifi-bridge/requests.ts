@@ -74,18 +74,16 @@ export default class HifiBridgeRequests extends HifiBridgeBase {
 
   public retrieveKycStatus: HifiBridgeInterfaces.RetrieveKycStatusData = async (userId, data) => {
     const response = await this.makeRequest({
-      url: `/v2/users/${userId}/kyc/status`,
-      method: 'GET',
-      params: data
+      url: `/v2/users/${userId}/kyc/status/?rails=${data!.rails}`,
+      method: 'GET'
     });
     return response.data;
   };
 
   public retrieveKycRequirements: HifiBridgeInterfaces.RetrieveKycRequirementsData = async (userId, rails) => {
     const response = await this.makeRequest({
-      url: `/v2/users/${userId}/kyc/requirements`,
-      method: 'GET',
-      params: { rails }
+      url: `/v2/users/${userId}/kyc/requirements/?rails=${rails}`,
+      method: 'GET'
     });
     return response.data;
   };

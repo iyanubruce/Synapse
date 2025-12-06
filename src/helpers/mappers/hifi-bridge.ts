@@ -24,18 +24,61 @@ import {
 } from '../../constants/integrations';
 import { Types } from 'mongoose';
 import { IntegrationKycAttributes } from 'src/database/models/integrations/kyc';
+import { BadRequestError } from '../../errors';
 
 export function mapToHifiBridgeIndividualUser(
   data: UnifiedTypes.CreateIndividualUserInput
 ): HifiBridgeInterfaces.IndividualUserV2Create {
-  if (
-    !data.address ||
-    data.address?.city === undefined ||
-    data.address?.country === undefined ||
-    data.address?.line1 === undefined
-  ) {
-    throw new Error('Address is required');
+  const errors: string[] = [];
+
+  // Validate required fields
+  if (!data.firstName) {
+    errors.push('First name is required');
   }
+  if (!data.lastName) {
+    errors.push('Last name is required');
+  }
+  if (!data.email) {
+    errors.push('Email is required');
+  }
+  if (!data.dateOfBirth) {
+    errors.push('Date of birth is required');
+  } else {
+    // Validate date of birth format (YYYY-MM-DD)
+    const dobRegex = /^\d{4}-\d{2}-\d{2}$/;
+    if (!dobRegex.test(data.dateOfBirth)) {
+      errors.push('Date of birth must be in the format YYYY-MM-DD');
+    } else {
+      // Additionally validate it's a valid date
+      const dobDate = new Date(data.dateOfBirth);
+      if (isNaN(dobDate.getTime())) {
+        errors.push('Date of birth must be a valid date');
+      }
+    }
+  }
+  if (!data.signedAgreementId) {
+    errors.push('Signed agreement ID is required');
+  }
+  if (!data.ipAddress && !data.address) {
+    errors.push('Either IP address or address is required');
+  }
+
+  // Check if address exists first
+  if (data.address) {
+    // If address exists, validate it's complete
+    if (!data.address.line1 || !data.address.city || !data.address.country) {
+      errors.push('Incomplete address: line1, city, and country are required when providing an address');
+    }
+  } else if (!data.ipAddress) {
+    // If no address and no IP, require address
+    errors.push('Address is required when IP address is not provided');
+  }
+
+  // Throw all errors at once
+  if (errors.length > 0) {
+    throw new BadRequestError(`HiFi Bridge individual user validation failed:\n- ${errors.join('\n- ')}`);
+  }
+
   return {
     type: 'individual',
     firstName: data.firstName!,
@@ -44,7 +87,7 @@ export function mapToHifiBridgeIndividualUser(
     dateOfBirth: data.dateOfBirth!,
     address: {
       addressLine1: data.address?.line1,
-      addressLine2: data.address?.line2,
+      ...(data.address?.line2 ? { addressLine2: data.address?.line2 } : {}),
       city: data.address?.city!,
       stateProvinceRegion: data.address?.state || data.address?.stateProvinceRegion!,
       country: data.address?.country!,
@@ -52,16 +95,17 @@ export function mapToHifiBridgeIndividualUser(
     },
     chains: data.chains || [],
     signedAgreementId: data.signedAgreementId!,
-    ipAddress: data.ipAddress,
-    requestId: `unified_${Date.now()}_${Math.random().toString(36).substring(7)}`
+    ...(data.ipAddress ? { ipAddress: data.ipAddress } : {}),
+    requestId: crypto.randomUUID()
   };
 }
 
 export function mapHifiBridgeIndividualToUnifiedResponse(
-  response: HifiBridgeInterfaces.IndividualUserV2Object
+  response: HifiBridgeInterfaces.IndividualUserV2Object,
+  databaseUser: IntegrationUserAttributes
 ): UnifiedTypes.CreateUserResponse {
   return {
-    id: response.id,
+    id: databaseUser.id,
     provider: 'hifibridge',
     type: 'individual',
     firstName: response.name.split(' ')[0],
@@ -78,13 +122,36 @@ export function mapHifiBridgeIndividualToUnifiedResponse(
 export function mapToHifiBridgeBusinessUser(
   data: UnifiedTypes.CreateBusinessUserInput
 ): HifiBridgeInterfaces.BusinessUserV2Create {
-  // Validate required fields for business users
+  const errors: string[] = [];
+
+  // Validate required fields
   if (!data.businessName) {
-    throw new Error('Business name is required for business users');
+    errors.push('Business name is required');
+  }
+  if (!data.email) {
+    errors.push('Email is required');
+  }
+  if (!data.signedAgreementId) {
+    errors.push('Signed agreement ID is required');
+  }
+  if (!data.ipAddress && !data.address) {
+    errors.push('Either IP address or address is required');
   }
 
-  if (!data.address || !data.address.line1 || !data.address.city || !data.address.country) {
-    throw new Error('Complete address is required for business users');
+  // Check if address exists first
+  if (data.address) {
+    // If address exists, validate it's complete
+    if (!data.address.line1 || !data.address.city || !data.address.country) {
+      errors.push('Incomplete address: line1, city, and country are required when providing an address');
+    }
+  } else if (!data.ipAddress) {
+    // If no address and no IP, require address
+    errors.push('Address is required when IP address is not provided');
+  }
+
+  // Throw all errors at once
+  if (errors.length > 0) {
+    throw new Error(`HiFi Bridge business user validation failed:\n- ${errors.join('\n- ')}`);
   }
 
   return {
@@ -110,12 +177,13 @@ export function mapToHifiBridgeBusinessUser(
         hasControl: ubo.hasControl,
         isSigner: ubo.isSigner
       })) || [],
-    requestId: `unified_${Date.now()}_${Math.random().toString(36).substring(7)}`
+    requestId: crypto.randomUUID()
   };
 }
 
 export function mapHifiBridgeBusinessToUnifiedResponse(
-  response: HifiBridgeInterfaces.BusinessUserV2Object
+  response: HifiBridgeInterfaces.BusinessUserV2Object,
+  databaseUser: IntegrationUserAttributes
 ): UnifiedTypes.UnifiedUser {
   return {
     id: response.id,
@@ -132,10 +200,11 @@ export function mapHifiBridgeBusinessToUnifiedResponse(
 }
 
 export function mapHifiBridgeCreatedBusinessToUnifiedResponse(
-  response: HifiBridgeInterfaces.BusinessUserV2Object
+  response: HifiBridgeInterfaces.BusinessUserV2Object,
+  databaseUser: IntegrationUserAttributes
 ): UnifiedTypes.CreateBusinessResponse {
   return {
-    id: response.id,
+    id: databaseUser.id,
     provider: 'hifibridge',
     type: 'business',
     businessName: response.name,
@@ -153,6 +222,7 @@ export function mapHifiBridgeCreatedBusinessToUnifiedResponse(
 export function mapToHifiBridgeUserUpdate(
   data: Partial<UnifiedTypes.UnifiedUser>
 ): HifiBridgeInterfaces.IndividualUserV2Update | HifiBridgeInterfaces.BusinessUserV2Update {
+  console.log('type:', data.type);
   if (data.type === 'individual') {
     return {
       type: 'individual',
@@ -439,7 +509,7 @@ export function mapHifiBridgeToDatabaseUser(
     isDeleted: false,
     raw: data
   };
-
+  console.log('DATA TYPE', data.type);
   if (data.type === 'individual') {
     const individualData = data as HifiBridgeInterfaces.IndividualUserV2Object;
     const primitiveIndividualData = primitiveData as HifiBridgeInterfaces.IndividualUserV2Create;
@@ -466,6 +536,7 @@ export function mapHifiBridgeToDatabaseUser(
     const primitiveBusinessData = primitiveData as HifiBridgeInterfaces.BusinessUserV2Create;
     return {
       ...baseUser,
+      workspaceId: new Types.ObjectId(workspaceId),
       userType: IntegrationUserType.Business,
       businessName: businessData.name,
       ...(primitiveBusinessData.address && {

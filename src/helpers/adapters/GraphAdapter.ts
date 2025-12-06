@@ -40,6 +40,7 @@ import {
 import * as IntegrationExchangeRateRepo from '../../database/repositories/integrations/exchange-rate';
 import { BadRequestError, NotImplementedError, NotSupportedError } from '../../errors';
 import { IProviderAdapter } from './IProviderAdapter';
+import workspace from 'src/api/v1/routes/workspace';
 
 export class GraphAdapter implements IProviderAdapter {
   private graph: GraphIntegration;
@@ -196,18 +197,32 @@ export class GraphAdapter implements IProviderAdapter {
     return DatabaseMappers.mapDatabaseUserToUnified(updatedUser);
   }
 
-  listAllKycStatuses(data: HifiBridgeInterfaces.ListAllKycStatusesRequestData): Promise<HifiBridgeInterfaces.KycStatusObject[]> {
+  listAllKycStatuses(
+    data: {
+      userId?: string;
+      createdAfter?: Date;
+      createdBefore?: Date;
+      status?: string;
+      limit?: number;
+      skip?: number;
+    },
+    workspaceId: string
+  ): Promise<UnifiedTypes.UnifiedKyc[]> {
     throw new NotSupportedError('Graph does not provide list all KycStatus functionality');
   }
-  retrieveKycInfo(userId: string): Promise<HifiBridgeInterfaces.RetrieveKycInfoResponse> {
+  retrieveKycInfo(userId: string, workspaceId: string): Promise<HifiBridgeInterfaces.RetrieveKycInfoResponse> {
     throw new NotSupportedError('Graph does not provide Retrieve KycInfo functionality');
   }
 
-  retrieveKycStatus(userId: string): Promise<UnifiedTypes.KycStatus> {
+  retrieveKycStatus(userId: string, rails: HifiBridgeInterfaces.RailsEnum, workspaceId: string): Promise<UnifiedTypes.KycStatus> {
     throw new NotSupportedError('Graph does not provide Retrieve KycStatus functionality');
   }
 
-  async retrieveKycRequirements(userId: string, rails: HifiBridgeInterfaces.RailsEnum): Promise<UnifiedTypes.KycRequirements> {
+  async retrieveKycRequirements(
+    workspaceId: string,
+    userId: string,
+    rails: HifiBridgeInterfaces.RailsEnum
+  ): Promise<UnifiedTypes.KycRequirements> {
     throw new NotSupportedError('Graph does not provide Retrieve KycRequirements functionality');
   }
 

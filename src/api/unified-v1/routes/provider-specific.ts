@@ -72,8 +72,8 @@ router.post('/hifi/files', validateRequest(providerSpecificValidation.uploadFile
 
 // HiFi Bridge - TOS Link
 router.post(
-  '/hifi/users/:userId/tos-link',
-  validateRequest(providerSpecificValidation.generateTosLinkSchema),
+  '/hifi/users/tos-link',
+  // validateRequest(providerSpecificValidation.generateTosLinkSchema),
   providerSpecificHandler.generateTosLink
 );
 router.get(

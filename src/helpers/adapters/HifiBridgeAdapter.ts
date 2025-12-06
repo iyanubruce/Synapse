@@ -40,6 +40,8 @@ import {
 import * as IntegrationExchangeRateRepo from '../../database/repositories/integrations/exchange-rate';
 import { BadRequestError, NotImplementedError, NotSupportedError } from '../../errors';
 import { IProviderAdapter } from './IProviderAdapter';
+import workspace from 'src/api/v1/routes/workspace';
+import { skip } from 'node:test';
 
 export class HifiBridgeAdapter implements IProviderAdapter {
   private hifiBridge: HifiBridgeIntegration;
@@ -57,7 +59,7 @@ export class HifiBridgeAdapter implements IProviderAdapter {
     if (!databaseUser) {
       throw new Error('Failed to create individual user in database');
     }
-    const unifiedResponse = HifiBridgeMappers.mapHifiBridgeIndividualToUnifiedResponse(response);
+    const unifiedResponse = HifiBridgeMappers.mapHifiBridgeIndividualToUnifiedResponse(response, databaseUser);
     return unifiedResponse;
   }
   async createBusiness(
@@ -66,17 +68,18 @@ export class HifiBridgeAdapter implements IProviderAdapter {
   ): Promise<UnifiedTypes.CreateBusinessResponse> {
     const requestData = HifiBridgeMappers.mapToHifiBridgeBusinessUser(data);
     const response = await this.hifiBridge.HifiBridgeRequests.createUser(requestData);
+    console.log(workspaceId);
     const databaseUserData = HifiBridgeMappers.mapHifiBridgeToDatabaseUser(workspaceId, requestData, response);
     const databaseUser = await IntegrationUserRepo.createIntegrationUser(databaseUserData);
     if (!databaseUser) {
       throw new Error('Failed to create business user in database');
     }
-    const unifiedResponse = HifiBridgeMappers.mapHifiBridgeCreatedBusinessToUnifiedResponse(response);
+    const unifiedResponse = HifiBridgeMappers.mapHifiBridgeCreatedBusinessToUnifiedResponse(response, databaseUser);
     return unifiedResponse;
   }
   async getUser(userId: string, workspaceId: string): Promise<UnifiedTypes.UnifiedUser> {
-    const user = await IntegrationUserRepo.getIntegrationUserByProvider(workspaceId, IntegrationProvider.HifiBridge, userId);
-    if (!user) {
+    const user = await IntegrationUserRepo.getIntegrationUserById(userId);
+    if (!user || user.workspaceId.toString() !== workspaceId || user.provider !== IntegrationProvider.HifiBridge) {
       throw new BadRequestError(`User ${userId} not found`);
     }
     return DatabaseMappers.mapDatabaseUserToUnified(user);
@@ -104,29 +107,24 @@ export class HifiBridgeAdapter implements IProviderAdapter {
     userId: string,
     data: Partial<UnifiedTypes.UnifiedUser>
   ): Promise<UnifiedTypes.UnifiedUser> {
-    const existingUser = await IntegrationUserRepo.getIntegrationUserByProvider(
-      workspaceId,
-      IntegrationProvider.HifiBridge,
-      userId
-    );
+    const existingUser = await IntegrationUserRepo.getIntegrationUserById(userId);
 
     if (
       !existingUser ||
       existingUser.workspaceId.toString() !== workspaceId ||
       existingUser.provider !== IntegrationProvider.HifiBridge
     ) {
-      throw new Error(`User ${userId} not found`);
+      throw new BadRequestError(`User ${userId} not found`);
     }
 
     const updateData = HifiBridgeMappers.mapToHifiBridgeUserUpdate(data);
-    const response = await this.hifiBridge.HifiBridgeRequests.updateUser(userId, updateData);
+    const response = await this.hifiBridge.HifiBridgeRequests.updateUser(existingUser.providerUserId, updateData);
     const unifiedResponse =
       existingUser.userType === 'individual'
-        ? HifiBridgeMappers.mapHifiBridgeIndividualToUnifiedResponse(response)
-        : HifiBridgeMappers.mapHifiBridgeBusinessToUnifiedResponse(response);
+        ? HifiBridgeMappers.mapHifiBridgeIndividualToUnifiedResponse(response, existingUser)
+        : HifiBridgeMappers.mapHifiBridgeBusinessToUnifiedResponse(response, existingUser);
     const updatePayload = DatabaseMappers.parseUpdatePayload(data, unifiedResponse, existingUser);
-    await IntegrationUserRepo.updateIntegrationUser(existingUser._id, updatePayload);
-    const updatedUser = await IntegrationUserRepo.getIntegrationUserById(existingUser._id);
+    const updatedUser = await IntegrationUserRepo.updateIntegrationUser(existingUser._id, updatePayload);
 
     if (!updatedUser) {
       throw new Error(`Failed to retrieve updated user ${userId}`);
@@ -137,23 +135,79 @@ export class HifiBridgeAdapter implements IProviderAdapter {
 
   //KYC
   async listAllKycStatuses(
-    data: HifiBridgeInterfaces.ListAllKycStatusesRequestData
-  ): Promise<HifiBridgeInterfaces.KycStatusObject[]> {
-    const response = await this.hifiBridge.HifiBridgeRequests.listAllKycStatuses(data);
-    return response;
+    data: {
+      userId?: string;
+      createdAfter?: Date;
+      createdBefore?: Date;
+      status?: string;
+      limit?: number;
+      skip?: number;
+    },
+    workspaceId: string
+  ): Promise<UnifiedTypes.UnifiedKyc[]> {
+    const databaseKyc = await IntegrationKycRepo.getAllIntegrationKyc(
+      {
+        workspaceId,
+        provider: IntegrationProvider.HifiBridge,
+        ...(data.status ? { kycStatus: data.status as IntegrationKycStatus } : {}),
+        ...(data.userId ? { userId: new Types.ObjectId(data.userId) } : {})
+      },
+      { ...(data.limit ? { limit: data.limit } : {}), ...(data.skip ? { skip: data.skip } : {}), sort: { createdAt: -1 } }
+    );
+
+    if (!databaseKyc || databaseKyc.length === 0) {
+      return [];
+    }
+
+    const kycStatuses: UnifiedTypes.UnifiedKyc[] = databaseKyc.map((kyc) => {
+      return DatabaseMappers.mapDatabaseKycToUnified(kyc);
+    });
+    return kycStatuses;
   }
-  async retrieveKycInfo(userId: string): Promise<HifiBridgeInterfaces.RetrieveKycInfoResponse> {
-    const response = await this.hifiBridge.HifiBridgeRequests.retrieveKycInfo(userId);
+  async retrieveKycInfo(userId: string, workspaceId: string): Promise<HifiBridgeInterfaces.RetrieveKycInfoResponse> {
+    const existingUser = await IntegrationUserRepo.getIntegrationUserById(new Types.ObjectId(userId));
+    if (
+      !existingUser ||
+      existingUser.provider !== IntegrationProvider.HifiBridge ||
+      existingUser.workspaceId.toString() !== workspaceId
+    ) {
+      throw new BadRequestError(`User ${userId} not found`);
+    }
+    const response = await this.hifiBridge.HifiBridgeRequests.retrieveKycInfo(existingUser.providerUserId);
     return response;
   }
 
-  async retrieveKycStatus(userId: string): Promise<UnifiedTypes.KycStatus> {
-    const response = await this.hifiBridge.HifiBridgeRequests.retrieveKycStatus(userId);
+  async retrieveKycStatus(
+    userId: string,
+    rails: HifiBridgeInterfaces.RailsEnum,
+    workspaceId: string
+  ): Promise<UnifiedTypes.KycStatus> {
+    const existingUser = await IntegrationUserRepo.getIntegrationUserById(new Types.ObjectId(userId));
+    if (
+      !existingUser ||
+      existingUser.provider !== IntegrationProvider.HifiBridge ||
+      existingUser.workspaceId.toString() !== workspaceId
+    ) {
+      throw new BadRequestError(`User ${userId} not found`);
+    }
+    const response = await this.hifiBridge.HifiBridgeRequests.retrieveKycStatus(existingUser.providerUserId, { rails: rails });
     return response;
   }
 
-  async retrieveKycRequirements(userId: string, rails: HifiBridgeInterfaces.RailsEnum): Promise<UnifiedTypes.KycRequirements> {
-    const response = await this.hifiBridge.HifiBridgeRequests.retrieveKycRequirements(userId, rails);
+  async retrieveKycRequirements(
+    workspaceId: string,
+    userId: string,
+    rails: HifiBridgeInterfaces.RailsEnum
+  ): Promise<UnifiedTypes.KycRequirements> {
+    const existingUser = await IntegrationUserRepo.getIntegrationUserById(new Types.ObjectId(userId));
+    if (
+      !existingUser ||
+      existingUser.provider !== IntegrationProvider.HifiBridge ||
+      existingUser.workspaceId.toString() !== workspaceId
+    ) {
+      throw new BadRequestError(`User ${userId} not found`);
+    }
+    const response = await this.hifiBridge.HifiBridgeRequests.retrieveKycRequirements(existingUser.providerUserId, rails);
     const unifiedResponse = HifiBridgeMappers.mapHifiBridgeKycRequirementsToUnifiedKycRequirements(response);
     return unifiedResponse;
   }
@@ -1678,7 +1732,12 @@ export class HifiBridgeAdapter implements IProviderAdapter {
   }
 
   async generateTosLink(data: HifiBridgeInterfaces.ToSLink): Promise<HifiBridgeInterfaces.ToSLinkObject> {
-    return await this.hifiBridge.HifiBridgeRequests.generateTosLink(data);
+    const idempotencyKey = crypto.randomUUID();
+    const tosData: HifiBridgeInterfaces.ToSLink = {
+      idempotencyKey: data.idempotencyKey || idempotencyKey,
+      redirectUrl: data.redirectUrl
+    };
+    return await this.hifiBridge.HifiBridgeRequests.generateTosLink(tosData as HifiBridgeInterfaces.ToSLink);
   }
 
   async retrieveTosLinkStatus(signedAgreementId: string): Promise<HifiBridgeInterfaces.ToSLinkRecordStatusObject> {

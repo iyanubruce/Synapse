@@ -34,6 +34,7 @@ import * as IntegrationPayoutDestinationRepo from '../../database/repositories/i
 
 import { BadRequestError, NotImplementedError, NotSupportedError } from '../../errors';
 import { IProviderAdapter } from './IProviderAdapter';
+import workspace from 'src/api/v1/routes/workspace';
 
 export class BrailsAdapter implements IProviderAdapter {
   private brails: BrailIntegration;
@@ -116,17 +117,31 @@ export class BrailsAdapter implements IProviderAdapter {
     return DatabaseMappers.mapDatabaseUserToUnified(updatedUser);
   }
 
-  listAllKycStatuses(data: HifiBridgeInterfaces.ListAllKycStatusesRequestData): Promise<HifiBridgeInterfaces.KycStatusObject[]> {
+  listAllKycStatuses(
+    data: {
+      userId?: string;
+      createdAfter?: Date;
+      createdBefore?: Date;
+      status?: string;
+      limit?: number;
+      skip?: number;
+    },
+    workspaceId: string
+  ): Promise<UnifiedTypes.UnifiedKyc[]> {
     throw new NotSupportedError('Brails does not provide list all KycStatus functionality');
   }
-  retrieveKycInfo(userId: string): Promise<HifiBridgeInterfaces.RetrieveKycInfoResponse> {
+  retrieveKycInfo(userId: string, workspaceId: string): Promise<HifiBridgeInterfaces.RetrieveKycInfoResponse> {
     throw new NotSupportedError('Brails does not provide Retrieve KycInfo functionality');
   }
-  retrieveKycStatus(userId: string): Promise<UnifiedTypes.KycStatus> {
+  retrieveKycStatus(userId: string, rails: HifiBridgeInterfaces.RailsEnum, workspaceId: string): Promise<UnifiedTypes.KycStatus> {
     throw new NotSupportedError('Brails does not provide Retrieve KycStatus functionality');
   }
 
-  retrieveKycRequirements(userId: string, rails: HifiBridgeInterfaces.RailsEnum): Promise<UnifiedTypes.KycRequirements> {
+  retrieveKycRequirements(
+    workspaceId: string,
+    userId: string,
+    rails: HifiBridgeInterfaces.RailsEnum
+  ): Promise<UnifiedTypes.KycRequirements> {
     throw new NotSupportedError('Brails does not provide Retrieve KycRequirements functionality');
   }
 

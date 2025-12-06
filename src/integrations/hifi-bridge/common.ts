@@ -4,10 +4,11 @@ import logger from '../../utils/logger';
 
 import config from '../../config/env';
 import httpClient from '../../helpers/client';
+import { ProviderServerError } from '../../errors';
 
 export default class hifiBridgeBase {
   private client = new httpClient({
-    baseUrl: config.integrations.hifiBridge.baseUrl,
+    baseUrl: config.application.isProd ? config.integrations.hifiBridge.baseUrl : config.integrations.hifiBridge.baseUrlSandbox,
     timeout: 60000
   });
 
@@ -15,9 +16,12 @@ export default class hifiBridgeBase {
     try {
       requestData.headers = requestData.headers || {};
 
-      requestData.headers.Authorization = `Bearer ${config.integrations.hifiBridge.secretKey}`;
-
+      requestData.headers.Authorization = `Bearer ${config.application.isProd ? config.integrations.hifiBridge.secretKey : config.integrations.hifiBridge.sandboxSecretKey}`;
+      console.log('is prod', config.application.isProd);
+      console.log('REQUEST DATA HEADERS', requestData.headers);
       logger.info(`HIFI-BRIDGE ${requestData.method} REQUEST: ${requestData.url} ${JSON.stringify(requestData.data)}`);
+
+      console.log('REQUEST_DATA', requestData);
 
       const response = await this.client.instance({
         method: requestData.method,
@@ -36,7 +40,10 @@ export default class hifiBridgeBase {
     } catch (error: any) {
       logger.error(`HIFI-BRIDGE REQUEST ERROR ==> ${error.response ? JSON.stringify(error.response.data) : error}`);
       Sentry.captureException(`HIFI-BRIDGE REQUEST ERROR ==> ${error.response ? JSON.stringify(error.response.data) : error}`);
-      throw error;
+      throw new ProviderServerError(
+        `Error making request to HIFI-BRIDGE API,
+      ${error.response ? JSON.stringify(error.response.data) : error}`
+      );
     }
   }
 }
