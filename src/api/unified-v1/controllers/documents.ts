@@ -20,12 +20,12 @@ const getProviderAdapter = (provider: string): IProviderAdapter => {
 
 export const listAllDocuments = async (workspaceId: string, provider: string, entityId: string) => {
   const adapter = getProviderAdapter(provider);
-  return await adapter.listAllDocuments(entityId);
+  return await adapter.listAllDocuments(entityId, workspaceId);
 };
 
 export const retrieveDocument = async (workspaceId: string, provider: string, documentId: string, entityId: string) => {
   const adapter = getProviderAdapter(provider);
-  return await adapter.retrieveDocument(documentId, entityId);
+  return await adapter.retrieveDocument(documentId, entityId, workspaceId);
 };
 
 export const createDocument = async (
@@ -35,7 +35,18 @@ export const createDocument = async (
   data: UnifiedTypes.CreateDocumentInput
 ) => {
   const adapter = getProviderAdapter(provider);
+  console.log(data, 'this is the data in controller');
   return await adapter.createDocument(workspaceId, entityId, data);
+};
+
+export const createMultipleDocuments = async (
+  workspaceId: string,
+  provider: string,
+  entityId: string,
+  documents: UnifiedTypes.CreateDocumentInput[]
+) => {
+  const adapter = getProviderAdapter(provider);
+  return await adapter.createMultipleDocuments(workspaceId, entityId, documents);
 };
 
 export const updateDocument = async (

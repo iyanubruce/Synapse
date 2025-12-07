@@ -38,7 +38,7 @@ import {
   IntegrationTransactionMethod
 } from '../../constants/integrations';
 import * as IntegrationExchangeRateRepo from '../../database/repositories/integrations/exchange-rate';
-import { BadRequestError, NotImplementedError, NotSupportedError } from '../../errors';
+import { BadGatewayError, BadRequestError, NotImplementedError, NotSupportedError, ResourceNotFoundError } from '../../errors';
 import { IProviderAdapter } from './IProviderAdapter';
 import workspace from 'src/api/v1/routes/workspace';
 import { skip } from 'node:test';
@@ -224,32 +224,29 @@ export class HifiBridgeAdapter implements IProviderAdapter {
       existingUser.workspaceId.toString() !== workspaceId ||
       existingUser.provider !== IntegrationProvider.HifiBridge
     ) {
-      throw new Error(`User ${userId} not found`);
+      throw new ResourceNotFoundError(`User ${userId} not found`);
     }
     const response = await this.hifiBridge.HifiBridgeRequests.updateKyc(existingUser.providerUserId, data);
+    const existingKyc = await IntegrationKycRepo.getIntegrationKycByUserAndProvider(
+      existingUser._id,
+      IntegrationProvider.HifiBridge
+    );
 
-    if (existingUser) {
-      const existingKyc = await IntegrationKycRepo.getIntegrationKycByUserAndProvider(
-        existingUser._id,
-        IntegrationProvider.HifiBridge
-      );
-
-      // Map response to database format, storing extra fields in providerData
-      const kycData = HifiBridgeMappers.mapHifiBridgeKycResponseToDatabase(
-        response,
-        existingUser.workspaceId,
-        existingUser._id,
-        userId
-      );
-
-      if (existingKyc) {
-        await IntegrationKycRepo.updateIntegrationKyc(existingKyc._id, kycData);
-      } else {
-        await IntegrationKycRepo.createIntegrationKyc(kycData);
-      }
+    // Map response to database format, storing extra fields in providerData
+    const kycData = HifiBridgeMappers.mapHifiBridgeKycResponseToDatabase(
+      response,
+      existingUser.workspaceId,
+      existingUser._id,
+      userId
+    );
+    let databaseData;
+    if (existingKyc) {
+      databaseData = await IntegrationKycRepo.updateIntegrationKyc(existingKyc._id, kycData);
+    } else {
+      databaseData = await IntegrationKycRepo.createIntegrationKyc(kycData);
     }
 
-    return response;
+    return databaseData;
   }
 
   async submitKyc(
@@ -307,9 +304,13 @@ export class HifiBridgeAdapter implements IProviderAdapter {
   }
 
   ///DOCUMENTS & BENEFICIAL OWNERS
-  async listAllDocuments(entityId: string): Promise<UnifiedTypes.UnifiedDocument[]> {
+  async listAllDocuments(entityId: string, workspaceId: string): Promise<UnifiedTypes.UnifiedDocument[]> {
     const existingUser = await IntegrationUserRepo.getIntegrationUserById(new Types.ObjectId(entityId));
-    if (!existingUser) {
+    if (
+      !existingUser ||
+      existingUser.provider !== IntegrationProvider.HifiBridge ||
+      existingUser.workspaceId.toString() !== entityId
+    ) {
       throw new Error(`User ${entityId} not found`);
     }
 
@@ -320,9 +321,13 @@ export class HifiBridgeAdapter implements IProviderAdapter {
     return userDocuments.map((doc) => DatabaseMappers.mapDatabaseDocumentToUnified(doc));
   }
 
-  async retrieveDocument(documentId: string, entityId: string): Promise<UnifiedTypes.UnifiedDocument> {
+  async retrieveDocument(documentId: string, entityId: string, workspaceId: string): Promise<UnifiedTypes.UnifiedDocument> {
     const existingUser = await IntegrationUserRepo.getIntegrationUserById(new Types.ObjectId(entityId));
-    if (!existingUser) {
+    if (
+      !existingUser ||
+      existingUser.workspaceId.toString() !== workspaceId ||
+      existingUser.provider !== IntegrationProvider.HifiBridge
+    ) {
       throw new Error(`User ${entityId} not found`);
     }
 
@@ -341,8 +346,9 @@ export class HifiBridgeAdapter implements IProviderAdapter {
   ): Promise<UnifiedTypes.UnifiedDocument> {
     const existingUser = await IntegrationUserRepo.getIntegrationUserById(new Types.ObjectId(entityId));
     if (!existingUser || existingUser?.workspaceId.toString() !== workspaceId) {
-      throw new Error(`User ${entityId} not found`);
+      throw new BadRequestError(`User ${entityId} not found`);
     }
+    console.log(data, 'this is the data in adapter');
     const requestData = HifiBridgeMappers.mapToHifiBridgeDocument(data);
     const response = await this.hifiBridge.HifiBridgeRequests.addDocuments(existingUser.providerUserId, [requestData]);
 
@@ -359,12 +365,53 @@ export class HifiBridgeAdapter implements IProviderAdapter {
     return DatabaseMappers.mapDatabaseDocumentToUnified(document);
   }
 
+  async createMultipleDocuments(
+    workspaceId: string,
+    entityId: string,
+    documents: UnifiedTypes.CreateDocumentInput[]
+  ): Promise<UnifiedTypes.UnifiedDocument[]> {
+    const existingUser = await IntegrationUserRepo.getIntegrationUserById(new Types.ObjectId(entityId));
+    console.log('provider user id', existingUser?.providerUserId);
+    if (!existingUser || existingUser?.workspaceId.toString() !== workspaceId) {
+      throw new BadRequestError(`User ${entityId} not found`);
+    }
+
+    const requestData = documents.map((doc) => HifiBridgeMappers.mapToHifiBridgeDocument(doc));
+    const response = await this.hifiBridge.HifiBridgeRequests.addDocuments(existingUser.providerUserId, requestData);
+
+    // Save to database
+    const createdDocuments: UnifiedTypes.UnifiedDocument[] = [];
+    const session = await mongoose.startSession();
+    session.startTransaction();
+    try {
+      for (const docResponse of response.data) {
+        const databaseDocumentData = HifiBridgeMappers.mapHifiBridgeToDatabaseKycDocument(
+          docResponse,
+          existingUser.workspaceId,
+          existingUser._id
+        );
+        const document = await IntegrationKycDocumentRepo.createIntegrationKycDocument(databaseDocumentData, session);
+        if (!document) {
+          throw new BadGatewayError('Failed to create document in database');
+        }
+        createdDocuments.push(DatabaseMappers.mapDatabaseDocumentToUnified(document));
+      }
+      await session.commitTransaction();
+
+      return createdDocuments;
+    } catch (error) {
+      await session.abortTransaction();
+      throw error;
+    } finally {
+      session.endSession();
+    }
+  }
   async updateDocument(
     workspaceId: string,
-    id: string | Types.ObjectId,
+    id: string,
     data: Partial<UnifiedTypes.UnifiedDocument>
   ): Promise<UnifiedTypes.UnifiedDocument> {
-    const existingDocument = await IntegrationKycDocumentRepo.getIntegrationKycDocumentById(id);
+    const existingDocument = await IntegrationKycDocumentRepo.getIntegrationKycDocumentById(new Types.ObjectId(id));
     if (!existingDocument) {
       throw new Error('Document does not exist');
     }
@@ -421,11 +468,11 @@ export class HifiBridgeAdapter implements IProviderAdapter {
   async createUbo(workspaceId: string, entityId: string, data: UnifiedTypes.UnifiedUbo): Promise<UnifiedTypes.UnifiedUbo> {
     const existingUser = await IntegrationUserRepo.getIntegrationUserById(new Types.ObjectId(entityId));
     if (!existingUser || existingUser?.workspaceId.toString() !== workspaceId) {
-      throw new Error(`User ${entityId} not found`);
+      throw new ResourceNotFoundError(`User ${entityId} not found`);
     }
 
     if (existingUser.provider !== IntegrationProvider.HifiBridge) {
-      throw new Error(`User ${entityId} is not a HifiBridge user`);
+      throw new ResourceNotFoundError(`User ${entityId} is not a HifiBridge user`);
     }
 
     const requestData = HifiBridgeMappers.mapToHifiBridgeUbo(data);
@@ -443,16 +490,16 @@ export class HifiBridgeAdapter implements IProviderAdapter {
   async updateUbo(workspaceId: string, uboId: string, data: Partial<UnifiedTypes.UnifiedUbo>): Promise<UnifiedTypes.UnifiedUbo> {
     const existingUbo = await UboRepo.getIntegrationBeneficialOwnerById(new Types.ObjectId(uboId));
     if (!existingUbo || existingUbo.workspaceId.toString() !== workspaceId) {
-      throw new Error(`Ubo ${uboId} not found`);
+      throw new ResourceNotFoundError(`Ubo ${uboId} not found`);
     }
 
     if (existingUbo.provider !== IntegrationProvider.HifiBridge) {
-      throw new Error(`Ubo ${uboId} is not a HifiBridge ubo`);
+      throw new ResourceNotFoundError(`Ubo ${uboId} is not a HifiBridge ubo`);
     }
 
     const businessUser = await IntegrationUserRepo.getIntegrationUserById(existingUbo.integrationUserId);
     if (!businessUser) {
-      throw new Error(`Business user not found for UBO ${uboId}`);
+      throw new ResourceNotFoundError(`Business user not found for UBO ${uboId}`);
     }
 
     const requestData = HifiBridgeMappers.mapToHifiBridgeUpdateUbo(data);
@@ -470,18 +517,18 @@ export class HifiBridgeAdapter implements IProviderAdapter {
     const updatedUbo = await UboRepo.updateIntegrationBeneficialOwner(uboId, databaseUboData);
 
     if (!updatedUbo) {
-      throw new Error(`Failed to update UBO ${uboId}`);
+      throw new ResourceNotFoundError(`Failed to update UBO ${uboId}`);
     }
 
     return DatabaseMappers.mapDatabaseUboToUnifiedUbo(updatedUbo);
   }
 
   async deleteUbo(workspaceId: string, uboId: string): Promise<void> {
-    throw new Error('HifiBridge does not support UBO deletion');
+    throw new ResourceNotFoundError('HifiBridge does not support UBO deletion');
   }
 
   async deleteDocument(workspaceId: string, documentId: string): Promise<void> {
-    throw new Error('HifiBridge does not support document deletion');
+    throw new ResourceNotFoundError('HifiBridge does not support document deletion');
   }
 
   async listBankAccounts(
@@ -1727,7 +1774,7 @@ export class HifiBridgeAdapter implements IProviderAdapter {
 
   // ==================== HiFi Bridge UNIQUE Methods ====================
 
-  async uploadFile(file: File): Promise<HifiBridgeInterfaces.FileUploadResult> {
+  async uploadFile(file: Express.Multer.File): Promise<HifiBridgeInterfaces.FileUploadResult> {
     return await this.hifiBridge.HifiBridgeRequests.uploadFile(file);
   }
 

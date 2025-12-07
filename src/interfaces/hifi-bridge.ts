@@ -544,6 +544,7 @@ export interface SofEuKybQuestionnaire {
 }
 
 export interface DocumentObject {
+  id: string;
   type?: string;
   subType?: string;
   issuedCountry?: string;
@@ -557,6 +558,7 @@ export interface DocumentObject {
 }
 
 export interface UboObject {
+  id: string;
   role?: string;
   roles?: ('UBO' | 'DIRECTOR' | 'REPRESENTATIVE' | 'SHAREHOLDER')[];
   businessTitle?: string;
@@ -1447,7 +1449,7 @@ export interface FileUploadResult {
 }
 
 export interface UploadFileData {
-  (file: File): Promise<FileUploadResult>;
+  (file: Express.Multer.File): Promise<FileUploadResult>;
 }
 
 export interface TokenInfo {

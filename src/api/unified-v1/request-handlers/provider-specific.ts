@@ -150,7 +150,15 @@ export const uploadFile = async (req: Request, res: Response, next: NextFunction
   try {
     const workspaceId = res.locals.workspaceId;
     const provider = req.query.provider as string;
-    const data = await ProviderSpecificController.uploadFile(workspaceId, provider, req.body);
+    
+    if (!req.file) {
+      return res.status(400).json({
+        status: 'error',
+        message: 'No file provided'
+      });
+    }
+    
+    const data = await ProviderSpecificController.uploadFile(workspaceId, provider, req.file);
     return errResponse(res, data, 201);
   } catch (error) {
     next(error);

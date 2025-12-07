@@ -51,16 +51,21 @@ export interface IProviderAdapter {
   getCountryRequirements(countryCode: string): Promise<BrailInterfaces.GetCountryRequirementsResponseData>;
 
   // ==================== DOCUMENTS & UBOS ====================
-  listAllDocuments(entityId: string): Promise<UnifiedTypes.UnifiedDocument[]>;
-  retrieveDocument(documentId: string, entityId: string): Promise<UnifiedTypes.UnifiedDocument>;
+  listAllDocuments(entityId: string, workspaceId: string): Promise<UnifiedTypes.UnifiedDocument[]>;
+  retrieveDocument(documentId: string, entityId: string, workspaceId: string): Promise<UnifiedTypes.UnifiedDocument>;
   createDocument(
     workspaceId: string,
     entityId: string,
     data: UnifiedTypes.CreateDocumentInput
   ): Promise<UnifiedTypes.UnifiedDocument>;
+  createMultipleDocuments(
+    workspaceId: string,
+    entityId: string,
+    documents: UnifiedTypes.CreateDocumentInput[]
+  ): Promise<UnifiedTypes.UnifiedDocument[]>;
   updateDocument(
     workspaceId: string,
-    id: string | Types.ObjectId,
+    id: string,
     data: Partial<UnifiedTypes.UnifiedDocument>
   ): Promise<UnifiedTypes.UnifiedDocument>;
   deleteDocument(workspaceId: string, documentId: string): Promise<void>;
@@ -327,7 +332,7 @@ export interface IProviderAdapter {
     userId: string,
     accountId: string
   ): Promise<HifiBridgeInterfaces.ApplySettlementRuleResponseData>;
-  uploadFile(file: File): Promise<HifiBridgeInterfaces.FileUploadResult>;
+  uploadFile(file: Express.Multer.File): Promise<HifiBridgeInterfaces.FileUploadResult>;
   generateTosLink(data: HifiBridgeInterfaces.ToSLink): Promise<HifiBridgeInterfaces.ToSLinkObject>;
   retrieveTosLinkStatus(signedAgreementId: string): Promise<HifiBridgeInterfaces.ToSLinkRecordStatusObject>;
 

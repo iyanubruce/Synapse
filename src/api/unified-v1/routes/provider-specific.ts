@@ -4,6 +4,10 @@ import { validateRequest } from '../../middlewares/validate-zod';
 import * as providerSpecificHandler from '../request-handlers/provider-specific';
 import * as providerSpecificValidation from '../validations/provider-specific';
 
+import multer from 'multer';
+
+const upload = multer({ storage: multer.memoryStorage() });
+
 const router = Router();
 
 router.use(verifyApiKey());
@@ -67,9 +71,7 @@ router.post(
   providerSpecificHandler.removeSettlementRule
 );
 
-// HiFi Bridge - File Upload
-router.post('/hifi/files', validateRequest(providerSpecificValidation.uploadFileSchema), providerSpecificHandler.uploadFile);
-
+router.post('/hifi/files', upload.single('file'), providerSpecificHandler.uploadFile);
 // HiFi Bridge - TOS Link
 router.post(
   '/hifi/users/tos-link',

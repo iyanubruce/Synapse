@@ -372,9 +372,17 @@ export class GraphAdapter implements IProviderAdapter {
     return DatabaseMappers.mapDatabaseDocumentToUnified(document);
   }
 
+  createMultipleDocuments(
+    workspaceId: string,
+    entityId: string,
+    documents: UnifiedTypes.CreateDocumentInput[]
+  ): Promise<UnifiedTypes.UnifiedDocument[]> {
+    throw new NotSupportedError('Graph does not support create multiple documents functionality');
+  }
+
   updateDocument(
     workspaceId: string,
-    id: string | Types.ObjectId,
+    id: string,
     data: Partial<UnifiedTypes.UnifiedDocument>
   ): Promise<UnifiedTypes.UnifiedDocument> {
     throw new Error('Graph Does not support Document Update functionality');
@@ -1516,7 +1524,7 @@ export class GraphAdapter implements IProviderAdapter {
     return { id: documentId } as UnifiedTypes.UnifiedDocument;
   }
 
-  async listDocuments(entityId: string): Promise<UnifiedTypes.UnifiedDocument[]> {
+  async listDocuments(entityId: string, workspaceId: string): Promise<UnifiedTypes.UnifiedDocument[]> {
     return [];
   }
 
@@ -1628,7 +1636,7 @@ export class GraphAdapter implements IProviderAdapter {
 
   // ==================== HiFi Bridge UNIQUE Methods ====================
 
-  async uploadFile(file: File): Promise<HifiBridgeInterfaces.FileUploadResult> {
+  async uploadFile(file: Express.Multer.File): Promise<HifiBridgeInterfaces.FileUploadResult> {
     throw new NotImplementedError('Graph does not support file upload functionality');
   }
 

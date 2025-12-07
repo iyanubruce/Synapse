@@ -12,6 +12,7 @@ router.use(verifyApiKey());
 router.get('/entity/:entityId', documentsHandler.listAllDocuments);
 router.get('/entity/:entityId/:documentId', documentsHandler.retrieveDocument);
 router.post('/entity/:entityId', documentsHandler.createDocument);
+router.post('/entity/multiple/:entityId', documentsHandler.createMultipleDocuments);
 router.patch('/:documentId', documentsHandler.updateDocument);
 router.delete('/:documentId', documentsHandler.deleteDocument);
 

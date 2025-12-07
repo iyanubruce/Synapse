@@ -103,7 +103,7 @@ export const removeSettlementRule = async (workspaceId: string, provider: string
 };
 
 // HiFi Bridge - File Upload
-export const uploadFile = async (workspaceId: string, provider: string, file: File) => {
+export const uploadFile = async (workspaceId: string, provider: string, file: Express.Multer.File) => {
   const adapter = getProviderAdapter(provider);
   return await adapter.uploadFile(file);
 };

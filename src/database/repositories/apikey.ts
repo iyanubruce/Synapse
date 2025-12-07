@@ -14,6 +14,7 @@ export const getApiKeyById = async (id: Types.ObjectId): Promise<ApiKeyAttribute
 export const getApiKeysByWorkspace = async (workspaceId: Types.ObjectId): Promise<ApiKeyAttributes[]> => {
   return ApiKey.find({ workspaceId: workspaceId });
 };
+
 export const updateApiKey = async (id: Types.ObjectId, data: Partial<ApiKeyAttributes>): Promise<ApiKeyAttributes | null> => {
   return ApiKey.findByIdAndUpdate(id, data, { new: true });
 };

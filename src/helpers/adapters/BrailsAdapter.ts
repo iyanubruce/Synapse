@@ -194,10 +194,16 @@ export class BrailsAdapter implements IProviderAdapter {
   ): Promise<UnifiedTypes.UnifiedDocument> {
     throw new NotSupportedError('Brails does not support document uploads');
   }
-
+  async createMultipleDocuments(
+    workspaceId: string,
+    entityId: string,
+    documents: UnifiedTypes.CreateDocumentInput[]
+  ): Promise<UnifiedTypes.UnifiedDocument[]> {
+    throw new NotSupportedError('Brails does not support document uploads');
+  }
   async updateDocument(
     workspaceId: string,
-    id: string | Types.ObjectId,
+    id: string,
     data: Partial<UnifiedTypes.UnifiedDocument>
   ): Promise<UnifiedTypes.UnifiedDocument> {
     throw new NotSupportedError('Brails does not support documents');
@@ -1167,7 +1173,7 @@ export class BrailsAdapter implements IProviderAdapter {
     throw new Error('Brails does not support documents');
   }
 
-  async listDocuments(entityId: string): Promise<UnifiedTypes.UnifiedDocument[]> {
+  async listDocuments(entityId: string, workspaceId: string): Promise<UnifiedTypes.UnifiedDocument[]> {
     return [];
   }
 
@@ -1255,7 +1261,7 @@ export class BrailsAdapter implements IProviderAdapter {
 
   // ==================== HiFi Bridge UNIQUE Methods ====================
 
-  async uploadFile(file: File): Promise<HifiBridgeInterfaces.FileUploadResult> {
+  async uploadFile(file: Express.Multer.File): Promise<HifiBridgeInterfaces.FileUploadResult> {
     throw new NotImplementedError('Brails does not support file upload functionality');
   }
 

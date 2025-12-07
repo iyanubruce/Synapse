@@ -38,6 +38,20 @@ export const createDocument = async (req: Request, res: Response, next: NextFunc
   }
 };
 
+export const createMultipleDocuments = async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const workspaceId = res.locals.workspaceId;
+    const documents = req.body;
+    const provider = req.query.provider as string;
+    const { entityId } = req.params;
+
+    const createdDocuments = await DocumentsController.createMultipleDocuments(workspaceId, provider, entityId, documents);
+    return errResponse(res, createdDocuments, 201);
+  } catch (error) {
+    next(error);
+  }
+};
+
 export const updateDocument = async (req: Request, res: Response, next: NextFunction) => {
   try {
     const workspaceId = res.locals.workspaceId;

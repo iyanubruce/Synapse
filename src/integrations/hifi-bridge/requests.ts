@@ -186,13 +186,19 @@ export default class HifiBridgeRequests extends HifiBridgeBase {
   //FILE
   public uploadFile: HifiBridgeInterfaces.UploadFileData = async (file) => {
     const formData = new FormData();
-    formData.append('file', file);
+    
+    // Append file with buffer, filename, and content type
+    formData.append('file', file.buffer, {
+      filename: file.originalname || 'file',
+      contentType: file.mimetype || 'application/octet-stream'
+    });
+
     const response = await this.makeRequest({
       url: '/v2/files',
       method: 'POST',
       data: formData,
       headers: {
-        'Content-Type': 'multipart/form-data'
+        ...formData.getHeaders() // This adds the correct Content-Type with boundary
       }
     });
     return response.data;

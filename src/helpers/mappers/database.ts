@@ -184,7 +184,7 @@ export function mapDatabaseDocumentToUnified(doc: IntegrationKycDocumentAttribut
   }
 
   return {
-    id: doc.providerDocumentId,
+    id: doc._id.toString(),
     provider: doc.provider as unknown as UnifiedTypes.ProviderType,
     entityId: doc.entityId || doc.integrationUserId.toString(),
     entityType: doc.entityType as 'person' | 'business' | 'ubo' | undefined,

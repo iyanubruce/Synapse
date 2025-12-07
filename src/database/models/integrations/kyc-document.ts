@@ -169,7 +169,7 @@ const integrationKycDocumentSchema = new Schema<IntegrationKycDocumentAttributes
 );
 
 // Compound indexes for efficient queries
-integrationKycDocumentSchema.index({ workspaceId: 1, provider: 1, providerDocumentId: 1 }, { unique: true });
+integrationKycDocumentSchema.index({ workspaceId: 1, provider: 1, providerDocumentId: 1 });
 integrationKycDocumentSchema.index({ workspaceId: 1, documentType: 1, status: 1 });
 integrationKycDocumentSchema.index({ userId: 1, provider: 1 });
 integrationKycDocumentSchema.index({ integrationUserId: 1, documentType: 1 });

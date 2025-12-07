@@ -15,8 +15,8 @@ router.get('/:userId/status', kycHandler.retrieveKycStatus);
 router.get('/:userId/requirements', kycHandler.retrieveKycRequirements);
 
 // KYC Operations
-router.patch('/:userId', validateRequest(kycValidation.updateKycSchema), kycHandler.updateKyc);
-router.post('/:userId/submit', validateRequest(kycValidation.submitKycSchema), kycHandler.submitKyc);
+router.patch('/:userId', kycHandler.updateKyc);
+router.post('/:userId/submit', kycHandler.submitKyc);
 router.post('/:userId/upgrade', kycHandler.upgradePersonKyc);
 
 // Country Support

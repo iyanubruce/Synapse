@@ -42,7 +42,7 @@ export default class hifiBridgeBase {
       Sentry.captureException(`HIFI-BRIDGE REQUEST ERROR ==> ${error.response ? JSON.stringify(error.response.data) : error}`);
       throw new ProviderServerError(
         `Error making request to HIFI-BRIDGE API,
-      ${error.response ? JSON.stringify(error.response.data) : error}`
+      ${error.response ? JSON.stringify(error.response.data) : JSON.stringify(error)}`
       );
     }
   }

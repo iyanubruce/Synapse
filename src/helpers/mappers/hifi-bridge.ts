@@ -25,6 +25,7 @@ import {
 import { Types } from 'mongoose';
 import { IntegrationKycAttributes } from 'src/database/models/integrations/kyc';
 import { BadRequestError } from '../../errors';
+import { finalization } from 'process';
 
 export function mapToHifiBridgeIndividualUser(
   data: UnifiedTypes.CreateIndividualUserInput
@@ -490,10 +491,13 @@ export function mapHifiBridgeKycResponseToDatabase(
       EXPIRED: IntegrationKycStatus.Inactive
     };
     kycData.kycStatus = statusMap[responseData.kycStatus] || IntegrationKycStatus.Pending;
+  } else {
+    kycData.kycStatus = IntegrationKycStatus.Pending;
   }
 
   return kycData;
 }
+
 // ...existing code...
 
 export function mapHifiBridgeToDatabaseUser(
@@ -575,13 +579,13 @@ export function mapToHifiBridgeDocument(data: UnifiedTypes.CreateDocumentInput):
     type,
     subType,
     issuedCountry: data.issuingCountry || '',
-    issuedDate: data.issueDate,
-    expiryDate: data.expiryDate,
+    ...(data.issueDate ? { issuedDate: data.issueDate } : {}),
+    ...(data.expiryDate ? { expiryDate: data.expiryDate } : {}),
     number: data.documentNumber,
     description: data.description,
-    url: data.url,
-    fileId: data.fileId,
-    uboId: data.uboId
+    ...(data.url ? { url: data.url } : {}),
+    ...(data.fileId ? { fileId: data.fileId } : {}),
+    ...(data.uboId ? { uboId: data.uboId } : {})
   };
 }
 
@@ -642,7 +646,7 @@ export function mapHifiBridgeToDatabaseKycDocument(
     workspaceId,
     integrationUserId,
     provider: IntegrationProvider.HifiBridge,
-    providerDocumentId: doc.fileId || `hifi_doc_${Date.now()}`,
+    providerDocumentId: doc.id,
     documentType,
     documentSubType,
     entityType,
@@ -882,7 +886,7 @@ export function mapHifiBridgeToDatabaseUbo(
     workspaceId,
     integrationUserId,
     provider: IntegrationProvider.HifiBridge,
-    providerUboId: `hifi_ubo_${Date.now()}_${Math.random().toString(36).substring(7)}`,
+    providerUboId: ubo.id,
     providerBusinessId,
 
     // Personal information
