@@ -3,7 +3,7 @@ import Provider from '../models/provider';
 export const seedProviders = async () => {
   const providers = [
     {
-      _id: 'hifi_bridge',
+      _id: 'hifi-bridge',
       name: 'HiFi Bridge',
       logoUrl: 'https://www.hifi.com/_next/static/media/Hifi-Icon-Yellow.91666eb6.svg',
       regions: ['US', 'EU', 'UK', 'AFRICA', 'SOUTH_AMERICA', 'GLOBAL'],
