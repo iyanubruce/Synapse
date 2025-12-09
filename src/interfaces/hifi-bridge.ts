@@ -1870,7 +1870,7 @@ export interface UpdateVirtualAccountRequestData {
 
 export interface UpdateVirtualAccountResponseData {
   message: string;
-  accountInfo: VirtualAccountObject;
+  virtualAccountInfo: VirtualAccountObject;
 }
 
 export interface UpdateVirtualAccountData {
@@ -1916,6 +1916,156 @@ export interface SimulateVirtualAccountDepositData {
     accountId: string,
     data: SimulateVirtualAccountDepositRequestData
   ): Promise<SimulateVirtualAccountDepositRequestData>;
+}
+
+//ONRAMPS
+
+export interface OnrampRecordObject {
+  transferType: string;
+  transferDetails: {
+    id: string;
+    requestId: string;
+    createdAt: string;
+    updatedAt: string;
+    status: string;
+    failedReason: string | null;
+    source: {
+      userId: string;
+      currency: string;
+      amount: number;
+      accountId?: string | null;
+      user: {
+        email: string;
+        lastName?: string;
+        firstName?: string;
+        businessName?: string | null;
+      };
+      bankInfo?: {
+        bankName?: string;
+        beneficiaryName?: string;
+        description?: string;
+        routingNumber?: string;
+        referenceNumber?: string;
+        imad?: string;
+        omad?: string;
+        bankAddress?: string;
+      } | null;
+    };
+    destination: {
+      userId: string;
+      currency: string;
+      chain?: string;
+      walletAddress?: string | null;
+      externalWalletId?: string | null;
+      amount?: number | null;
+      user: {
+        email: string;
+        lastName?: string;
+        firstName?: string;
+        businessName?: string | null;
+      };
+    };
+    receipt: {
+      transactionHash: string | null;
+    };
+    developerFee?: any | null;
+    virtualAccountId?: string | null;
+    quoteInformation?: {
+      sendGross: { amount: string; currency: string };
+      sendNet: { amount: string; currency: string };
+      railFee: { amount: string; currency: string };
+      receiveGross: { amount: string; currency: string };
+      receiveNet: { amount: string; currency: string };
+      rate: string;
+      expiresAt?: string;
+    } | null;
+    depositInfo?: {
+      bankName?: string;
+      bankAddress?: string;
+      beneficiary?: { name: string; address: string };
+      ach?: { routingNumber?: string; accountNumber?: string } | null;
+      wire?: { routingNumber?: string; accountNumber?: string } | null;
+      rtp?: { routingNumber?: string; accountNumber?: string } | null;
+      reference?: string;
+      depositBy?: string;
+      instruction?: string;
+    } | null;
+  };
+}
+
+export interface ListOnrampsRequestData {
+  userId?: string;
+  limit?: string;
+  createdBefore?: string;
+  createdAfter?: string;
+}
+
+export interface ListOnrampsResponseData {
+  count: number;
+  records: OnrampRecordObject[];
+  nextCursor?: string;
+}
+
+export interface ListOnrampsData {
+  (data?: ListOnrampsRequestData): Promise<ListOnrampsResponseData>;
+}
+
+export interface OnrampRateItem {
+  transferType: string;
+  conversionRate: string;
+}
+
+export interface OnrampRateObject {
+  fromCurrency: string;
+  toCurrency: string;
+  conversionRate: string;
+  conversionRates?: OnrampRateItem[];
+}
+
+export interface RetrieveOnrampRateData {
+  (data?: Record<string, any>): Promise<OnrampRateObject>;
+}
+
+export interface RetrieveOnrampData {
+  (transferId: string): Promise<OnrampRecordObject>;
+}
+
+export interface CreateOnrampRequestData {
+  requestId?: string;
+  source: {
+    currency: string;
+    userId?: string;
+    amount: number;
+    transferType?: string;
+    accountId?: string | null;
+    bankInfo?: any | null;
+  };
+  destination: {
+    amount?: number | null;
+    currency: string;
+    chain?: string;
+    userId?: string;
+    externalWalletId?: string | null;
+  };
+  purposeOfPayment?: string;
+  isInstant?: boolean;
+  fee?: {
+    type: 'FIX' | 'PERCENTAGE' | 'FLAT' | HifiBridgeFeeType;
+    value: number | string;
+  };
+  developerFee?: any | null;
+}
+
+export interface CreateOnrampData {
+  (data: CreateOnrampRequestData): Promise<OnrampRecordObject>;
+}
+
+export interface RefreshOnrampQuoteData {
+  (transferId: string): Promise<OnrampRecordObject>;
+}
+
+export interface AcceptOnrampQuoteData {
+  (transferId: string): Promise<OnrampRecordObject>;
 }
 
 //OFFRAMPS
@@ -2118,7 +2268,7 @@ export interface CreateOfframpRequestData {
     amount: number;
     currency: string;
     accountId: string;
-    userId: string;
+    userId?: string;
     sameDayAch?: boolean;
     achReference?: string;
     sepaReference?: string;

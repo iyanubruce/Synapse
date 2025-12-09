@@ -10,9 +10,11 @@ import ProviderLink from '../database/models/provider-link';
 export const assignFunctionToProvider = async (user: UserAttributes, providerId: string, functionId: string) => {
   const workspaceId = user.workspaceId;
   const provider = await Provider.findOne({ _id: providerId });
+  console.log('Provider in assignFunctionToProvider:', provider, providerId);
   if (!provider) {
     throw new BadRequestError('invalidProvider');
   }
+
   //:TODO
   if (!validFunctions.includes(functionId)) {
     throw new BadRequestError('invalidFunction');

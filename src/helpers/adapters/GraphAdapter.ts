@@ -728,6 +728,13 @@ export class GraphAdapter implements IProviderAdapter {
     throw new Error('Graph does not support Virtual Accounts');
   }
 
+  simulateDepositToVirtualAccount(
+    workspaceId: string,
+    accountId: string,
+    data: any
+  ): Promise<HifiBridgeInterfaces.SimulateVirtualAccountDepositRequestData> {
+    throw new NotSupportedError('Graph does not support simulateDepositToVirtualAccount operation');
+  }
   async getAllVirtualAccountTransactions(
     workspaceId: string,
     data: UnifiedTypes.ListVirtualAccountTransactionsRequestData

@@ -84,6 +84,18 @@ export const reactivateVirtualAccount = async (req: Request, res: Response, next
   }
 };
 
+export const simulateDepositToVirtualAccount = async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const workspaceId = res.locals.workspaceId;
+    const provider = res.locals.provider;
+    const { accountId } = req.params;
+    const data = await VirtualAccountsController.simulateDepositToVirtualAccount(workspaceId, provider, accountId, req.body);
+    return errResponse(res, data, 200);
+  } catch (error) {
+    next(error);
+  }
+};
+
 export const getAllVirtualAccountTransactions = async (req: Request, res: Response, next: NextFunction) => {
   try {
     const workspaceId = res.locals.workspaceId;

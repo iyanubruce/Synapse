@@ -28,8 +28,11 @@ export const getBankAccount = async (req: Request, res: Response, next: NextFunc
 
 export const createBankAccount = async (req: Request, res: Response, next: NextFunction) => {
   try {
+    console.log('reached');
+
     const workspaceId = res.locals.workspaceId;
     const provider = req.query.provider as string;
+
     const { userId } = req.params;
     const data = await BankAccountsController.createBankAccount(workspaceId, provider, userId, req.body);
     return errResponse(res, data, 201);

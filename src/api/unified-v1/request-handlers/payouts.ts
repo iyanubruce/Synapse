@@ -108,67 +108,6 @@ export const attachPayoutDocument = async (req: Request, res: Response, next: Ne
   }
 };
 
-// Offramps
-export const listOfframps = async (req: Request, res: Response, next: NextFunction) => {
-  try {
-    const workspaceId = res.locals.workspaceId;
-    const provider = req.query.provider as string;
-    const { userId } = req.params;
-    const data = await PayoutsController.listOfframps(workspaceId, provider, req.query);
-    return errResponse(res, data, 200);
-  } catch (error) {
-    next(error);
-  }
-};
-
-export const retrieveOfframp = async (req: Request, res: Response, next: NextFunction) => {
-  try {
-    const workspaceId = res.locals.workspaceId;
-    const provider = req.query.provider as string;
-    const { userId, offrampId } = req.params;
-    const data = await PayoutsController.retrieveOfframp(workspaceId, provider, offrampId);
-    return errResponse(res, data, 200);
-  } catch (error) {
-    next(error);
-  }
-};
-
-export const retrieveOfframpRate = async (req: Request, res: Response, next: NextFunction) => {
-  try {
-    const workspaceId = res.locals.workspaceId;
-    const provider = req.query.provider as string;
-    const { userId } = req.params;
-    const data = await PayoutsController.retrieveOfframpRate(workspaceId, provider, req.body);
-    return errResponse(res, data, 200);
-  } catch (error) {
-    next(error);
-  }
-};
-
-export const createOfframp = async (req: Request, res: Response, next: NextFunction) => {
-  try {
-    const workspaceId = res.locals.workspaceId;
-    const provider = req.query.provider as string;
-    const { userId } = req.params;
-    const data = await PayoutsController.createOfframp(workspaceId, provider, userId, req.body);
-    return errResponse(res, data, 201);
-  } catch (error) {
-    next(error);
-  }
-};
-
-export const acceptOfframpQuote = async (req: Request, res: Response, next: NextFunction) => {
-  try {
-    const workspaceId = res.locals.workspaceId;
-    const provider = req.query.provider as string;
-    const { userId, offrampId } = req.params;
-    const data = await PayoutsController.acceptOfframpQuote(workspaceId, provider, offrampId);
-    return errResponse(res, data, 200);
-  } catch (error) {
-    next(error);
-  }
-};
-
 // Beneficiaries
 export const addBeneficiary = async (req: Request, res: Response, next: NextFunction) => {
   try {

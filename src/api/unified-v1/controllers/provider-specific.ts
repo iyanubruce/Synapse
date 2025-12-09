@@ -1,24 +1,6 @@
-import { HifiBridgeAdapter } from '../../../helpers/adapters/HifiBridgeAdapter';
-import { GraphAdapter } from '../../../helpers/adapters/GraphAdapter';
-import { BrailsAdapter } from '../../../helpers/adapters/BrailsAdapter';
-import { IProviderAdapter } from '../../../helpers/adapters/IProviderAdapter';
-import { BadRequestError } from '../../../errors';
-import * as UnifiedTypes from '../../../interfaces/unified';
 import * as HifiBridgeInterfaces from '../../../interfaces/hifi-bridge';
 import * as GraphInterfaces from '../../../interfaces/graph';
-
-const getProviderAdapter = (provider: string): IProviderAdapter => {
-  switch (provider) {
-    case 'hifi-bridge':
-      return new HifiBridgeAdapter();
-    case 'graph':
-      return new GraphAdapter();
-    case 'brails':
-      return new BrailsAdapter();
-    default:
-      throw new BadRequestError('Invalid provider');
-  }
-};
+import { getProviderAdapter } from '../../../helpers/adapters/providerAdapter';
 
 // HiFi Bridge - Transfer Approvals
 export const listPendingTransferApprovals = async (workspaceId: string, provider: string) => {

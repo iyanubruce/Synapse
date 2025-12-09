@@ -11,7 +11,7 @@ import transactionsRouter from './transactions';
 import swapsRouter from './swaps';
 import payoutsRouter from './payouts';
 import providerSpecificRouter from './provider-specific';
-
+import offramps from './offramps';
 const unifiedV1Router = Router();
 
 // Core user management
@@ -32,8 +32,11 @@ unifiedV1Router.use('/wallets', walletsRouter);
 unifiedV1Router.use('/transactions', transactionsRouter);
 unifiedV1Router.use('/swaps', swapsRouter);
 
-// Payouts and offramps
+// Payouts
 unifiedV1Router.use('/payouts', payoutsRouter);
+
+//Offramps
+unifiedV1Router.use('/offramps', offramps);
 
 // Provider-specific endpoints
 unifiedV1Router.use('/provider', providerSpecificRouter);

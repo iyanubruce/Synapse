@@ -15,7 +15,7 @@ router.post('/user-and-account', virtualAccountsHandler.createUserAndVirtualAcco
 router.patch('/:accountId', virtualAccountsHandler.updateVirtualAccount);
 router.post('/:accountId/deactivate', virtualAccountsHandler.deactivateVirtualAccount);
 router.post('/:accountId/reactivate', virtualAccountsHandler.reactivateVirtualAccount);
-
+router.post('/:accountId/simulate-deposit', virtualAccountsHandler.simulateDepositToVirtualAccount);
 // Transactions
 router.get('/transactions', virtualAccountsHandler.getAllVirtualAccountTransactions);
 

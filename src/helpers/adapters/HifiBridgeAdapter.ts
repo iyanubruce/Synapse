@@ -261,29 +261,19 @@ export class HifiBridgeAdapter implements IProviderAdapter {
       existingUser.workspaceId.toString() !== workspaceId ||
       existingUser.provider !== IntegrationProvider.HifiBridge
     ) {
-      throw new Error(`User ${userId} not found`);
+      throw new ResourceNotFoundError(`User ${userId} not found`);
     }
-    const response = await this.hifiBridge.HifiBridgeRequests.submitKyc(existingUser.providerUserId, data);
-
     const existingKyc = await IntegrationKycRepo.getIntegrationKycByUserAndProvider(
       existingUser._id,
       IntegrationProvider.HifiBridge
     );
 
-    const kycData = HifiBridgeMappers.mapHifiBridgeKycResponseToDatabase(
-      response,
-      existingUser.workspaceId,
-      existingUser._id,
-      userId
-    );
-
-    kycData.submittedAt = new Date();
-
-    if (existingKyc) {
-      await IntegrationKycRepo.updateIntegrationKyc(existingKyc._id, kycData);
-    } else {
-      await IntegrationKycRepo.createIntegrationKyc(kycData);
+    if (!existingKyc) {
+      throw new ResourceNotFoundError(`KYC record for user ${userId} not found use the updateKyc endpoint first`);
     }
+    const response = await this.hifiBridge.HifiBridgeRequests.submitKyc(existingUser.providerUserId, data);
+
+    await IntegrationKycRepo.updateIntegrationKyc(existingKyc._id, { kycStatus: IntegrationKycStatus.Created });
 
     return response;
   }
@@ -375,7 +365,7 @@ export class HifiBridgeAdapter implements IProviderAdapter {
     if (!existingUser || existingUser?.workspaceId.toString() !== workspaceId) {
       throw new BadRequestError(`User ${entityId} not found`);
     }
-
+    console.log('documents', documents);
     const requestData = documents.map((doc) => HifiBridgeMappers.mapToHifiBridgeDocument(doc));
     const response = await this.hifiBridge.HifiBridgeRequests.addDocuments(existingUser.providerUserId, requestData);
 
@@ -566,9 +556,12 @@ export class HifiBridgeAdapter implements IProviderAdapter {
     return DatabaseMappers.mapDatabaseAccountToUnified(existingAccount);
   }
   async createBankAccount(workspaceId: string, userId: string, data: any): Promise<UnifiedTypes.UnifiedBankAccount> {
+    console.log('reached');
+
     const existingUser = await IntegrationUserRepo.getIntegrationUserById(new Types.ObjectId(userId));
+    console.log('existing user', existingUser);
     if (!existingUser || existingUser.workspaceId.toString() !== workspaceId) {
-      throw new Error(`User ${userId} not found`);
+      throw new ResourceNotFoundError(`User ${userId} not found`);
     }
 
     const requestData = HifiBridgeMappers.mapToHifiBridgeBankAccount(data);
@@ -668,7 +661,22 @@ export class HifiBridgeAdapter implements IProviderAdapter {
     ) {
       throw new Error(`Virtual Account ${accountId} not found`);
     }
-    return DatabaseMappers.mapDatabaseAccountToUnifiedVirtualAccount(existingAccount);
+    const user = await IntegrationUserRepo.getIntegrationUserById(existingAccount.integrationUserId);
+    const virtualAccountDetails = await this.hifiBridge.HifiBridgeRequests.retrieveVirtualAccount(
+      user?.providerUserId!,
+      existingAccount.providerAccountId
+    );
+    console.log('virtual account details', virtualAccountDetails);
+    const databaseAccountData = HifiBridgeMappers.mapHifiBridgeVirtualAccountToDatabaseAccount(
+      virtualAccountDetails,
+      user?.workspaceId!,
+      user?._id!
+    );
+    const updatedAccount = await IntegrationAccountRepo.updateIntegrationAccount(accountId, databaseAccountData);
+    if (!updatedAccount) {
+      throw new BadGatewayError(`Failed to retrieve updated Virtual Account ${accountId}`);
+    }
+    return DatabaseMappers.mapDatabaseAccountToUnifiedVirtualAccount(updatedAccount);
   }
 
   async createVirtualAccount(
@@ -689,7 +697,7 @@ export class HifiBridgeAdapter implements IProviderAdapter {
       existingUser.providerUserId,
       requestData
     );
-
+    console.log(createResponse, 'create response');
     const databaseAccountData = HifiBridgeMappers.mapHifiBridgeVirtualAccountToDatabaseAccount(
       createResponse.accountInfo,
       existingUser.workspaceId,
@@ -727,12 +735,13 @@ export class HifiBridgeAdapter implements IProviderAdapter {
       existingAccount.providerAccountId,
       requestData
     );
-
+    console.log('response', response);
     const databaseAccountData = HifiBridgeMappers.mapHifiBridgeVirtualAccountToDatabaseAccount(
-      response.accountInfo,
+      response.virtualAccountInfo,
       existingAccount.workspaceId,
       existingAccount.integrationUserId
     );
+    console.log('reached');
     const updatedAccount = await IntegrationAccountRepo.updateIntegrationAccount(accountId, databaseAccountData);
     if (!updatedAccount) {
       throw new Error(`Failed to update Virtual Account ${accountId}`);
@@ -784,6 +793,30 @@ export class HifiBridgeAdapter implements IProviderAdapter {
     return;
   }
 
+  async simulateDepositToVirtualAccount(
+    workspaceId: string,
+    accountId: string,
+    data: any
+  ): Promise<HifiBridgeInterfaces.SimulateVirtualAccountDepositRequestData> {
+    const existingAccount = await IntegrationAccountRepo.getIntegrationAccountById(new Types.ObjectId(accountId));
+    if (
+      !existingAccount ||
+      existingAccount.workspaceId.toString() !== workspaceId ||
+      existingAccount.provider !== IntegrationProvider.HifiBridge
+    ) {
+      throw new Error(`Virtual Account ${accountId} not found`);
+    }
+    const user = await IntegrationUserRepo.getIntegrationUserById(existingAccount.integrationUserId);
+    console.log(user);
+    data.requestId = crypto.randomUUID();
+    const response = await this.hifiBridge.HifiBridgeRequests.simulateVirtualAccountDeposit(
+      user?.providerUserId!,
+      existingAccount.providerAccountId,
+      data
+    );
+
+    return response;
+  }
   async getAllVirtualAccountTransactions(
     workspaceId: string,
     data: UnifiedTypes.ListVirtualAccountTransactionsRequestData
@@ -868,11 +901,11 @@ export class HifiBridgeAdapter implements IProviderAdapter {
       existingUser.workspaceId.toString() !== workspaceId ||
       existingUser.provider !== IntegrationProvider.HifiBridge
     ) {
-      throw new Error(`User ${userId} not found`);
+      throw new ResourceNotFoundError(`User ${userId} not found`);
     }
 
     if (!chain || !currency) {
-      throw new Error('Chain and currency parameters are required for HifiBridge');
+      throw new BadRequestError('Chain and currency parameters are required for HifiBridge');
     }
 
     const response = await this.hifiBridge.HifiBridgeRequests.retrieveWalletBalance(
@@ -913,7 +946,7 @@ export class HifiBridgeAdapter implements IProviderAdapter {
       existingUser.workspaceId.toString() !== workspaceId ||
       existingUser.provider !== IntegrationProvider.HifiBridge
     ) {
-      throw new Error(`User ${userId} not found`);
+      throw new ResourceNotFoundError(`User ${userId} not found`);
     }
 
     const requestData: HifiBridgeInterfaces.ListExternalWalletsRequestData = {
@@ -949,7 +982,7 @@ export class HifiBridgeAdapter implements IProviderAdapter {
       existingUser.workspaceId.toString() !== workspaceId ||
       existingUser.provider !== IntegrationProvider.HifiBridge
     ) {
-      throw new Error(`User ${userId} not found`);
+      throw new ResourceNotFoundError(`User ${userId} not found`);
     }
 
     const response = await this.hifiBridge.HifiBridgeRequests.retrieveExternalWallet(
@@ -979,7 +1012,7 @@ export class HifiBridgeAdapter implements IProviderAdapter {
       existingUser.workspaceId.toString() !== workspaceId ||
       existingUser.provider !== IntegrationProvider.HifiBridge
     ) {
-      throw new Error(`User ${userId} not found`);
+      throw new ResourceNotFoundError(`User ${userId} not found`);
     }
 
     const requestData: HifiBridgeInterfaces.AddWalletsRequestData = {
@@ -990,12 +1023,13 @@ export class HifiBridgeAdapter implements IProviderAdapter {
 
     // Update database with new wallet information
     const updateData: Partial<IntegrationUserAttributes> = {
+      wallets: response.wallets,
       raw: response
     };
 
     const updatedUser = await IntegrationUserRepo.updateIntegrationUser(new Types.ObjectId(userId), updateData);
     if (!updatedUser) {
-      throw new Error('Failed to update user in database');
+      throw new BadGatewayError('Failed to update user in database');
     }
 
     return DatabaseMappers.mapDatabaseUserToUnified(updatedUser);
@@ -1012,7 +1046,7 @@ export class HifiBridgeAdapter implements IProviderAdapter {
       existingUser.workspaceId.toString() !== workspaceId ||
       existingUser.provider !== IntegrationProvider.HifiBridge
     ) {
-      throw new Error(`User ${userId} not found`);
+      throw new ResourceNotFoundError(`User ${userId} not found`);
     }
 
     const requestData: HifiBridgeInterfaces.CreateExternalWalletRequestData = {
@@ -1050,7 +1084,7 @@ export class HifiBridgeAdapter implements IProviderAdapter {
       existingUser.workspaceId.toString() !== workspaceId ||
       existingUser.provider !== IntegrationProvider.HifiBridge
     ) {
-      throw new Error(`User ${userId} not found`);
+      throw new ResourceNotFoundError(`User ${userId} not found`);
     }
 
     const requestData: HifiBridgeInterfaces.ListWalletDepositsRequestData = {
@@ -1064,6 +1098,10 @@ export class HifiBridgeAdapter implements IProviderAdapter {
     };
 
     const response = await this.hifiBridge.HifiBridgeRequests.listWalletDeposits(existingUser.providerUserId, requestData);
+
+    if (!response.deposits) {
+      return [];
+    }
 
     return response.deposits.map((deposit) => ({
       id: deposit.id,
@@ -1527,6 +1565,42 @@ export class HifiBridgeAdapter implements IProviderAdapter {
     integrationUserId: string,
     data: UnifiedTypes.CreatePayoutInput
   ): Promise<UnifiedTypes.UnifiedPayout> {
+    const existingUser = await IntegrationUserRepo.getIntegrationUserById(new Types.ObjectId(data.source?.userId!));
+    const existingDestinationUser = await IntegrationUserRepo.getIntegrationUserById(
+      new Types.ObjectId(data.destination?.userId)
+    );
+    // if (
+    //   !existingDestinationUser ||
+    //   existingDestinationUser.workspaceId.toString() !== workspaceId ||
+    //   existingDestinationUser.provider !== IntegrationProvider.HifiBridge
+    // ) {
+    //   throw new ResourceNotFoundError(`Destination User ${data.destination?.userId} not found`);
+    // }
+    if (!data.source?.externalWalletId) {
+      if (
+        !existingUser ||
+        existingUser.provider !== IntegrationProvider.HifiBridge ||
+        existingUser.workspaceId.toString() !== workspaceId
+      ) {
+        throw new ResourceNotFoundError(
+          `user ${data.source?.userId} does not exist a valid user Id or external Id must be provided`
+        );
+      }
+    }
+
+    if (data.source.userId) {
+      if (existingUser) {
+        data.source.userId = existingUser.providerUserId;
+      }
+    }
+
+    if (data.destination?.userId) {
+      if (existingDestinationUser) {
+        data.destination.userId = existingDestinationUser.providerUserId;
+      }
+    }
+
+    console.log('Creating offramp with data:', data);
     const hifiData = HifiBridgeMappers.mapToHifiBridgeOfframp(data);
     const response = await this.hifiBridge.HifiBridgeRequests.createOfframp(hifiData);
     const unifiedResponse = HifiBridgeMappers.mapHifiBridgeOfframpToUnified(response);

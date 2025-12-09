@@ -20,12 +20,12 @@ import {
   IntegrationTransactionType,
   IntegrationTransactionCategory,
   IntegrationTransactionMethod,
-  IntegrationTransactionStatus
+  IntegrationTransactionStatus,
+  IntegrationAccountType
 } from '../../constants/integrations';
 import { Types } from 'mongoose';
 import { IntegrationKycAttributes } from 'src/database/models/integrations/kyc';
 import { BadRequestError } from '../../errors';
-import { finalization } from 'process';
 
 export function mapToHifiBridgeIndividualUser(
   data: UnifiedTypes.CreateIndividualUserInput
@@ -980,15 +980,15 @@ export function mapToHifiBridgeBankAccount(
           address: data.accountHolder.address
             ? {
                 addressLine1: data.accountHolder.address.line1,
-                addressLine2: data.accountHolder.address.line2,
+                ...(data.accountHolder.address.line2 ? { addressLine2: data.accountHolder.address.line2 } : {}),
                 city: data.accountHolder.address.city,
                 stateProvinceRegion: data.accountHolder.address.state || '',
                 country: data.accountHolder.address.country,
                 postalCode: data.accountHolder.address.postalCode
               }
             : undefined,
-          idType: data.accountHolder.idType,
-          idNumber: data.accountHolder.idNumber,
+          ...(data.accountHolder.idType ? { idType: data.accountHolder.idType } : {}),
+          ...(data.accountHolder.idNumber ? { idNumber: data.accountHolder.idNumber } : {}),
           dateOfBirth: data.accountHolder.dateOfBirth,
           nationality: data.accountHolder.nationality,
           formationDate: data.accountHolder.formationDate
@@ -1003,19 +1003,23 @@ export function mapToHifiBridgeBankAccount(
       accountType: data.us.accountType,
       accountNumber: data.us.accountNumber,
       routingNumber: data.us.routingNumber,
-      iban: data.us.iban,
-      swiftCode: data.us.swiftCode,
+      ...(data.us.iban ? { iban: data.us.iban } : {}),
+      ...(data.us.swiftCode ? { swiftCode: data.us.swiftCode } : {}),
       bankName: data.us.bankName,
-      bankAddress: data.us.bankAddress
+      ...(data.us.bankAddress
         ? {
-            addressLine1: data.us.bankAddress.line1,
-            addressLine2: data.us.bankAddress.line2,
-            city: data.us.bankAddress.city,
-            stateProvinceRegion: data.us.bankAddress.state || '',
-            country: data.us.bankAddress.country,
-            postalCode: data.us.bankAddress.postalCode
+            bankAddress: data.us.bankAddress
+              ? {
+                  addressLine1: data.us.bankAddress.line1,
+                  addressLine2: data.us.bankAddress.line2,
+                  city: data.us.bankAddress.city,
+                  stateProvinceRegion: data.us.bankAddress.state || '',
+                  country: data.us.bankAddress.country,
+                  postalCode: data.us.bankAddress.postalCode
+                }
+              : undefined
           }
-        : undefined,
+        : {}),
       currency: data.us.currency
     };
   } else if (data.brazil) {
@@ -1099,7 +1103,7 @@ export function mapToHifiBridgeVirtualAccount(
     sourceCurrency: 'usd',
     destinationCurrency: (data.destinationCurrency || 'usdc') as 'usdc' | 'usdt',
     destinationChain: data.destinationChain as 'POLYGON' | 'ETHEREUM' | 'SOLANA' | 'BASE' | undefined,
-    externalWalletId: data.externalWalletId
+    ...(data.externalWalletId ? { externalWalletId: data.externalWalletId } : {})
   };
 }
 
@@ -1126,12 +1130,13 @@ export function mapHifiBridgeVirtualAccountToDatabaseAccount(
   workspaceId: Types.ObjectId,
   integrationUserId: Types.ObjectId
 ): Partial<IntegrationAccountAttributes> {
+  console.log('MAPPING VIRTUAL ACCOUNT', virtualAccount);
   return {
     workspaceId,
     integrationUserId,
     provider: IntegrationProvider.HifiBridge,
     providerAccountId: virtualAccount.id,
-    accountType: 'virtual_account' as any,
+    accountType: IntegrationAccountType.Virtual,
 
     // Virtual account specific fields
     virtualAccountNumber:
@@ -1776,7 +1781,7 @@ export function mapDatabaseSwapToUnified(transaction: IntegrationTransactionAttr
  */
 export function mapToHifiBridgeOfframp(data: UnifiedTypes.CreatePayoutInput): HifiBridgeInterfaces.CreateOfframpRequestData {
   return {
-    requestId: data.requestId || `offramp-${Date.now()}`,
+    requestId: data.requestId || crypto.randomUUID(),
     purposeOfPayment: data.purposeOfPayment || data.purpose,
     supportingDocumentType: data.supportingDocumentType,
     supportingDocumentUrl: data.supportingDocumentUrl,
@@ -1785,21 +1790,33 @@ export function mapToHifiBridgeOfframp(data: UnifiedTypes.CreatePayoutInput): Hi
       amount: data.source?.amount || data.amount,
       currency: (data.source?.currency || data.sourceCurrency || 'usdc') as any,
       chain: (data.source?.chain || 'POLYGON') as any,
-      userId: data.source?.userId,
-      externalWalletId: data.source?.externalWalletId
+      ...(data.source?.userId ? { userId: data.source.userId } : {}),
+      ...(data.source?.externalWalletId ? { externalWalletId: data.source?.externalWalletId } : {})
     },
     destination: {
       amount: data.destination?.amount || data.amount,
       currency: data.destination?.currency || data.destinationCurrency || 'usd',
       accountId: data.destination?.accountId || data.destinationId,
       userId: data.destination?.userId!,
-      sameDayAch: data.sameDayAch || data.destination?.sameDayAch,
-      achReference: data.achReference || data.destination?.achReference,
-      sepaReference: data.sepaReference || data.destination?.sepaReference,
-      wireMessage: data.wireMessage || data.destination?.wireMessage,
-      paymentReference: data.paymentReference || data.destination?.paymentReference,
-      swiftReference: data.swiftReference || data.destination?.swiftReference,
-      swiftCharges: (data.swiftCharges || data.destination?.swiftCharges) as any
+      ...(data.sameDayAch || data.destination?.sameDayAch ? { sameDayAch: data.sameDayAch || data.destination?.sameDayAch } : {}),
+      ...(data.achReference || data.destination?.achReference
+        ? { achReference: data.achReference || data.destination?.achReference }
+        : {}),
+      ...(data.sepaReference || data.destination?.sepaReference
+        ? { sepaReference: data.sepaReference || data.destination?.sepaReference }
+        : {}),
+      ...(data.wireMessage || data.destination?.wireMessage
+        ? { wireMessage: data.wireMessage || data.destination?.wireMessage }
+        : {}),
+      ...(data.paymentReference || data.destination?.paymentReference
+        ? { paymentReference: data.paymentReference || data.destination?.paymentReference }
+        : {}),
+      ...(data.swiftReference || data.destination?.swiftReference
+        ? { swiftReference: data.swiftReference || data.destination?.swiftReference }
+        : {}),
+      ...(data.swiftCharges || data.destination?.swiftCharges
+        ? { swiftCharges: (data.swiftCharges || data.destination?.swiftCharges) as any }
+        : {})
     },
     developerFee: data.developerFee
   };

@@ -70,6 +70,17 @@ export const reactivateVirtualAccount = async (workspaceId: string, provider: st
   return await adapter.reactivateVirtualAccount(workspaceId, accountId);
 };
 
+//sandbox only
+export const simulateDepositToVirtualAccount = async (
+  workspaceId: string,
+  provider: string,
+  accountId: string,
+  amount: number
+) => {
+  const adapter = getProviderAdapter(provider);
+  return await adapter.simulateDepositToVirtualAccount(workspaceId, accountId, amount);
+};
+
 export const getAllVirtualAccountTransactions = async (
   workspaceId: string,
   provider: string,

@@ -14,6 +14,7 @@ export const getProviders = () => {
 
 export const connectProvider = async (user: UserAttributes, providerId: string): Promise<ProviderLinkAttributes> => {
   const providerExists = await Provider.findById(providerId);
+  console.log('Provider in connectProvider:', providerExists, providerId);
   if (!providerExists) {
     throw new BadRequestError('This Provider does not exist');
   }

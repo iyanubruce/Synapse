@@ -36,25 +36,6 @@ router.post(
   payoutsHandler.attachPayoutDocument
 );
 
-// Offramps
-router.get('/user/:userId/offramps', validateRequest(payoutsValidation.listOfframpsSchema), payoutsHandler.listOfframps);
-router.get(
-  '/user/:userId/offramps/:offrampId',
-  validateRequest(payoutsValidation.retrieveOfframpSchema),
-  payoutsHandler.retrieveOfframp
-);
-router.post(
-  '/user/:userId/offramps/rate',
-  validateRequest(payoutsValidation.retrieveOfframpRateSchema),
-  payoutsHandler.retrieveOfframpRate
-);
-router.post('/user/:userId/offramps', validateRequest(payoutsValidation.createOfframpSchema), payoutsHandler.createOfframp);
-router.post(
-  '/user/:userId/offramps/:offrampId/accept',
-  validateRequest(payoutsValidation.acceptOfframpQuoteSchema),
-  payoutsHandler.acceptOfframpQuote
-);
-
 // Beneficiaries
 router.post(
   '/user/:userId/beneficiaries',

@@ -372,6 +372,14 @@ export class BrailsAdapter implements IProviderAdapter {
     throw new Error('Brails does not provide Virtual Account deactivation and reactivation functionality');
   }
 
+  simulateDepositToVirtualAccount(
+    workspaceId: string,
+    accountId: string,
+    data: any
+  ): Promise<HifiBridgeInterfaces.SimulateVirtualAccountDepositRequestData> {
+    throw new NotSupportedError('Brails does not support simulateDepositToVirtualAccount operation');
+  }
+
   async getAllVirtualAccountTransactions(
     workspaceId: string,
     data: UnifiedTypes.ListVirtualAccountTransactionsRequestData

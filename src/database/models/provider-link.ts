@@ -23,7 +23,7 @@ const providerLinkSchema = new Schema<ProviderLinkAttributes>(
 );
 
 // Ensure one link per (workspace, provider)
-providerLinkSchema.index({ workspaceId: 1, provider: 1 }, { unique: true });
+providerLinkSchema.index({ workspaceId: 1, provider: 1 });
 
 const ProviderLink = mongoose.model<ProviderLinkAttributes>('ProviderLink', providerLinkSchema);
 

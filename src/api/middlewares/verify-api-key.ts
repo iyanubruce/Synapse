@@ -31,6 +31,7 @@ export const verifyApiKey = () => {
       // Attach workspace ID to request for use in unified API
       res.locals.workspaceId = apiKeyDoc.workspaceId.toString();
       const routes = await WorkspaceFunctionRouting.find({ workspaceId: apiKeyDoc.workspaceId }).lean();
+      console.log('Workspace Routing Routes:', routes);
       const routingMap: Record<string, string> = {};
 
       routes.forEach((route) => {

@@ -3,17 +3,13 @@ import { verifyApiKey } from '../../middlewares/verify-api-key';
 import { validateRequest } from '../../middlewares/validate-zod';
 import * as walletsHandler from '../request-handlers/wallets';
 import * as walletsValidation from '../validations/wallets';
-
+import { assignCryptoWalletProvider } from '../../../api/middlewares/assign-provider';
 const router = Router();
 
 router.use(verifyApiKey());
-
-router.get(
-  '/user/:userId/balance',
-  validateRequest(walletsValidation.retrieveWalletBalanceSchema),
-  walletsHandler.retrieveWalletBalance
-);
-router.post('/user/:userId/add', validateRequest(walletsValidation.addWalletsSchema), walletsHandler.addWallets);
+// router.use(assignCryptoWalletProvider()); // Placeholder for any wallet-specific middleware
+router.get('/user/:userId/balance', assignCryptoWalletProvider(), walletsHandler.retrieveWalletBalance);
+router.post('/user/:userId/add', assignCryptoWalletProvider(), walletsHandler.addWallets);
 
 // External Wallets
 router.get(
@@ -21,28 +17,12 @@ router.get(
   validateRequest(walletsValidation.listExternalWalletsSchema),
   walletsHandler.listExternalWallets
 );
-router.get(
-  '/user/:userId/external/:externalWalletId',
-  validateRequest(walletsValidation.retrieveExternalWalletSchema),
-  walletsHandler.retrieveExternalWallet
-);
-router.post(
-  '/user/:userId/external',
-  validateRequest(walletsValidation.createExternalWalletSchema),
-  walletsHandler.createExternalWallet
-);
+router.get('/user/:userId/external/:externalWalletId', assignCryptoWalletProvider(), walletsHandler.retrieveExternalWallet);
+router.post('/user/:userId/external', assignCryptoWalletProvider(), walletsHandler.createExternalWallet);
 
 // Wallet Deposits
-router.get(
-  '/user/:userId/deposits',
-  validateRequest(walletsValidation.listWalletDepositsSchema),
-  walletsHandler.listWalletDeposits
-);
-router.get(
-  '/user/:userId/deposits/:depositId',
-  validateRequest(walletsValidation.retrieveWalletDepositSchema),
-  walletsHandler.retrieveWalletDeposit
-);
+router.get('/user/:userId/deposits', assignCryptoWalletProvider(), walletsHandler.listWalletDeposits);
+router.get('/user/:userId/deposits/:depositId', assignCryptoWalletProvider(), walletsHandler.retrieveWalletDeposit);
 
 // Wallet Accounts
 router.get('/accounts', validateRequest(walletsValidation.listWalletAccountsSchema), walletsHandler.listWalletAccounts);

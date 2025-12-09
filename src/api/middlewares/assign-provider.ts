@@ -14,3 +14,17 @@ export const assignVirtualAccountProvider = () => {
     next();
   };
 };
+
+export const assignCryptoWalletProvider = () => {
+  return async (req: Request, res: Response, next: NextFunction) => {
+    const routing = res.locals.routing;
+
+    console.log('Routing: crypto_wallets', routing);
+    if (!routing['crypto_wallets']) {
+      throw new UnassignedFunctionRoutingError('Function routing for crypto_wallets not found');
+    }
+    const provider = routing['crypto_wallets'];
+    res.locals.provider = provider;
+    next();
+  };
+};

@@ -127,6 +127,11 @@ export interface IProviderAdapter {
   ): Promise<UnifiedTypes.UnifiedVirtualAccount>;
   deactivateVirtualAccount(workspaceId: string, accountId: string): Promise<void>;
   reactivateVirtualAccount(workspaceId: string, accountId: string): Promise<void>;
+  simulateDepositToVirtualAccount(
+    workspaceId: string,
+    accountId: string,
+    data: any
+  ): Promise<HifiBridgeInterfaces.SimulateVirtualAccountDepositRequestData>;
   getAllVirtualAccountTransactions(
     workspaceId: string,
     data: UnifiedTypes.ListVirtualAccountTransactionsRequestData

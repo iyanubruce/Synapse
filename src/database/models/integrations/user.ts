@@ -38,11 +38,7 @@ export interface IntegrationUserAttributes extends Document {
   };
 
   // Provider-specific data
-  wallets?: {
-    [chain: string]: {
-      address?: string;
-    };
-  };
+  wallets?: any;
 
   // Raw provider response (handles all provider-specific data)
   raw?: any;

@@ -3,6 +3,29 @@ import HifiBridgeBase from './common';
 import FormData from 'form-data';
 
 export default class HifiBridgeRequests extends HifiBridgeBase {
+  // Helper function to build query string from params object
+  private buildQueryString(params?: Record<string, any>): string {
+    if (!params || Object.keys(params).length === 0) {
+      return '';
+    }
+
+    const queryParams = new URLSearchParams();
+
+    Object.entries(params).forEach(([key, value]) => {
+      if (value !== undefined && value !== null) {
+        if (Array.isArray(value)) {
+          // Handle arrays - add each item with the same key
+          value.forEach((item) => queryParams.append(key, String(item)));
+        } else {
+          queryParams.append(key, String(value));
+        }
+      }
+    });
+
+    const queryString = queryParams.toString();
+    return queryString ? `?${queryString}` : '';
+  }
+
   public listAllUsers: HifiBridgeInterfaces.ListAllUsersData = async (data) => {
     const response = await this.makeRequest({
       url: '/v2/users',
@@ -186,7 +209,7 @@ export default class HifiBridgeRequests extends HifiBridgeBase {
   //FILE
   public uploadFile: HifiBridgeInterfaces.UploadFileData = async (file) => {
     const formData = new FormData();
-    
+
     // Append file with buffer, filename, and content type
     formData.append('file', file.buffer, {
       filename: file.originalname || 'file',
@@ -206,9 +229,8 @@ export default class HifiBridgeRequests extends HifiBridgeBase {
 
   public retrieveWalletBalance: HifiBridgeInterfaces.RetrieveWalletBalanceData = async (userId, chain, currency) => {
     const response = await this.makeRequest({
-      url: `/v2/users/${userId}/wallets/balance`,
-      method: 'GET',
-      params: { chain, currency }
+      url: `/v2/users/${userId}/wallets/balance/?chain=${chain}&currency=${currency}`,
+      method: 'GET'
     });
     return response.data;
   };
@@ -231,10 +253,10 @@ export default class HifiBridgeRequests extends HifiBridgeBase {
   };
 
   public listWalletDeposits: HifiBridgeInterfaces.ListWalletDepositsData = async (userId, data) => {
+    const queryString = this.buildQueryString(data);
     const response = await this.makeRequest({
-      url: `/v2/users/${userId}/wallets/deposits`,
-      method: 'GET',
-      params: data
+      url: `/v2/users/${userId}/wallets/deposits${queryString}`,
+      method: 'GET'
     });
     return response.data;
   };
@@ -364,6 +386,59 @@ export default class HifiBridgeRequests extends HifiBridgeBase {
       url: `/v2/users/${userId}/virtual-accounts/${accountId}/simulate-deposit`,
       method: 'POST',
       data
+    });
+    return response.data;
+  };
+
+  //Onramps
+
+  public listOnramps: HifiBridgeInterfaces.ListOnrampsData = async (data) => {
+    const response = await this.makeRequest({
+      url: '/v2/onramps',
+      method: 'GET',
+      params: data
+    });
+    return response.data;
+  };
+
+  public retrieveOnramp: HifiBridgeInterfaces.RetrieveOnrampData = async (transferId) => {
+    const response = await this.makeRequest({
+      url: `/v2/onramps/${transferId}`,
+      method: 'GET'
+    });
+    return response.data;
+  };
+
+  public retrieveOnrampRates: HifiBridgeInterfaces.RetrieveOnrampRateData = async (data) => {
+    const response = await this.makeRequest({
+      url: '/v2/onramps/rates',
+      method: 'GET',
+      params: data
+    });
+    return response.data;
+  };
+
+  public createOnramp: HifiBridgeInterfaces.CreateOnrampData = async (data) => {
+    const response = await this.makeRequest({
+      url: '/v2/onramps',
+      method: 'POST',
+      data
+    });
+    return response.data;
+  };
+
+  public refreshOnrampQuote: HifiBridgeInterfaces.RefreshOnrampQuoteData = async (transferId) => {
+    const response = await this.makeRequest({
+      url: `/v2/onramps/${transferId}/quote/refresh`,
+      method: 'POST'
+    });
+    return response.data;
+  };
+
+  public acceptOnrampQuote: HifiBridgeInterfaces.AcceptOnrampQuoteData = async (transferId) => {
+    const response = await this.makeRequest({
+      url: `/v2/onramps/${transferId}/quote/accept`,
+      method: 'POST'
     });
     return response.data;
   };

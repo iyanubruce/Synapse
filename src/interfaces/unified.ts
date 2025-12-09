@@ -2364,7 +2364,7 @@ export interface CreatePayoutInput {
   callbackUrl?: string;
 
   // Source details (for offramps)
-  source?: {
+  source: {
     userId?: string;
     accountId?: string;
     externalWalletId?: string;
