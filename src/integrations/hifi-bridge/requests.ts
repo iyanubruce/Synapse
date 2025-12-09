@@ -446,10 +446,10 @@ export default class HifiBridgeRequests extends HifiBridgeBase {
   //OFFRAMPS
 
   public listOfframps: HifiBridgeInterfaces.ListOfframpsData = async (data) => {
+    const queryString = this.buildQueryString(data);
     const response = await this.makeRequest({
-      url: '/v2/offramps',
-      method: 'GET',
-      params: data
+      url: `/v2/offramps${queryString}`,
+      method: 'GET'
     });
     return response.data;
   };
