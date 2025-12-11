@@ -315,7 +315,7 @@ export function mapDatabaseUboToUnifiedUbo(ubo: IntegrationBeneficialOwnerAttrib
  */
 export function mapDatabaseAccountToUnified(account: any): UnifiedTypes.UnifiedBankAccount {
   return {
-    id: account.providerAccountId || account._id.toString(),
+    id: account._id.toString(),
     provider: account.provider as UnifiedTypes.ProviderType,
     holderId: account.integrationUserId.toString(),
     holderType: account.holderType || 'person',
@@ -404,8 +404,8 @@ export function buildBankAccountFilter(
   };
 
   // Add userId filter if provided
-  if (userId) {
-    filter.integrationUserId = new Types.ObjectId(userId);
+  if (userId || data.userId) {
+    filter.integrationUserId = new Types.ObjectId(userId || data.userId);
   }
 
   // Apply optional filters from request data
@@ -1175,8 +1175,8 @@ export function mapDatabasePayoutDestinationToUnified(
     id: destination._id.toString(),
     provider: destination.provider,
     workspaceId: destination.workspaceId.toString(),
-    integrationUserId: destination.integrationUserId.toString(),
-
+    ...(destination.integrationUserId && { userId: destination.integrationUserId.toString() }),
+    accountId: destination.sourceAccountId?.toString(),
     label: destination.label || '',
     type: destination.destinationType as unknown as UnifiedTypes.PayoutDestinationType,
     beneficiaryName: destination.beneficiaryName,
@@ -1188,10 +1188,10 @@ export function mapDatabasePayoutDestinationToUnified(
     bankCode: destination.bankCode,
     accountNumber: destination.accountNumber,
     accountName: destination.accountName,
+    ...(destination.providerData?.network && { network: destination.providerData?.network }),
     routingNumber: destination.routingNumber,
     swiftCode: destination.swiftCode,
     iban: destination.iban,
-
     walletAddress: destination.walletAddress,
     walletType: destination.walletType,
     chain: destination.chain,
@@ -1312,7 +1312,52 @@ export function buildPayoutDestinationFilter(
 
   return filter;
 }
+/**
+ * Map database beneficiary/payout destination to unified beneficiary
+ */
+export function mapDatabaseBeneficiaryToUnified(
+  beneficiary: IntegrationPayoutDestinationAttributes
+): UnifiedTypes.UnifiedBeneficiary {
+  return {
+    id: beneficiary._id.toString(),
+    provider: beneficiary.provider,
 
+    // Beneficiary details
+    name: beneficiary.beneficiaryName || beneficiary.accountName,
+    email: beneficiary.beneficiaryEmail,
+    type: beneficiary.beneficiaryType as 'individual' | 'business',
+
+    // Bank account details
+    accountNumber: beneficiary.accountNumber,
+    accountName: beneficiary.accountName,
+    bankName: beneficiary.bankName,
+    bankCode: beneficiary.bankCode,
+
+    // Wallet details (if applicable)
+
+    // Location and currency
+    country: beneficiary.country,
+    currency: beneficiary.currency,
+
+    // Status
+    status: beneficiary.status,
+    // Metadata
+    reference: beneficiary.reference,
+
+    // Timestamps
+    createdAt: beneficiary.createdAt?.toISOString() || new Date().toISOString(),
+    updatedAt: beneficiary.updatedAt?.toISOString() || new Date().toISOString(),
+
+    // Raw provider data
+    raw: beneficiary.raw
+  };
+}
+
+/**
+ * Alias exports for backwards compatibility
+ */
+export const PayoutDestinationToUnified = mapDatabasePayoutDestinationToUnified;
+export const BeneficiaryToUnified = mapDatabaseBeneficiaryToUnified;
 /**
  * Build payout filter for database queries
  */

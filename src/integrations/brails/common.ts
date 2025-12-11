@@ -8,15 +8,18 @@ import { ProviderServerError } from '../../errors';
 
 export default class BrailBase {
   private client = new httpClient({
-    baseUrl: config.integrations.brails.baseUrl,
+    baseUrl: config.application.isProd ? config.integrations.brails.baseUrl : config.integrations.brails.sandboxBaseUrl,
     timeout: 60000
   });
 
   public async makeRequest(requestData: AxiosRequestConfig): Promise<AxiosResponse<any>> {
     try {
       requestData.headers = requestData.headers || {};
-      console.log('BRAIL SECRET KEY', config.integrations.brails.secretKey);
-      requestData.headers.Authorization = `Bearer ${config.integrations.brails.secretKey}`;
+      console.log(
+        'BRAIL SECRET KEY',
+        config.application.isProd ? config.integrations.brails.secretKey : config.integrations.brails.sandboxSecretKey
+      );
+      requestData.headers.Authorization = `Bearer ${config.application.isProd ? config.integrations.brails.secretKey : config.integrations.brails.sandboxSecretKey}`;
       console.log('REQUEST DATA HEADERS', requestData.headers);
       logger.info(`BRAIL ${requestData.method} REQUEST: ${requestData.url} ${JSON.stringify(requestData.data)}`);
       console.log(requestData);

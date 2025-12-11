@@ -19,7 +19,6 @@ export const listPayoutDestinations = async (req: Request, res: Response, next: 
   try {
     const workspaceId = res.locals.workspaceId;
     const provider = req.query.provider as string;
-    const { userId } = req.params;
     const data = await PayoutsController.listPayoutDestinations(workspaceId, provider, req.query.userId as string | undefined);
     return errResponse(res, data, 200);
   } catch (error) {
@@ -113,7 +112,6 @@ export const addBeneficiary = async (req: Request, res: Response, next: NextFunc
   try {
     const workspaceId = res.locals.workspaceId;
     const provider = req.query.provider as string;
-    const { userId } = req.params;
     const data = await PayoutsController.addBeneficiary(workspaceId, provider, req.body);
     return errResponse(res, data, 201);
   } catch (error) {

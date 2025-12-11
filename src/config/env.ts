@@ -61,8 +61,10 @@ export default {
       sandboxSecretKey: process.env.GRAPH_API_KEY_TEST || '==sandboxSecret'
     },
     brails: {
+      sandboxBaseUrl: process.env.BRAIL_SANDBOX_BASE_URL || 'https://sandboxapi.onbrails.com/api/v1/',
       baseUrl: process.env.BRAIL_BASE_URL || 'https://api.onbrails.com/api/v1/',
-      secretKey: process.env.BRAIL_SECRET_KEY || '==secret'
+      secretKey: process.env.BRAIL_SECRET_KEY || '==secret',
+      sandboxSecretKey: process.env.BRAIL_SANDBOX_SECRET_KEY || '==sandboxSecret'
     },
     bridge: {
       baseUrl: process.env.BRIDGE_BASE_URL || 'http://BRIDGE',

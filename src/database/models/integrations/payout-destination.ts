@@ -9,11 +9,11 @@ import {
 export interface IntegrationPayoutDestinationAttributes extends Document {
   _id: Types.ObjectId;
   workspaceId: Types.ObjectId;
-  integrationUserId: Types.ObjectId; // Reference to IntegrationUser model
+  integrationUserId?: Types.ObjectId; // Reference to IntegrationUser model
   provider: IntegrationProvider;
   providerDestinationId: string; // Destination/Beneficiary ID from the provider
   destinationType: IntegrationPayoutDestinationType;
-
+  sourceAccountId: Types.ObjectId;
   // Beneficiary information
   beneficiaryName?: string;
   beneficiaryEmail?: string;
@@ -93,7 +93,7 @@ const integrationPayoutDestinationSchema = new Schema<IntegrationPayoutDestinati
     integrationUserId: {
       type: Schema.Types.ObjectId,
       ref: 'IntegrationUser',
-      required: true,
+      // required: true,
       index: true
     },
     provider: {
@@ -111,6 +111,12 @@ const integrationPayoutDestinationSchema = new Schema<IntegrationPayoutDestinati
       required: true,
       index: true
     },
+    sourceAccountId: {
+      type: Schema.Types.ObjectId,
+      ref: 'IntegrationAccount',
+      index: true
+    },
+    // Beneficiary Information
     beneficiaryName: String,
     beneficiaryEmail: String,
     beneficiaryPhone: String,
@@ -199,7 +205,7 @@ const integrationPayoutDestinationSchema = new Schema<IntegrationPayoutDestinati
 );
 
 // Compound indexes for efficient queries
-integrationPayoutDestinationSchema.index({ workspaceId: 1, provider: 1, providerDestinationId: 1 }, { unique: true });
+integrationPayoutDestinationSchema.index({ workspaceId: 1, provider: 1, providerDestinationId: 1 });
 integrationPayoutDestinationSchema.index({ workspaceId: 1, destinationType: 1, status: 1 });
 integrationPayoutDestinationSchema.index({ userId: 1, provider: 1 });
 integrationPayoutDestinationSchema.index({ integrationUserId: 1, isActive: 1 });

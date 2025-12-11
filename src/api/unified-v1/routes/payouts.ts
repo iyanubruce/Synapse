@@ -9,27 +9,15 @@ const router = Router();
 router.use(verifyApiKey());
 
 // Payout Destinations
-router.post(
-  '/user/:userId/destinations',
-  validateRequest(payoutsValidation.createPayoutDestinationSchema),
-  payoutsHandler.createPayoutDestination
-);
-router.get(
-  '/user/:userId/destinations',
-  validateRequest(payoutsValidation.listPayoutDestinationsSchema),
-  payoutsHandler.listPayoutDestinations
-);
-router.get(
-  '/user/:userId/destinations/:destinationId',
-  validateRequest(payoutsValidation.fetchPayoutDestinationSchema),
-  payoutsHandler.fetchPayoutDestination
-);
+router.post('/user/:userId/destinations', payoutsHandler.createPayoutDestination);
+router.get('/destinations', payoutsHandler.listPayoutDestinations);
+router.get('/destinations/:destinationId', payoutsHandler.fetchPayoutDestination);
 
 // Payouts
-router.post('/user/:userId', validateRequest(payoutsValidation.createPayoutSchema), payoutsHandler.createPayout);
+router.post('/create', payoutsHandler.createPayout);
 router.get('/user/:userId', validateRequest(payoutsValidation.listPayoutsSchema), payoutsHandler.listPayouts);
 router.get('/user/:userId/:payoutId', validateRequest(payoutsValidation.fetchPayoutSchema), payoutsHandler.fetchPayout);
-router.post('/:payoutId/finalize', validateRequest(payoutsValidation.finalizePayoutSchema), payoutsHandler.finalizePayout);
+router.post('/:payoutId/finalize', payoutsHandler.finalizePayout);
 router.post(
   '/:payoutId/documents',
   validateRequest(payoutsValidation.attachPayoutDocumentSchema),
@@ -37,31 +25,15 @@ router.post(
 );
 
 // Beneficiaries
-router.post(
-  '/user/:userId/beneficiaries',
-  validateRequest(payoutsValidation.addBeneficiarySchema),
-  payoutsHandler.addBeneficiary
-);
-router.get(
-  '/user/:userId/beneficiaries',
-  validateRequest(payoutsValidation.listBeneficiariesSchema),
-  payoutsHandler.listBeneficiaries
-);
-router.get(
-  '/user/:userId/beneficiaries/:beneficiaryId',
-  validateRequest(payoutsValidation.getBeneficiarySchema),
-  payoutsHandler.getBeneficiary
-);
+router.post('/beneficiaries', payoutsHandler.addBeneficiary);
+router.get('/beneficiaries', payoutsHandler.listBeneficiaries);
+router.get('/beneficiaries/:beneficiaryId', payoutsHandler.getBeneficiary);
 
 // Supported Banks
-router.get('/banks/:countryCode', validateRequest(payoutsValidation.listSupportedBanksSchema), payoutsHandler.listSupportedBanks);
+router.get('/banks/:countryCode', payoutsHandler.listSupportedBanks);
 
 // Exchange Rates
-router.get('/exchange-rates', validateRequest(payoutsValidation.getAllExchangeRatesSchema), payoutsHandler.getAllExchangeRates);
-router.get(
-  '/exchange-rates/:currency',
-  validateRequest(payoutsValidation.getExchangeRateByCurrencySchema),
-  payoutsHandler.getExchangeRateByCurrency
-);
+router.get('/exchange-rates', payoutsHandler.getAllExchangeRates);
+router.get('/exchange-rates/:currency', payoutsHandler.getExchangeRateByCurrency);
 
 export default router;

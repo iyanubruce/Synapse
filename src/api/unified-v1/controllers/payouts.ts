@@ -95,17 +95,17 @@ export const acceptOfframpQuote = async (workspaceId: string, provider: string, 
 // Beneficiaries
 export const addBeneficiary = async (workspaceId: string, provider: string, data: UnifiedTypes.CreateBeneficiaryInput) => {
   const adapter = getProviderAdapter(provider);
-  return await adapter.addBeneficiary(data);
+  return await adapter.addBeneficiary(workspaceId, data);
 };
 
 export const getBeneficiary = async (workspaceId: string, provider: string, beneficiaryId: string) => {
   const adapter = getProviderAdapter(provider);
-  return await adapter.getBeneficiary(beneficiaryId);
+  return await adapter.getBeneficiary(workspaceId, beneficiaryId);
 };
 
 export const listBeneficiaries = async (workspaceId: string, provider: string) => {
   const adapter = getProviderAdapter(provider);
-  return await adapter.listBeneficiaries();
+  return await adapter.listBeneficiaries(workspaceId);
 };
 
 // Supported Banks

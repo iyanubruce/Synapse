@@ -26,6 +26,7 @@ export const listBankAccounts = async (
   userId?: string
 ) => {
   const adapter = getProviderAdapter(provider);
+  console.log('data in controller', data);
   return await adapter.listBankAccounts(workspaceId, data, userId);
 };
 

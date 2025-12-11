@@ -594,6 +594,7 @@ export interface ListBankAccountsRequestData {
   per_page?: number;
   from?: string;
   to?: string;
+  userId?: string;
   settlement_currency?: 'USD' | 'NGN';
   currency?: 'USD' | 'NGN' | 'GBP' | 'EUR';
   label?: string;
@@ -709,6 +710,8 @@ export interface CreateBankAccountInput {
     | 'hongKongGlobalNetwork'
     | 'chinaGlobalNetwork';
 
+  whitelistEnabled?: boolean;
+  autosweepEnabled?: boolean;
   // Account holder information (optional for some providers)
   accountHolder?: {
     type: 'individual' | 'business';
@@ -1236,14 +1239,7 @@ export interface CreateCardInput {
   amount?: number; // Brails: card creation amount
 
   // Security settings (Graph specific)
-  secure_settings?: {
-    atm_withdrawal_enabled?: boolean;
-    online_payment_enabled?: boolean;
-    contactless_payment_enabled?: boolean;
-    daily_withdrawal_limit?: number;
-    daily_payment_limit?: number;
-    [key: string]: any;
-  };
+  secure_settings?: { mobile?: string; pin?: string };
 
   // Common fields
   currency?: string;
@@ -1646,17 +1642,8 @@ export interface WithdrawFromCardInput {
 
 export interface UpdateCardSecureSettingsInput {
   // Security settings for card transactions
-  atmWithdrawal?: boolean;
-  onlinePayment?: boolean;
-  contactless?: boolean;
-  posPayment?: boolean;
-  foreignTransaction?: boolean;
-
-  // Additional security options
-  pinEnabled?: boolean;
-
-  // Metadata
-  metadata?: Record<string, any>;
+  mobile?: string;
+  pin?: string;
 }
 
 export interface RegisterVirtualCardUserInput {
@@ -1666,13 +1653,15 @@ export interface RegisterVirtualCardUserInput {
   lastName: string;
   phoneNumber: string;
   dateOfBirth?: string; // Optional, required only for Ghanaian customers
-
+  country: string;
+  houseNumber: string;
+  idImage: string;
   // Identity verification
   idNumber: string;
   idType: string;
   bvn: string; // Bank Verification Number
   userPhoto: string; // URL or base64 encoded image
-
+  cardBrand: string;
   // Address information
   line1: string;
   houseName: string;
@@ -1957,7 +1946,7 @@ export interface ListTransactionsRequestData {
   status?: string;
   transactionType?: 'credit' | 'debit';
   currency?: string;
-
+  method?: string;
   // Date range
   from?: string;
   to?: string;
@@ -2298,6 +2287,7 @@ export interface UnifiedPayoutDestination {
   routingType?: string;
   swiftCode?: string;
   iban?: string;
+  network?: string;
 
   // Wire details
   wireType?: string;
@@ -2334,7 +2324,7 @@ export interface CreatePayoutInput {
   // Destination
   destinationId: string;
   beneficiaryId?: string; // Brails
-
+  customerEmail?: string; // Brails
   // Amount
   amount: number;
   sourceCurrency?: string;
@@ -2590,6 +2580,7 @@ export interface CreateBeneficiaryInput {
   name: string;
   email?: string;
   phoneNumber?: string;
+  callbackUrl?: string;
   country: string;
   currency: string;
   bankCode: string;
@@ -2598,8 +2589,10 @@ export interface CreateBeneficiaryInput {
 }
 
 export interface UnifiedSupportedBank {
-  code: string;
+  id?: string;
+  code?: string;
   name: string;
+  nipBankCode?: string;
   country?: string;
   currency?: string;
 }

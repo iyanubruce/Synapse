@@ -16,7 +16,9 @@ import {
   IntegrationCardStatus,
   IntegrationUserType,
   IntegrationTransactionCategory,
-  IntegrationTransactionType
+  IntegrationTransactionType,
+  IntegrationTransactionStatus,
+  IntegrationTransactionMethod
 } from '../../constants/integrations';
 import * as HifiBridgeInterfaces from '../../interfaces/hifi-bridge';
 import * as GraphInterfaces from '../../interfaces/graph';
@@ -31,10 +33,11 @@ import * as IntegrationAccountRepo from '../../database/repositories/integration
 import * as IntegrationTransactionRepo from '../../database/repositories/integrations/transaction';
 import * as IntegrationCardRepo from '../../database/repositories/integrations/card';
 import * as IntegrationPayoutDestinationRepo from '../../database/repositories/integrations/payout-destination';
-
-import { BadRequestError, NotImplementedError, NotSupportedError } from '../../errors';
+import * as IntegrationBeneficiaryRepo from '../../database/repositories/integrations/beneficial-owner';
+import { BadGatewayError, BadRequestError, NotImplementedError, NotSupportedError, ResourceNotFoundError } from '../../errors';
 import { IProviderAdapter } from './IProviderAdapter';
 import workspace from 'src/api/v1/routes/workspace';
+import { IntegrationTransactionAttributes } from 'src/database/models/integrations/transaction';
 
 export class BrailsAdapter implements IProviderAdapter {
   private brails: BrailIntegration;
@@ -76,19 +79,19 @@ export class BrailsAdapter implements IProviderAdapter {
   }
 
   async listUsers(workspaceId: string, filters?: any): Promise<UnifiedTypes.UnifiedUser[]> {
+    const { limit, skip, sort, ...rest } = filters || {};
     const users = await IntegrationUserRepo.getAllIntegrationUsers(
       {
-        workspaceId,
+        workspaceId: workspaceId,
         provider: IntegrationProvider.Brails,
-        ...filters
+        ...rest
       },
       {
-        limit: filters?.limit || 100,
-        skip: filters?.skip || 0,
-        sort: filters?.sort || { createdAt: -1 }
+        limit: limit || 100,
+        skip: skip || 0,
+        sort: sort || { createdAt: -1 }
       }
     );
-
     return users.map((user) => DatabaseMappers.mapDatabaseUserToUnified(user));
   }
 
@@ -410,11 +413,11 @@ export class BrailsAdapter implements IProviderAdapter {
     }
     const requestData = BrailMappers.mapToBrailCard(data);
     const response = await this.brails.BrailRequests.createCard(requestData);
-
+    console.log('Brails Create Card Response:', response);
     // Fetch full card details after creation
-    const cardDetails = await this.brails.BrailRequests.fetchCard(response.data.id);
+    // const cardDetails = await this.brails.BrailRequests.fetchCard(response.data.id);
 
-    const databaseCardData = BrailMappers.mapBrailToDatabaseCard(cardDetails.data, existingUser.workspaceId, existingUser._id);
+    const databaseCardData = BrailMappers.mapBrailToDatabaseCard(response, existingUser.workspaceId, existingUser._id);
     const createdCard = await IntegrationCardRepo.createIntegrationCard(databaseCardData);
     return DatabaseMappers.mapDatabaseCardToUnified(createdCard);
   }
@@ -426,8 +429,9 @@ export class BrailsAdapter implements IProviderAdapter {
       existingCard.provider !== IntegrationProvider.Brails ||
       existingCard.workspaceId.toString() !== workspaceId
     ) {
-      throw new Error(`Card ${cardId} not found`);
+      throw new ResourceNotFoundError(`Card ${cardId} not found`);
     }
+
     return DatabaseMappers.mapDatabaseCardToUnified(existingCard);
   }
 
@@ -439,7 +443,6 @@ export class BrailsAdapter implements IProviderAdapter {
       skip: filters?.page ? (filters.page - 1) * (filters.per_page || 100) : 0,
       sort: { createdAt: -1 }
     });
-
     return cards.map((card) => DatabaseMappers.mapDatabaseCardToUnified(card));
   }
 
@@ -450,7 +453,7 @@ export class BrailsAdapter implements IProviderAdapter {
       existingCard.workspaceId.toString() !== workspaceId ||
       existingCard.provider !== IntegrationProvider.Brails
     ) {
-      throw new Error(`Card ${data.cardId} not found`);
+      throw new BadRequestError(`Card ${data.cardId} not found`);
     }
 
     const session = await mongoose.startSession();
@@ -459,7 +462,7 @@ export class BrailsAdapter implements IProviderAdapter {
       const requestData = BrailMappers.mapToBrailFundCard(data, existingCard.providerCardId);
 
       const response = await this.brails.BrailRequests.topUpCard(requestData);
-
+      const cardData = await this.brails.BrailRequests.fetchCard(existingCard.providerCardId);
       const existingTxn = await IntegrationTransactionRepo.getIntegrationTransactionByProvider(
         existingCard.workspaceId,
         IntegrationProvider.Brails,
@@ -467,7 +470,7 @@ export class BrailsAdapter implements IProviderAdapter {
         session
       );
 
-      const cardUpdatePayload = BrailMappers.mapBrailFundResponseToCardUpdate(response.data, existingCard);
+      const cardUpdatePayload = BrailMappers.mapBrailFundResponseToCardUpdate(cardData.data, existingCard);
 
       if (cardUpdatePayload.balance) {
         // Ensure balance fields are valid numbers
@@ -499,7 +502,7 @@ export class BrailsAdapter implements IProviderAdapter {
         // Last resort: return updated card mapped to unified card
         const finalCard = await IntegrationCardRepo.getIntegrationCardById(existingCard._id);
         if (!finalCard) {
-          throw new Error('Failed to retrieve updated card after top-up');
+          throw new ResourceNotFoundError('Failed to retrieve updated card after top-up');
         }
         return DatabaseMappers.mapDatabaseCardToUnified(finalCard) as any;
       }
@@ -532,7 +535,7 @@ export class BrailsAdapter implements IProviderAdapter {
     session.startTransaction();
     try {
       const response = await this.brails.BrailRequests.withdrawFromCard(requestData);
-
+      const cardData = await this.brails.BrailRequests.fetchCard(existingCard.providerCardId);
       const existingTxn = await IntegrationTransactionRepo.getIntegrationTransactionByProvider(
         existingCard.workspaceId,
         IntegrationProvider.Brails,
@@ -540,7 +543,7 @@ export class BrailsAdapter implements IProviderAdapter {
         session
       );
 
-      const cardUpdatePayload = BrailMappers.mapBrailWithdrawResponseToCardUpdate(response.data, existingCard);
+      const cardUpdatePayload = BrailMappers.mapBrailFundResponseToCardUpdate(cardData.data, existingCard);
 
       if (cardUpdatePayload.balance) {
         // Ensure balance fields are valid numbers
@@ -585,26 +588,50 @@ export class BrailsAdapter implements IProviderAdapter {
     }
   }
 
-  async freezeCard(cardId: string): Promise<UnifiedTypes.UnifiedCard> {
+  async freezeCard(workspaceId: string, cardId: string): Promise<UnifiedTypes.UnifiedCard> {
+    console.log('Freezing card with ID:', cardId);
     const existingCard = await IntegrationCardRepo.getIntegrationCardById(new Types.ObjectId(cardId));
-    if (!existingCard || existingCard.provider !== IntegrationProvider.Brails) {
-      throw new Error(`Card ${cardId} not found`);
+    if (
+      !existingCard ||
+      existingCard.provider !== IntegrationProvider.Brails ||
+      existingCard.workspaceId.toString() !== workspaceId
+    ) {
+      throw new ResourceNotFoundError(`Card ${cardId} not found`);
     }
 
     const response = await this.brails.BrailRequests.freezeCard({ cardId: existingCard.providerCardId });
-
+    console.log('Brails Freeze Card Response:', response);
     const updatedCard = await IntegrationCardRepo.updateIntegrationCard(existingCard._id, {
-      status: response.data.status as IntegrationCardStatus
+      status: IntegrationCardStatus.Frozen
     });
 
     if (!updatedCard) {
-      throw new Error(`Failed to update card ${cardId}`);
+      throw new BadGatewayError(`Failed to update card ${cardId}`);
     }
 
     return DatabaseMappers.mapDatabaseCardToUnified(updatedCard);
   }
-  async unfreezeCard(cardId: string): Promise<UnifiedTypes.UnifiedCard> {
-    return { id: cardId, status: 'active' } as UnifiedTypes.UnifiedCard;
+  async unfreezeCard(workspaceId: string, cardId: string): Promise<UnifiedTypes.UnifiedCard> {
+    const existingCard = await IntegrationCardRepo.getIntegrationCardById(new Types.ObjectId(cardId));
+    if (
+      !existingCard ||
+      existingCard.provider !== IntegrationProvider.Brails ||
+      existingCard.workspaceId.toString() !== workspaceId
+    ) {
+      throw new ResourceNotFoundError(`Card ${cardId} not found`);
+    }
+
+    const response = await this.brails.BrailRequests.unfreezeCard({ cardId: existingCard.providerCardId });
+    console.log('Brails Freeze Card Response:', response);
+    const updatedCard = await IntegrationCardRepo.updateIntegrationCard(existingCard._id, {
+      status: IntegrationCardStatus.Active
+    });
+
+    if (!updatedCard) {
+      throw new BadGatewayError(`Failed to update card ${cardId}`);
+    }
+
+    return DatabaseMappers.mapDatabaseCardToUnified(updatedCard);
   }
   async updateSecureSettings(
     workspaceId: string,
@@ -621,12 +648,12 @@ export class BrailsAdapter implements IProviderAdapter {
       existingCard.workspaceId.toString() !== workspaceId ||
       existingCard.provider !== IntegrationProvider.Brails
     ) {
-      throw new Error(`Card ${cardId} not found`);
+      throw new ResourceNotFoundError(`Card ${cardId} not found`);
     }
 
     await this.brails.BrailRequests.terminateCard({ cardId: existingCard.providerCardId });
 
-    await IntegrationCardRepo.deleteIntegrationCard(cardId);
+    await IntegrationCardRepo.deleteIntegrationCard(existingCard._id);
   }
   async listCardUsers(workspaceId: string): Promise<UnifiedTypes.UnifiedCardUser[]> {
     const cardUsers = await IntegrationUserRepo.getAllIntegrationUsers(
@@ -680,17 +707,22 @@ export class BrailsAdapter implements IProviderAdapter {
       phoneNumber: data.phoneNumber,
       city: data.city,
       state: data.state,
+      country: data.country,
       zipCode: data.zipCode,
       line1: data.line1,
-      houseName: data.houseName,
+      houseNumber: data.houseNumber,
+      ...(data.houseName ? { houseName: data.houseName } : {}),
+      idImage: data.idImage,
       bvn: data.bvn,
       userPhoto: data.userPhoto,
-      dateOfBirth: data.dateOfBirth
+      dateOfBirth: data.dateOfBirth,
+      cardBrand: data.cardBrand
     };
 
+    console.log('Brails Data:', brailsData);
     // Call Brails API
     const response = await this.brails.BrailRequests.registerVirtualCardUser(brailsData);
-
+    console.log('Brails Response:', response);
     if (!response.status) {
       throw new Error(`Failed to register virtual card user: ${response.message}`);
     }
@@ -699,7 +731,7 @@ export class BrailsAdapter implements IProviderAdapter {
     const cardUserData: Partial<IntegrationUserAttributes> = {
       workspaceId: new Types.ObjectId(workspaceId),
       provider: IntegrationProvider.Brails,
-      providerUserId: `${data.customerEmail}_${Date.now()}`,
+      providerUserId: response.data.customerId,
       userType: IntegrationUserType.CardUser,
       email: data.customerEmail,
       firstName: data.firstName,
@@ -715,15 +747,10 @@ export class BrailsAdapter implements IProviderAdapter {
         zipCode: data.zipCode,
         country: ''
       },
-      isActive: true,
+      isActive: response.data.kycPassed,
       isDeleted: false,
       raw: {
-        ...response,
-        idNumber: data.idNumber,
-        idType: data.idType,
-        bvn: data.bvn,
-        userPhoto: data.userPhoto,
-        houseName: data.houseName
+        ...response.data
       }
     };
 
@@ -842,30 +869,41 @@ export class BrailsAdapter implements IProviderAdapter {
     const workspaceObjectId = new Types.ObjectId(workspaceId);
 
     // Build database filter
-    const dbFilter: any = {
+    const dbFilter: Partial<IntegrationTransactionAttributes> = {
       workspaceId: workspaceObjectId,
       provider: IntegrationProvider.Brails
     };
 
     // Apply transaction category filter
     if (filters?.transactionCategory && filters.transactionCategory !== 'all') {
-      dbFilter.category = filters.transactionCategory;
+      dbFilter.transactionCategory = filters.transactionCategory as IntegrationTransactionCategory;
     }
 
     // Apply additional filters
-    if (filters?.status) dbFilter.status = filters.status;
+    if (filters?.status) dbFilter.status = filters.status as IntegrationTransactionStatus;
     if (filters?.currency) dbFilter.currency = filters.currency;
-    if (filters?.transactionType) dbFilter.type = filters.transactionType;
-    if (filters?.cardId) dbFilter['cardDetails.cardId'] = filters.cardId;
+    if (filters?.transactionType) dbFilter.transactionType = filters.transactionType as IntegrationTransactionType;
+    if (filters?.cardId) {
+      (dbFilter as any)['providerData.cardId'] = filters.cardId;
+    }
 
-    // Apply date filters
+    const createdAtFilter: any = {};
+
     if (filters?.createdAfter || filters?.from) {
-      dbFilter.createdAt = { ...dbFilter.createdAt, $gte: new Date(filters.createdAfter || filters.from!) };
-    }
-    if (filters?.createdBefore || filters?.to) {
-      dbFilter.createdAt = { ...dbFilter.createdAt, $lte: new Date(filters.createdBefore || filters.to!) };
+      createdAtFilter.$gte = new Date(filters.createdAfter ?? filters.from!);
     }
 
+    if (filters?.createdBefore || filters?.to) {
+      createdAtFilter.$lte = new Date(filters.createdBefore ?? filters.to!);
+    }
+
+    if (Object.keys(createdAtFilter).length > 0) {
+      dbFilter.createdAt = createdAtFilter;
+    }
+    if (filters?.method) {
+      dbFilter.transactionMethod = filters.method as IntegrationTransactionMethod;
+    }
+    console.log('DB Filter for Transactions:', dbFilter);
     // Fetch from database
     const dbTransactions = await IntegrationTransactionRepo.getAllIntegrationTransactions(dbFilter, {
       limit: filters?.limit || filters?.perPage || 100,
@@ -880,14 +918,14 @@ export class BrailsAdapter implements IProviderAdapter {
     const workspaceObjectId = new Types.ObjectId(workspaceId);
 
     // Fetch directly from database
-    const dbTransaction = await IntegrationTransactionRepo.getIntegrationTransactionByProvider(
-      workspaceObjectId,
-      IntegrationProvider.Brails,
-      transactionId
-    );
+    const dbTransaction = await IntegrationTransactionRepo.getIntegrationTransactionById(transactionId);
 
-    if (!dbTransaction) {
-      throw new Error(`Transaction ${transactionId} not found`);
+    if (
+      !dbTransaction ||
+      dbTransaction.workspaceId.toString() !== workspaceId ||
+      dbTransaction.provider !== IntegrationProvider.Brails
+    ) {
+      throw new ResourceNotFoundError(`Transaction ${transactionId} not found`);
     }
 
     return BrailMappers.mapDatabaseTransactionToUnified(dbTransaction);
@@ -1012,25 +1050,50 @@ export class BrailsAdapter implements IProviderAdapter {
 
   // ==================== PAYOUT METHODS ====================
 
-  async addBeneficiary(data: UnifiedTypes.CreateBeneficiaryInput): Promise<UnifiedTypes.UnifiedBeneficiary> {
+  async addBeneficiary(workspaceId: string, data: UnifiedTypes.CreateBeneficiaryInput): Promise<UnifiedTypes.UnifiedBeneficiary> {
     const brailsData = BrailMappers.mapToBrailBeneficiary(data);
     const response = await this.brails.BrailRequests.addBeneficiary(brailsData);
-    return BrailMappers.mapBrailBeneficiaryToUnified(response.data);
+    const databaseData = BrailMappers.mapBrailBeneficiaryToDatabase(response, new Types.ObjectId(workspaceId));
+    const databaseBeneficiary = await IntegrationPayoutDestinationRepo.createIntegrationPayoutDestination(databaseData);
+    return DatabaseMappers.mapDatabaseBeneficiaryToUnified(databaseBeneficiary);
   }
 
-  async getBeneficiary(beneficiaryId: string): Promise<UnifiedTypes.UnifiedBeneficiary> {
-    const response = await this.brails.BrailRequests.getBeneficiary(beneficiaryId);
-    return BrailMappers.mapBrailBeneficiaryToUnified(response.data);
+  async getBeneficiary(workspaceId: string, beneficiaryId: string): Promise<UnifiedTypes.UnifiedBeneficiary> {
+    const existingBeneficiary = await IntegrationPayoutDestinationRepo.getIntegrationPayoutDestinationById(
+      new Types.ObjectId(beneficiaryId)
+    );
+    if (
+      !existingBeneficiary ||
+      existingBeneficiary.provider !== IntegrationProvider.Brails ||
+      existingBeneficiary.workspaceId.toString() !== workspaceId
+    ) {
+      throw new ResourceNotFoundError(`Beneficiary ${beneficiaryId} not found`);
+    }
+    return DatabaseMappers.mapDatabaseBeneficiaryToUnified(existingBeneficiary);
   }
 
-  async listBeneficiaries(): Promise<UnifiedTypes.UnifiedBeneficiary[]> {
-    const response = await this.brails.BrailRequests.listBeneficiary();
-    const beneficiaries = response.data || [];
-    return Array.isArray(beneficiaries) ? beneficiaries.map(BrailMappers.mapBrailBeneficiaryToUnified) : [];
+  async listBeneficiaries(workspaceId: string): Promise<UnifiedTypes.UnifiedBeneficiary[]> {
+    const beneficiaries = await IntegrationPayoutDestinationRepo.getAllIntegrationPayoutDestinations(
+      {
+        workspaceId: new Types.ObjectId(workspaceId),
+        provider: IntegrationProvider.Brails
+      },
+      {
+        limit: 100,
+        skip: 0,
+        sort: { createdAt: -1 }
+      }
+    );
+
+    return beneficiaries.map((beneficiary) => DatabaseMappers.mapDatabaseBeneficiaryToUnified(beneficiary));
   }
 
   async listSupportedBanks(country: string, currency: string): Promise<UnifiedTypes.UnifiedSupportedBank[]> {
     const response = await this.brails.BrailRequests.listSupportedBanks(country, currency);
+    console.log('Brails supported banks response:', response);
+    if (!response.data || !Array.isArray(response.data)) {
+      return [];
+    }
     return response.data.map(BrailMappers.mapBrailSupportedBankToUnified);
   }
 
@@ -1039,19 +1102,31 @@ export class BrailsAdapter implements IProviderAdapter {
     integrationUserId: string,
     data: UnifiedTypes.CreatePayoutInput
   ): Promise<UnifiedTypes.UnifiedPayout> {
+    if (!data.beneficiaryId) {
+      throw new BadRequestError('beneficiaryId is required for Brails payouts');
+    }
+    const existingDestination = await IntegrationPayoutDestinationRepo.getIntegrationPayoutDestinationById(data.beneficiaryId);
+    if (
+      !existingDestination ||
+      existingDestination.workspaceId.toString() !== workspaceId ||
+      existingDestination.provider !== IntegrationProvider.Brails
+    ) {
+      throw new ResourceNotFoundError(`Beneficiary ${data.beneficiaryId} not found`);
+    }
+    console.log('Using beneficiary for payout:', existingDestination);
+    data.beneficiaryId = existingDestination.providerDestinationId;
     const brailsData = BrailMappers.mapToBrailPayout(data);
     const response = await this.brails.BrailRequests.initiatePayout(brailsData);
     const unifiedResponse = BrailMappers.mapBrailInitiatePayoutToUnified(response);
 
     // Save to database
-    if (integrationUserId) {
-      const databaseData = BrailMappers.mapBrailPayoutToDatabaseTransaction(
-        response,
-        new Types.ObjectId(workspaceId),
-        new Types.ObjectId(integrationUserId)
-      );
-      await IntegrationTransactionRepo.createIntegrationTransaction(databaseData as any);
-    }
+    const databaseData = BrailMappers.mapBrailPayoutToDatabaseTransaction(
+      response,
+      new Types.ObjectId(workspaceId)
+      // new Types.ObjectId(integrationUserId)
+    );
+    const databaseResponse = await IntegrationTransactionRepo.createIntegrationTransaction(databaseData);
+    console.log('Created payout transaction in database:', databaseResponse);
 
     return unifiedResponse;
   }
@@ -1128,6 +1203,7 @@ export class BrailsAdapter implements IProviderAdapter {
     toCurrency: string
   ): Promise<UnifiedTypes.UnifiedOfframpRate> {
     const response = await this.brails.BrailRequests.getExchangeRateByCurrency(fromCurrency);
+    console.log('Brails exchange rate response:', response);
     return BrailMappers.mapBrailExchangeRateToUnified(fromCurrency, response.data);
   }
 

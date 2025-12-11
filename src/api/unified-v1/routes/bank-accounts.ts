@@ -9,14 +9,10 @@ const router = Router();
 router.use(verifyApiKey());
 
 // Bank account routes
-router.get('/', validateRequest(bankAccountsValidation.listBankAccountsSchema), bankAccountsHandler.listBankAccounts);
-router.get('/:accountId', validateRequest(bankAccountsValidation.getBankAccountSchema), bankAccountsHandler.getBankAccount);
+router.get('/', bankAccountsHandler.listBankAccounts);
+router.get('/:accountId', bankAccountsHandler.getBankAccount);
 router.post('/user/:userId', bankAccountsHandler.createBankAccount);
-router.patch(
-  '/:accountId',
-  validateRequest(bankAccountsValidation.updateBankAccountSchema),
-  bankAccountsHandler.updateBankAccount
-);
+router.patch('/:accountId', bankAccountsHandler.updateBankAccount);
 router.delete(
   '/:accountId',
   validateRequest(bankAccountsValidation.deleteBankAccountSchema),
@@ -24,11 +20,7 @@ router.delete(
 );
 
 // Whitelist routes
-router.post(
-  '/:accountId/whitelist',
-  validateRequest(bankAccountsValidation.addWhitelistAccountSchema),
-  bankAccountsHandler.addWhitelistAccount
-);
+router.post('/:accountId/whitelist', bankAccountsHandler.addWhitelistAccount);
 router.get(
   '/:accountId/whitelist',
   validateRequest(bankAccountsValidation.getBankAccountSchema),

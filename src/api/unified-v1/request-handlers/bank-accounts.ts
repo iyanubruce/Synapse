@@ -1,13 +1,16 @@
 import { Request, Response, NextFunction } from 'express';
 import * as BankAccountsController from '../controllers/bank-accounts';
 import { errResponse } from '../../../utils/response';
+import { BadRequestError } from '../../../errors';
 
 export const listBankAccounts = async (req: Request, res: Response, next: NextFunction) => {
   try {
     const workspaceId = res.locals.workspaceId;
-    const provider = req.query.provider as string;
-    const { userId } = req.query;
-    const data = await BankAccountsController.listBankAccounts(workspaceId, provider, req.query, userId as string);
+    const { provider, userId, ...filter } = req.query;
+    if (!provider) {
+      throw new BadRequestError('Provider is required');
+    }
+    const data = await BankAccountsController.listBankAccounts(workspaceId, provider?.toString(), filter, userId?.toString());
     return errResponse(res, data, 200);
   } catch (error) {
     next(error);

@@ -64,6 +64,7 @@ export const freezeCard = async (req: Request, res: Response, next: NextFunction
     const workspaceId = res.locals.workspaceId;
     const provider = req.query.provider as string;
     const { cardId } = req.params;
+    console.log('Freezing card with ID:', cardId);
     const data = await CardsController.freezeCard(workspaceId, provider, cardId);
     return errResponse(res, data, 200);
   } catch (error) {

@@ -280,15 +280,15 @@ export interface IProviderAdapter {
   acceptOfframpQuote(workspaceId: string, transferId: string): Promise<UnifiedTypes.UnifiedPayout>;
 
   // Beneficiaries
-  addBeneficiary(data: any): Promise<UnifiedTypes.UnifiedBeneficiary>;
-  getBeneficiary(beneficiaryId: string): Promise<UnifiedTypes.UnifiedBeneficiary>;
-  listBeneficiaries(): Promise<UnifiedTypes.UnifiedBeneficiary[]>;
+  addBeneficiary(workspaceId: string, data: any): Promise<UnifiedTypes.UnifiedBeneficiary>;
+  getBeneficiary(workspaceId: string, beneficiaryId: string): Promise<UnifiedTypes.UnifiedBeneficiary>;
+  listBeneficiaries(workspaceId: string): Promise<UnifiedTypes.UnifiedBeneficiary[]>;
 
   // Supported Banks
   listSupportedBanks(country: string, currency: string): Promise<UnifiedTypes.UnifiedSupportedBank[]>;
 
   // ==================== EXCHANGE RATES ====================
-  getAllExchangeRates(workspaceId: string): Promise<UnifiedTypes.UnifiedExchangeRates>;
+  getAllExchangeRates(workspaceId: string): Promise<any>;
   getExchangeRateByCurrency(
     workspaceId: string,
     fromCurrency: string,

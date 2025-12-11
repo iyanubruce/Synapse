@@ -174,6 +174,7 @@ export interface AddBeneficiaryRequestData {
   reference: string;
   country: string;
   callbackUrl: string;
+  currency: string;
   destination: {
     [key: string]: any;
   };
@@ -206,7 +207,9 @@ export interface Beneficiary {
   currency: string;
   destination: {
     type: string;
-    network: string;
+    network?: string;
+    bankCode?: string;
+    bankName?: string;
     accountName: string;
     accountNumber: string;
   };
@@ -550,19 +553,46 @@ export interface RegisterVirtualCardUserRequestData {
   firstName: string;
   lastName: string;
   phoneNumber: string;
+  country?: string;
+  houseNumber?: string;
+  idImage?: string;
   city: string;
   state: string;
   zipCode: string;
   line1: string;
-  houseName: string;
+  houseName?: string;
   bvn: string;
   userPhoto: string;
   dateOfBirth?: string; // Optional, required only for Ghanaian customers
+  cardBrand: string;
 }
 
 export interface RegisterVirtualCardUserResponseData {
   status: boolean;
   message: string;
+  data: {
+    id: string;
+    createdAt: string;
+    updatedAt: string;
+    customerEmail: string;
+    firstName: string;
+    idNumber: string;
+    idType: string;
+    lastName: string;
+    phoneNumber: string;
+    userPhoto: string;
+    customerId: string;
+    line1: string;
+    city: string;
+    state: string;
+    zipCode: string;
+    country: string;
+    houseNumber: string;
+    dateOfBirth: string;
+    idImage: string;
+    cardBrand: string;
+    kycPassed: boolean;
+  };
 }
 
 export interface CreateCardData {

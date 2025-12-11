@@ -38,9 +38,11 @@ import {
   IntegrationTransactionMethod
 } from '../../constants/integrations';
 import * as IntegrationExchangeRateRepo from '../../database/repositories/integrations/exchange-rate';
-import { BadRequestError, NotImplementedError, NotSupportedError } from '../../errors';
+import { BadRequestError, NotImplementedError, NotSupportedError, ResourceNotFoundError } from '../../errors';
 import { IProviderAdapter } from './IProviderAdapter';
 import workspace from 'src/api/v1/routes/workspace';
+import { da } from 'zod/v4/locales';
+import { create } from 'domain';
 
 export class GraphAdapter implements IProviderAdapter {
   private graph: GraphIntegration;
@@ -106,7 +108,7 @@ export class GraphAdapter implements IProviderAdapter {
       }
 
       await session.commitTransaction();
-      return GraphMappers.mapGraphBusinessToUnifiedResponse(response);
+      return GraphMappers.mapGraphBusinessToUnifiedResponse(response, createdUser._id.toString());
     } catch (error) {
       await session.abortTransaction();
       console.log(error);
@@ -149,9 +151,13 @@ export class GraphAdapter implements IProviderAdapter {
     userId: string,
     data: Partial<UnifiedTypes.UnifiedUser>
   ): Promise<UnifiedTypes.UnifiedUser> {
-    const existingUser = await IntegrationUserRepo.getIntegrationUserByProvider(workspaceId, IntegrationProvider.Graph, userId);
+    const existingUser = await IntegrationUserRepo.getIntegrationUserById(new Types.ObjectId(userId));
 
-    if (!existingUser) {
+    if (
+      !existingUser ||
+      existingUser.workspaceId.toString() !== workspaceId ||
+      existingUser.provider !== IntegrationProvider.Graph
+    ) {
       throw new BadRequestError(`User ${userId} not found`);
     }
 
@@ -161,7 +167,7 @@ export class GraphAdapter implements IProviderAdapter {
 
     const updateData = GraphMappers.mapToGraphUserUpdate(data);
     console.log('UPDATE DATA:', updateData);
-    const response = await this.graph.GraphRequests.updatePerson(userId, updateData, 'live');
+    const response = await this.graph.GraphRequests.updatePerson(existingUser.providerUserId, updateData, 'live');
     const unifiedResponse = GraphMappers.mapGraphUpdateIndividualToUnifiedResponse(response);
 
     const updatePayload = DatabaseMappers.parseUpdatePayload(data, unifiedResponse, existingUser);
@@ -354,6 +360,8 @@ export class GraphAdapter implements IProviderAdapter {
     if (!existingUser || existingUser?.workspaceId.toString() !== workspaceId) {
       throw new BadRequestError(`User ${entityId} not found`);
     }
+    data.entityId = existingUser.providerUserId;
+    console.log('DATA TO CREATE DOCUMENT:', data);
     const requestData = GraphMappers.mapToGraphDocument(data);
     const response = await this.graph.GraphRequests.createDocument(requestData);
 
@@ -493,25 +501,31 @@ export class GraphAdapter implements IProviderAdapter {
       }
     }
 
-    const filter = DatabaseMappers.buildBankAccountFilter(workspaceId, IntegrationProvider.Graph, data, userId);
+    console.log('data in adapter', data);
 
+    const filter = DatabaseMappers.buildBankAccountFilter(workspaceId, IntegrationProvider.Graph, data, userId);
+    console.log('filter', filter);
     const accounts = await IntegrationAccountRepo.getAllIntegrationAccounts(filter, {
       limit: data.per_page || 100,
       skip: data.page ? (data.page - 1) * (data.per_page || 100) : 0,
       sort: { createdAt: -1 }
     });
-
+    // const graphAccounts = await this.graph.GraphRequests.listBankAccounts();
+    // console.log('graphAccounts', graphAccounts);
+    console.log('accounts', accounts);
     return accounts.map((account) => DatabaseMappers.mapDatabaseAccountToUnified(account));
   }
 
   async getBankAccount(workspaceId: string, accountId: string): Promise<UnifiedTypes.UnifiedBankAccount> {
+    console.log('Getting bank account:', accountId);
     const existingAccount = await IntegrationAccountRepo.getIntegrationAccountById(new Types.ObjectId(accountId));
+
     if (
       !existingAccount ||
       existingAccount.provider !== IntegrationProvider.Graph ||
-      existingAccount.workspaceId !== new Types.ObjectId(workspaceId)
+      existingAccount.workspaceId.toString() !== workspaceId
     ) {
-      throw new Error(`Account ${accountId} not found`);
+      throw new ResourceNotFoundError(`Account ${accountId} not found`);
     }
     return DatabaseMappers.mapDatabaseAccountToUnified(existingAccount);
   }
@@ -585,10 +599,10 @@ export class GraphAdapter implements IProviderAdapter {
       existingAccount.workspaceId.toString() !== workspaceId ||
       existingAccount.provider !== IntegrationProvider.Graph
     ) {
-      throw new Error(`Account ${accountId} not found`);
+      throw new ResourceNotFoundError(`Account ${accountId} not found`);
     }
-    if (!data.accountName || !data.bankId) {
-      throw new Error('accountName and bankId are required to add a whitelist account');
+    if (!data.accountNumber || !data.bankId) {
+      throw new BadRequestError('accountNumber and bankId are required to add a whitelist account');
     }
     const accountDetails = await this.graph.GraphRequests.addWhitelistAccount(existingAccount.providerAccountId, {
       account_number: data.accountNumber,
@@ -746,11 +760,16 @@ export class GraphAdapter implements IProviderAdapter {
   async createCard(workspaceId: string, userId: string, data: UnifiedTypes.CreateCardInput): Promise<UnifiedTypes.UnifiedCard> {
     const existingUser = await IntegrationUserRepo.getIntegrationUserById(new Types.ObjectId(userId));
     if (!existingUser || existingUser.workspaceId.toString() !== workspaceId) {
-      throw new Error(`User ${userId} not found`);
+      throw new ResourceNotFoundError(`User ${userId} not found`);
+    }
+    if (existingUser.userType === 'individual') {
+      data.person_id = existingUser.providerUserId;
+    } else {
+      data.business_id = existingUser.providerUserId;
     }
     const requestData = GraphMappers.mapToGraphCard(data);
     const response = await this.graph.GraphRequests.createCard(requestData);
-
+    console.log('Graph create card response:', response);
     const databaseCardData = GraphMappers.mapGraphToDatabaseCard(response.data, existingUser.workspaceId, existingUser._id);
     const createdCard = await IntegrationCardRepo.createIntegrationCard(databaseCardData);
     return DatabaseMappers.mapDatabaseCardToUnified(createdCard);
@@ -763,7 +782,7 @@ export class GraphAdapter implements IProviderAdapter {
       existingCard.provider !== IntegrationProvider.Graph ||
       existingCard.workspaceId.toString() !== workspaceId
     ) {
-      throw new Error(`Card ${cardId} not found`);
+      throw new ResourceNotFoundError(`Card ${cardId} not found`);
     }
     return DatabaseMappers.mapDatabaseCardToUnified(existingCard);
   }
@@ -773,7 +792,7 @@ export class GraphAdapter implements IProviderAdapter {
 
     const cards = await IntegrationCardRepo.getAllIntegrationCards(filter, {
       limit: filters?.per_page || 100,
-      skip: filters?.page ? (filters.page - 1) * (filters.per_page || 100) : 0,
+      skip: filters?.page || filters?.page === 0 ? (filters.page - 1) * (filters.per_page || 100) : 0,
       sort: { createdAt: -1 }
     });
 
@@ -781,6 +800,8 @@ export class GraphAdapter implements IProviderAdapter {
   }
 
   async fundCard(workspaceId: string, data: UnifiedTypes.FundCardInput): Promise<UnifiedTypes.UnifiedTransaction> {
+    console.log('reached fund card adapter', data);
+
     const existingCard = await IntegrationCardRepo.getIntegrationCardById(new Types.ObjectId(data.cardId));
     if (
       !existingCard ||
@@ -789,64 +810,56 @@ export class GraphAdapter implements IProviderAdapter {
     ) {
       throw new Error(`Card ${data.cardId} not found`);
     }
+
     const session = await mongoose.startSession();
     session.startTransaction();
+
     try {
       const requestData = GraphMappers.mapToGraphFundCard(data, existingCard.providerCardId);
+
+      // Add idempotency if your Graph client supports it
       const response = await this.graph.GraphRequests.fundCard(requestData);
 
-      const existingTxn = await IntegrationTransactionRepo.getIntegrationTransactionByProvider(
+      // CRITICAL: Only proceed if Graph says it actually succeeded
+      if (response.status !== 'success' || response.data?.status !== 'successful') {
+        throw new Error(`Graph funding failed: ${response.message || 'unknown error'}`);
+      }
+
+      const graphTxnId = response.data.id;
+      if (!graphTxnId) {
+        throw new Error('Graph response missing transaction ID');
+      }
+
+      // Prevent duplicate transaction records
+      let txn = await IntegrationTransactionRepo.getIntegrationTransactionByProvider(
         existingCard.workspaceId,
         IntegrationProvider.Graph,
-        response.data.id,
+        graphTxnId,
         session
       );
 
-      const cardUpdatePayload = GraphMappers.mapGraphFundResponseToCardUpdate(response.data, existingCard);
+      if (txn) {
+        // Already processed → safe to commit and return
+        await session.commitTransaction();
+        return DatabaseMappers.mapDatabaseTransactionToUnified(txn);
+      }
 
-      if (cardUpdatePayload.balance) {
-        // Ensure balance fields are valid numbers
-        const bal = cardUpdatePayload.balance;
-        if (typeof bal.current !== 'number' || Number.isNaN(bal.current)) delete cardUpdatePayload.balance;
+      // Update card balance safely
+      const cardUpdatePayload = GraphMappers.mapGraphFundResponseToCardUpdate(response.data, existingCard);
+      if (cardUpdatePayload.balance?.current == null || Number.isNaN(cardUpdatePayload.balance.current)) {
+        console.error('Invalid balance from Graph, skipping balance update', response.data);
+        delete cardUpdatePayload.balance; // okay only after logging
       }
 
       await IntegrationCardRepo.updateIntegrationCard(existingCard._id, cardUpdatePayload, session);
 
-      // Create transaction if it does not exist, capture created txn
-      let resultingTxn: any = existingTxn || null;
+      // Create transaction record
+      const txnPayload = GraphMappers.mapGraphFundResponseToTransactionPayload(response.data, existingCard, data);
 
-      if (!existingTxn) {
-        const txnPayload = GraphMappers.mapGraphFundResponseToTransactionPayload(
-          response.data as unknown as Record<string, unknown>,
-          existingCard,
-          data
-        );
-        resultingTxn = await IntegrationTransactionRepo.createIntegrationTransaction(txnPayload, session);
-      }
+      txn = await IntegrationTransactionRepo.createIntegrationTransaction(txnPayload, session);
 
       await session.commitTransaction();
-
-      // Ensure we have the transaction to return
-      if (!resultingTxn) {
-        // Try to fetch by provider id as a fallback
-        const fetched = await IntegrationTransactionRepo.getIntegrationTransactionByProvider(
-          existingCard.workspaceId,
-          IntegrationProvider.Graph,
-          response.data.id
-        );
-        resultingTxn = fetched || null;
-      }
-
-      if (!resultingTxn) {
-        // As a last resort, return the updated card mapped to unified card
-        const finalCard = await IntegrationCardRepo.getIntegrationCardById(existingCard._id);
-        if (!finalCard) {
-          throw new Error('Failed to retrieve updated card');
-        }
-        return DatabaseMappers.mapDatabaseCardToUnified(finalCard);
-      }
-
-      return DatabaseMappers.mapDatabaseTransactionToUnified(resultingTxn);
+      return DatabaseMappers.mapDatabaseTransactionToUnified(txn);
     } catch (error) {
       await session.abortTransaction();
       throw error;
@@ -859,78 +872,82 @@ export class GraphAdapter implements IProviderAdapter {
     workspaceId: string,
     data: UnifiedTypes.WithdrawFromCardInput
   ): Promise<UnifiedTypes.UnifiedTransaction> {
-    const existingCard = await IntegrationCardRepo.getIntegrationCardById(new Types.ObjectId(data.cardId));
-    if (!existingCard || existingCard.workspaceId.toString() !== workspaceId) {
-      throw new Error(`Card ${data.cardId} not found`);
+    const cardIdObj = new Types.ObjectId(data.cardId);
+    const existingCard = await IntegrationCardRepo.getIntegrationCardById(cardIdObj);
+
+    if (
+      !existingCard ||
+      existingCard.workspaceId.toString() !== workspaceId ||
+      existingCard.provider !== IntegrationProvider.Graph
+    ) {
+      throw new Error(`Card ${data.cardId} not found or access denied`);
+    }
+
+    // Optional: fail fast if insufficient balance (if your unified model exposes it)
+    if (existingCard.balance?.current != null && data.amount > existingCard.balance.current) {
+      throw new Error('Insufficient card balance');
     }
 
     const requestData = GraphMappers.mapToGraphWithdrawFromCard(data, existingCard.providerCardId);
 
     const session = await mongoose.startSession();
     session.startTransaction();
+
     try {
       const response = await this.graph.GraphRequests.withdrawFunds(requestData);
 
-      const existingTxn = await IntegrationTransactionRepo.getIntegrationTransactionByProvider(
+      // CRITICAL: Only proceed if Graph reports actual success
+      const isSuccess =
+        (response.status === 'success' && response.data?.status === 'completed') || response.data?.status === 'successful';
+
+      if (!isSuccess) {
+        throw new Error(`Graph withdrawal failed: ${response.message || 'unknown error'}`);
+      }
+
+      const graphTxnId = response.data.id;
+      if (!graphTxnId) {
+        throw new Error('Graph withdrawal response missing transaction ID');
+      }
+
+      // Prevent duplicates (idempotency)
+      let txn = await IntegrationTransactionRepo.getIntegrationTransactionByProvider(
         existingCard.workspaceId,
         IntegrationProvider.Graph,
-        response.data.id,
+        graphTxnId,
         session
       );
 
+      if (txn) {
+        await session.commitTransaction();
+        return DatabaseMappers.mapDatabaseTransactionToUnified(txn);
+      }
+
+      // Only update card balance on confirmed success
       const cardUpdatePayload = GraphMappers.mapGraphWithdrawResponseToCardUpdate(response.data, existingCard);
 
-      if (cardUpdatePayload.balance) {
-        // Ensure balance fields are valid numbers
-        const bal = cardUpdatePayload.balance;
-        if (typeof bal.current !== 'number' || Number.isNaN(bal.current)) delete cardUpdatePayload.balance;
+      // Validate balance — never silently delete
+      if (cardUpdatePayload.balance?.current == null || Number.isNaN(cardUpdatePayload.balance.current)) {
+        console.error('Invalid balance received from Graph after withdrawal', response.data);
+        // Optionally keep old balance or throw
+        delete cardUpdatePayload.balance;
       }
 
       await IntegrationCardRepo.updateIntegrationCard(existingCard._id, cardUpdatePayload, session);
 
-      // Create transaction if it does not exist, capture created txn
-      let resultingTxn: any = existingTxn || null;
+      // Create transaction record
+      const txnPayload = GraphMappers.mapGraphWithdrawResponseToTransactionPayload(response.data, existingCard, data);
 
-      if (!existingTxn) {
-        const txnPayload = GraphMappers.mapGraphWithdrawResponseToTransactionPayload(
-          response.data as unknown as Record<string, unknown>,
-          existingCard,
-          data
-        );
-
-        resultingTxn = await IntegrationTransactionRepo.createIntegrationTransaction(txnPayload, session);
-      }
+      txn = await IntegrationTransactionRepo.createIntegrationTransaction(txnPayload, session);
 
       await session.commitTransaction();
-
-      // Ensure we have the transaction to return
-      if (!resultingTxn) {
-        // Try to fetch by provider id as a fallback
-        resultingTxn = await IntegrationTransactionRepo.getIntegrationTransactionByProvider(
-          existingCard.workspaceId,
-          IntegrationProvider.Graph,
-          response.data.id
-        );
-      }
-
-      if (!resultingTxn) {
-        // As a last resort, return the updated card mapped to unified card
-        const finalCard = await IntegrationCardRepo.getIntegrationCardById(existingCard._id);
-        if (!finalCard) {
-          throw new Error('Failed to retrieve updated card');
-        }
-        return DatabaseMappers.mapDatabaseCardToUnified(finalCard) as any;
-      }
-
-      return DatabaseMappers.mapDatabaseTransactionToUnified(resultingTxn as any) as any;
+      return DatabaseMappers.mapDatabaseTransactionToUnified(txn);
     } catch (error) {
       await session.abortTransaction();
-      throw error;
+      throw error; // Let caller handle (e.g., retry, notify user)
     } finally {
       session.endSession();
     }
   }
-
   async freezeCard(workspaceId: string, cardId: string): Promise<UnifiedTypes.UnifiedCard> {
     const existingCard = await IntegrationCardRepo.getIntegrationCardById(new Types.ObjectId(cardId));
     if (
@@ -976,6 +993,7 @@ export class GraphAdapter implements IProviderAdapter {
 
     return DatabaseMappers.mapDatabaseCardToUnified(updatedCard);
   }
+
   async updateSecureSettings(
     workspaceId: string,
     cardId: string,
@@ -989,43 +1007,31 @@ export class GraphAdapter implements IProviderAdapter {
       const card = await IntegrationCardRepo.getIntegrationCardById(cardId, session);
 
       if (!card || card.workspaceId.toString() !== workspaceId) {
-        throw new Error(`Card ${cardId} not found`);
+        throw new ResourceNotFoundError(`Card ${cardId} not found`);
       }
 
       // Graph API only supports updating mobile and pin, not individual security flags
       // We'll store the security settings in the database and optionally update pin if provided
-      const updateData: GraphInterfaces.UpdateSecureSettingsRequestData = {};
-
-      if (data.pinEnabled !== undefined && data.metadata?.pin) {
-        updateData.pin = data.metadata.pin;
-      }
-      if (data.metadata?.mobile) {
-        updateData.mobile = data.metadata.mobile;
-      }
+      // const updateData: GraphInterfaces.UpdateSecureSettingsRequestData = {};
 
       // Only call Graph API if we have mobile or pin to update
-      if (Object.keys(updateData).length > 0) {
-        const response = await this.graph.GraphRequests.updateSecureSettings(card.providerCardId, updateData);
+      const response = await this.graph.GraphRequests.updateSecureSettings(card.providerCardId, data);
 
-        if (response.status !== 'success') {
-          throw new Error(`Failed to update secure settings: ${response.message}`);
-        }
+      if (response.status !== 'success') {
+        throw new Error(`Failed to update secure settings: ${response.message}`);
       }
 
       // Update the card in the database with the security settings
       const secureSettings = {
-        atmWithdrawal: data.atmWithdrawal ?? card.secureSettings?.atmWithdrawal ?? true,
-        onlinePayment: data.onlinePayment ?? card.secureSettings?.onlinePayment ?? true,
-        contactless: data.contactless ?? card.secureSettings?.contactless ?? true,
-        posPayment: data.posPayment ?? card.secureSettings?.posPayment ?? true,
-        foreignTransaction: data.foreignTransaction ?? card.secureSettings?.foreignTransaction ?? true
+        mobile: data.mobile,
+        pin: data.pin
       };
 
       const updatePayload = {
-        secureSettings,
         providerData: {
           ...card.providerData,
-          pinSet: data.pinEnabled ?? card.providerData?.pinSet
+          mobile: data.mobile ?? card.providerData?.mobile,
+          pin: data.pin ?? card.providerData?.pin
         },
         updatedAt: new Date()
       };
@@ -1045,6 +1051,7 @@ export class GraphAdapter implements IProviderAdapter {
       session.endSession();
     }
   }
+
   async terminateCard(workspaceId: string, cardId: string): Promise<void> {
     const existingCard = await IntegrationCardRepo.getIntegrationCardById(new Types.ObjectId(cardId));
     if (
@@ -1052,7 +1059,7 @@ export class GraphAdapter implements IProviderAdapter {
       existingCard.workspaceId.toString() !== workspaceId ||
       existingCard.provider !== IntegrationProvider.Graph
     ) {
-      throw new Error(`Card ${cardId} not found`);
+      throw new ResourceNotFoundError(`Card ${cardId} not found`);
     }
 
     await this.graph.GraphRequests.closeCard(existingCard.providerCardId);
@@ -1134,7 +1141,7 @@ export class GraphAdapter implements IProviderAdapter {
   ): Promise<UnifiedTypes.UnifiedWalletAccount[]> {
     const requestData = GraphMappers.mapToGraphListWalletAccountsRequest(filters);
     const response = await this.graph.GraphRequests.listWalletAccounts(requestData);
-
+    console.log('Graph listWalletAccounts response:', response);
     const walletAccounts: UnifiedTypes.UnifiedWalletAccount[] = [];
 
     for (const wallet of response.data) {
@@ -1401,36 +1408,51 @@ export class GraphAdapter implements IProviderAdapter {
     integrationUserId: string,
     data: UnifiedTypes.CreatePayoutDestinationInput
   ): Promise<UnifiedTypes.UnifiedPayoutDestination> {
-    const graphData = GraphMappers.mapToGraphPayoutDestination(data);
-    const response = await this.graph.GraphRequests.createPayoutDestination(graphData);
-
-    // Fetch the created destination
-    const destinations = await this.graph.GraphRequests.listPayoutDestinations();
-    const createdDestination = destinations.data.find((d: any) => d.label === data.label && d.account_id === data.accountId);
-
-    if (!createdDestination) {
-      throw new Error('Failed to retrieve created payout destination');
+    const existingAccount = await IntegrationAccountRepo.getIntegrationAccountById(new Types.ObjectId(data.accountId));
+    if (
+      !existingAccount ||
+      existingAccount?.workspaceId.toString() !== workspaceId ||
+      existingAccount?.provider !== IntegrationProvider.Graph
+    ) {
+      throw new ResourceNotFoundError(`Account ${data.accountId} not found in workspace ${workspaceId}`);
     }
 
-    // Save to database
+    if (existingAccount) {
+      data.accountId = existingAccount.providerAccountId;
+    }
+    const graphData = GraphMappers.mapToGraphPayoutDestination(data);
+    const response = await this.graph.GraphRequests.createPayoutDestination(graphData);
+    console.log(integrationUserId);
     const databaseData = GraphMappers.mapGraphPayoutDestinationToDatabase(
-      createdDestination,
+      response.data,
+      existingAccount._id,
       new Types.ObjectId(workspaceId),
       new Types.ObjectId(integrationUserId)
     );
-    await IntegrationPayoutDestinationRepo.createIntegrationPayoutDestination(databaseData as any);
 
-    return GraphMappers.mapGraphPayoutDestinationToUnified(createdDestination);
+    const databasePayoutDestination = await IntegrationPayoutDestinationRepo.createIntegrationPayoutDestination(databaseData);
+
+    return DatabaseMappers.mapDatabasePayoutDestinationToUnified(databasePayoutDestination);
   }
 
   async fetchPayoutDestination(workspaceId: string, destinationId: string): Promise<UnifiedTypes.UnifiedPayoutDestination> {
-    const response = await this.graph.GraphRequests.fetchPayoutDestination(destinationId);
-    return GraphMappers.mapGraphPayoutDestinationToUnified(response.data);
+    const response = await IntegrationPayoutDestinationRepo.getIntegrationPayoutDestinationById(
+      new Types.ObjectId(destinationId)
+    );
+    if (!response || response.workspaceId.toString() !== workspaceId || response.provider !== IntegrationProvider.Graph) {
+      throw new ResourceNotFoundError(`Payout destination ${destinationId} not found in workspace ${workspaceId}`);
+    }
+    return DatabaseMappers.mapDatabasePayoutDestinationToUnified(response);
   }
 
   async listPayoutDestinations(workspaceId: string, userId?: string): Promise<UnifiedTypes.UnifiedPayoutDestination[]> {
-    const response = await this.graph.GraphRequests.listPayoutDestinations();
-    return response.data.map(GraphMappers.mapGraphPayoutDestinationToUnified);
+    const response = await IntegrationPayoutDestinationRepo.getAllIntegrationPayoutDestinations({
+      workspaceId: new Types.ObjectId(workspaceId),
+      provider: IntegrationProvider.Graph,
+      ...(userId ? { integrationUserId: new Types.ObjectId(userId) } : {})
+    });
+
+    return response.map((dest) => DatabaseMappers.mapDatabasePayoutDestinationToUnified(dest));
   }
 
   async createPayout(
@@ -1450,7 +1472,7 @@ export class GraphAdapter implements IProviderAdapter {
       new Types.ObjectId(workspaceId),
       new Types.ObjectId(integrationUserId)
     );
-    await IntegrationTransactionRepo.createIntegrationTransaction(databaseData as any);
+    await IntegrationTransactionRepo.createIntegrationTransaction(databaseData);
 
     return unifiedPayout;
   }
@@ -1509,10 +1531,10 @@ export class GraphAdapter implements IProviderAdapter {
     };
   }
 
-  async getBeneficiary(beneficiaryId: string): Promise<UnifiedTypes.UnifiedBeneficiary> {
+  async getBeneficiary(workspaceId: string, beneficiaryId: string): Promise<UnifiedTypes.UnifiedBeneficiary> {
     return { id: beneficiaryId } as UnifiedTypes.UnifiedBeneficiary;
   }
-  async listBeneficiaries(): Promise<UnifiedTypes.UnifiedBeneficiary[]> {
+  async listBeneficiaries(workspaceId: string): Promise<UnifiedTypes.UnifiedBeneficiary[]> {
     return [];
   }
 
@@ -1543,8 +1565,9 @@ export class GraphAdapter implements IProviderAdapter {
     throw new Error('Graph does not support attachPayoutDocument');
   }
 
-  async getAllExchangeRates(workspaceId: string): Promise<UnifiedTypes.UnifiedExchangeRates> {
-    throw new Error('Graph does not support exchange rates');
+  async getAllExchangeRates(workspaceId: string): Promise<any> {
+    const response = await this.graph.GraphRequests.fetchRates();
+    return response;
   }
 
   async getExchangeRateByCurrency(

@@ -688,7 +688,10 @@ export interface CreateCardRequestData {
   business_id?: string;
   label: string;
   funding_amount: number;
-  secure_settings?: any;
+  secure_settings?: {
+    mobile: string;
+    pin: string;
+  };
 }
 
 export interface CreateCardResponseData {
@@ -1057,11 +1060,10 @@ export interface CreatePayoutDestinationRequestData {
 }
 
 export interface CreatePayoutDestinationResponseData {
-  data: {
-    message: string;
-    meta?: string;
-    status: string;
-  };
+  message: string;
+  meta?: string;
+  status: string;
+  data: PayoutDestinationRecord;
 }
 
 export interface CreatePayoutDestinationData {

@@ -421,72 +421,31 @@ export function mapToBrailCard(data: UnifiedTypes.CreateCardInput): BrailInterfa
  * Maps Brails's CardDetails to database IntegrationCard format
  */
 export function mapBrailToDatabaseCard(
-  card: BrailInterfaces.CardDetails,
+  card: BrailInterfaces.CreateCardResponseData,
   workspaceId: Types.ObjectId,
   integrationUserId: Types.ObjectId
 ) {
+  const data = card.data;
   return {
     workspaceId,
     integrationUserId,
     provider: IntegrationProvider.Brails as any,
-    providerCardId: card.id,
-    cardType: card.cardType as any,
-
-    // Card holder information
-    holderName: card.cardName,
-    cardUserId: card.cardUserId,
-
-    // Card details
-    cardNumber: card.cardNumber,
-    last4Digits: card.last4,
-    expiryMonth: card.expiry ? card.expiry.split('/')[0] : undefined,
-    expiryYear: card.expiry ? card.expiry.split('/')[1] : undefined,
-    cvv: card.cvv2,
-    brand: card.cardBrand,
-
-    // Card status
-    status: card.status as any,
-    isFrozen: card.status === 'frozen',
-    isTerminated: card.status === 'terminated',
-
-    // Billing address
-    billingAddress: card.billingAddress
-      ? {
-          line1: card.billingAddress.street,
-          city: card.billingAddress.city,
-          country: card.billingAddress.country,
-          postalCode: card.billingAddress.zipCode
-        }
-      : undefined,
-
-    // Card balance
-    balance: {
-      current: card.balance,
-      available: card.balance,
-      currency: 'USD' // Brails default currency
-    },
-
-    // Card metadata
-    currency: 'USD',
-    labelName: card.cardName,
-
+    providerCardId: data.id,
+    cardType: data.cardType as any,
+    status: data.createdStatus === 'success' ? ('active' as any) : ('pending' as any),
     // Provider-specific data
     providerData: {
-      cardUserId: card.cardUserId,
-      customerEmail: card.customerEmail,
-      customerId: card.customerId,
-      reference: card.reference,
-      createdStatus: card.createdStatus,
-      valid: card.valid,
-      expiry: card.expiry,
-      createdAt: card.createdAt,
-      updatedAt: card.updatedAt
+      cardUserId: data.cardUserId,
+      cardBrand: data.cardBrand,
+      refrence: data.reference,
+      createdAt: data.createdAt,
+      updatedAt: data.updatedAt
     },
 
     // Raw data
-    raw: card,
+    raw: data,
     isDeleted: false,
-    isActive: card.status === 'active',
+    isActive: data.createdStatus === 'active',
     isPrimary: false
   };
 }
@@ -519,7 +478,7 @@ export function mapToBrailFundCard(
   // Brails top-up payload expects the provider card identifier and amount.
   // Include optional fields when provided (reference, idempotency key, currency, metadata).
   const payload: any = {
-    card_id: providerCardId,
+    cardId: providerCardId,
     amount: data.amount
   };
 
@@ -558,14 +517,11 @@ export function mapToBrailWithdrawFromCard(
  * Maps Brails fund/topup card response to card update payload
  */
 export function mapBrailFundResponseToCardUpdate(
-  responseData: BrailInterfaces.TopUpCardTransactionData,
+  responseData: BrailInterfaces.CardDetails,
   existingCard: IntegrationCardAttributes
 ): Partial<IntegrationCardAttributes> {
-  // Calculate new balance after funding
-  const currentBalance = existingCard.balance?.current || 0;
-  const fundAmount = typeof responseData.amount === 'number' ? responseData.amount : 0;
-  const newBalance = currentBalance + fundAmount;
-  const currency = responseData.currency || existingCard.currency || 'USD';
+  const newBalance = responseData.balance;
+  const currency = existingCard.currency;
 
   const payload: Partial<IntegrationCardAttributes> = {
     balance: {
@@ -573,6 +529,7 @@ export function mapBrailFundResponseToCardUpdate(
       available: newBalance,
       currency
     },
+    ...(responseData.billingAddress ? { billingAddress: responseData.billingAddress } : {}),
     providerData: {
       ...(existingCard.providerData || {}),
       lastFundResponse: responseData
@@ -605,7 +562,7 @@ export function mapBrailFundResponseToTransactionPayload(
     providerTransactionId: responseData.id,
     transactionType: IntegrationTransactionType.Credit,
     transactionCategory: IntegrationTransactionCategory.Topup,
-    transactionMethod: IntegrationTransactionMethod.Wallet,
+    transactionMethod: IntegrationTransactionMethod.Card,
     status: status as import('../../constants/integrations').IntegrationTransactionStatus,
     amount,
     currency,
@@ -670,8 +627,8 @@ export function mapBrailWithdrawResponseToTransactionPayload(
     providerTransactionId: responseData.id,
     transactionType: IntegrationTransactionType.Debit,
     transactionCategory: IntegrationTransactionCategory.Withdrawal,
-    transactionMethod: IntegrationTransactionMethod.Wallet,
-    status: status as import('../../constants/integrations').IntegrationTransactionStatus,
+    transactionMethod: IntegrationTransactionMethod.Card,
+    status: status as IntegrationTransactionStatus,
     amount,
     currency,
     reference,
@@ -1011,9 +968,10 @@ export function mapToBrailBeneficiary(data: UnifiedTypes.CreateBeneficiaryInput)
   return {
     reference: `ben-${Date.now()}`,
     country: data.country,
-    callbackUrl: '',
+    callbackUrl: data.callbackUrl || '',
+    currency: data.currency || '',
     destination: {
-      type: data.type || 'bank_account',
+      type: data.type || 'bank',
       bankCode: data.bankCode,
       accountNumber: data.accountNumber,
       accountName: data.name
@@ -1021,7 +979,54 @@ export function mapToBrailBeneficiary(data: UnifiedTypes.CreateBeneficiaryInput)
     customerEmail: data.email || ''
   };
 }
+/**
+ * Map Brails beneficiary response to database format
+ */
+export function mapBrailBeneficiaryToDatabase(
+  response: BrailInterfaces.AddBeneficiaryResponseData,
+  workspaceId: Types.ObjectId
+): Partial<IntegrationPayoutDestinationAttributes> {
+  const beneficiary = response.data;
 
+  return {
+    workspaceId,
+    provider: IntegrationProvider.Brails,
+    providerDestinationId: beneficiary.id,
+    destinationType: (beneficiary.destination?.type || 'bank_account') as IntegrationPayoutDestinationType,
+
+    // Beneficiary information
+    beneficiaryName: beneficiary.destination?.accountName,
+
+    // Bank account details
+    accountNumber: beneficiary.destination?.accountNumber,
+    accountName: beneficiary.destination?.accountName,
+
+    // Location and currency
+    country: beneficiary.country,
+    currency: beneficiary.currency,
+
+    // Status
+    status: mapBrailBeneficiaryStatus(beneficiary.status),
+    verificationStatus: beneficiary.status === 'active' ? 'verified' : 'pending',
+    isVerified: beneficiary.status === 'active',
+    isActive: beneficiary.status === 'active',
+    isDeleted: false,
+    providerData: {
+      ...(beneficiary.destination?.network ? { network: beneficiary.destination?.network } : {})
+    },
+    bankCode: beneficiary.destination?.bankCode,
+    bankName: beneficiary.destination?.bankName,
+    // Metadata
+    reference: beneficiary.reference,
+    label: beneficiary.destination?.accountName,
+
+    // Raw data
+    raw: response,
+
+    createdAt: new Date(beneficiary.createdAt),
+    updatedAt: new Date(beneficiary.updatedAt)
+  };
+}
 /**
  * Map Brails beneficiary to unified
  */
@@ -1082,10 +1087,11 @@ function mapBrailBeneficiaryStatus(status: string): IntegrationPayoutDestination
  * Map unified payout input to Brails initiate payout request
  */
 export function mapToBrailPayout(data: UnifiedTypes.CreatePayoutInput): BrailInterfaces.InitiatePayoutRequestData {
+  console.log('Mapping to Brail Payout with data:', data);
   return {
     amount: data.amount,
     reference: data.reference || `payout-${Date.now()}`,
-    customerEmail: '', // Should be provided from context
+    customerEmail: data.customerEmail || '', // Should be provided from context
     description: data.description || '',
     beneficiaryId: data.beneficiaryId || data.destinationId,
     sourceWalletCurrency: data.sourceCurrency,
@@ -1174,14 +1180,14 @@ function mapBrailPayoutStatus(status: string): UnifiedTypes.PayoutStatus {
 export function mapBrailPayoutToDatabaseTransaction(
   payout: BrailInterfaces.InitiatePayoutResponseData | BrailInterfaces.FinalizePayoutResponseData,
   workspaceId: Types.ObjectId,
-  integrationUserId: Types.ObjectId
+  integrationUserId?: Types.ObjectId
 ): Partial<IntegrationTransactionAttributes> {
   const data = payout.data;
   const isFinalizedPayout = 'exchangeRate' in data;
 
   return {
     workspaceId,
-    integrationUserId,
+    ...(integrationUserId ? { integrationUserId } : {}),
     provider: IntegrationProvider.Brails,
     providerTransactionId: data.id,
     transactionType: IntegrationTransactionType.Debit,
@@ -1259,11 +1265,29 @@ export function mapBrailExchangeRateToUnified(
 /**
  * Map Brails supported bank to unified
  */
-export function mapBrailSupportedBankToUnified(bank: any): UnifiedTypes.UnifiedSupportedBank {
+export function mapBrailSupportedBankToUnified(
+  bank:
+    | {
+        id: number;
+        code: string;
+        name: string;
+        currency: string;
+      }
+    | { bankName: string; nipBankCode: string }
+): UnifiedTypes.UnifiedSupportedBank {
+  // Check if it's the first type (with id, code, name, currency)
+  if ('id' in bank && 'code' in bank) {
+    return {
+      id: bank.id.toString(),
+      code: bank.code,
+      name: bank.name,
+      currency: bank.currency
+    };
+  }
+
+  // Handle the second type (with bankName, nipBankCode)
   return {
-    code: bank.code,
-    name: bank.name,
-    country: bank.country,
-    currency: bank.currency
+    nipBankCode: bank.nipBankCode,
+    name: bank.bankName
   };
 }

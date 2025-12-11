@@ -530,10 +530,11 @@ export function mapGraphIndividualToUnifiedResponse(
 }
 
 export function mapGraphBusinessToUnifiedResponse(
-  response: GraphInterfaces.CreateBusinessResponseData
+  response: GraphInterfaces.CreateBusinessResponseData,
+  id: string
 ): UnifiedTypes.CreateBusinessResponse {
   return {
-    id: response.data.id,
+    id: id,
     provider: 'graph',
     type: 'business',
     businessName: response.data.name,
@@ -1018,8 +1019,8 @@ export function mapToGraphBankAccount(
       data.mexico?.currency ||
       data.africa?.currency ||
       'USD') as any,
-    autosweep_enabled: false,
-    whitelist_enabled: false
+    autosweep_enabled: data.autosweepEnabled || false,
+    whitelist_enabled: data.whitelistEnabled || false
   };
 }
 
@@ -1068,7 +1069,7 @@ export function mapGraphToDatabaseAccount(
     integrationUserId,
     provider: IntegrationProvider.Graph,
     providerAccountId: account.id,
-    accountType: 'bank_account' as any,
+    accountType: 'bank' as any,
 
     // Account holder information
     holderName: account.account_name,
@@ -1137,23 +1138,32 @@ export function mapGraphToDatabaseAccount(
 export function mapToGraphCard(data: UnifiedTypes.CreateCardInput): GraphInterfaces.CreateCardRequestData {
   // Validate that either person_id or business_id is provided
   if (!data.person_id && !data.business_id) {
-    throw new Error('Either person_id or business_id must be provided for Graph card creation');
+    throw new BadRequestError('Either person_id or business_id must be provided for Graph card creation');
   }
 
   // Validate required fields for Graph
   if (!data.label) {
-    throw new Error('label is required for Graph card creation');
+    throw new BadRequestError('label is required for Graph card creation');
   }
   if (data.funding_amount === undefined) {
-    throw new Error('funding_amount is required for Graph card creation');
+    throw new BadRequestError('funding_amount is required for Graph card creation');
   }
-
+  if (data.secure_settings) {
+    if (data.secure_settings.pin === undefined || data.secure_settings.mobile === undefined) {
+      throw new BadRequestError('Both pin and mobile are required in secure_settings for Graph card creation');
+    }
+  }
   return {
-    person_id: data.person_id,
-    business_id: data.business_id,
+    ...(data.person_id && { person_id: data.person_id }),
+    ...(data.business_id && { business_id: data.business_id }),
     label: data.label,
     funding_amount: data.funding_amount,
-    secure_settings: data.secure_settings
+    ...(data.secure_settings && {
+      secure_settings: {
+        mobile: data.secure_settings.mobile!,
+        pin: data.secure_settings.pin!
+      }
+    })
   };
 }
 
@@ -1268,6 +1278,7 @@ export function mapGraphFundResponseToCardUpdate(
   existingCard: IntegrationCardAttributes
 ): Partial<IntegrationCardAttributes> {
   const balanceRaw = responseData['balance_after'];
+  console.log('BALANCE AFTER RAW:', balanceRaw);
   let balanceAfter: number | undefined;
   if (typeof balanceRaw === 'number') {
     balanceAfter = balanceRaw;
@@ -1315,11 +1326,11 @@ export function mapGraphFundResponseToCardUpdate(
  * @param input - original UnifiedTypes.FundCardInput
  */
 export function mapGraphFundResponseToTransactionPayload(
-  responseData: Record<string, unknown>,
+  responseData: GraphInterfaces.TransactionRecord,
   existingCard: IntegrationCardAttributes,
   input: UnifiedTypes.FundCardInput
 ): Partial<IntegrationTransactionAttributes> {
-  const createdAt = (responseData['created_at'] ?? responseData['createdAt']) as string | undefined;
+  const createdAt = responseData['created_at'] as string | undefined;
   const status = (responseData['status'] as string) || 'completed';
   const amount = responseData['amount'] as unknown as number | undefined;
   const finalAmount = amount ?? input.amount;
@@ -1457,11 +1468,11 @@ export function mapGraphWithdrawResponseToCardUpdate(
  * Maps Graph withdraw response to transaction payload
  */
 export function mapGraphWithdrawResponseToTransactionPayload(
-  responseData: Record<string, unknown>,
+  responseData: GraphInterfaces.TransactionRecord,
   existingCard: IntegrationCardAttributes,
   input: UnifiedTypes.WithdrawFromCardInput
 ): Partial<IntegrationTransactionAttributes> {
-  const createdAt = (responseData['created_at'] ?? responseData['createdAt']) as string | undefined;
+  const createdAt = responseData['created_at'] as string | undefined;
   const status = (responseData['status'] as string) || 'completed';
   const amount = responseData['amount'] as unknown as number | undefined;
   const finalAmount = amount ?? input.amount;
@@ -1725,6 +1736,7 @@ export function mapGraphPayoutDestinationToUnified(
  */
 export function mapGraphPayoutDestinationToDatabase(
   destination: GraphInterfaces.PayoutDestinationRecord,
+  accountId: Types.ObjectId,
   workspaceId: Types.ObjectId,
   integrationUserId: Types.ObjectId
 ): Partial<IntegrationPayoutDestinationAttributes> {
@@ -1735,6 +1747,7 @@ export function mapGraphPayoutDestinationToDatabase(
     providerDestinationId: destination.id,
     destinationType: destination.type as any,
     beneficiaryName: destination.beneficiary_name,
+    sourceAccountId: accountId,
     bankName: destination.bank_name,
     accountNumber: destination.account_number,
     accountName: destination.beneficiary_name,

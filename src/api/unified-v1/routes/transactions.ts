@@ -8,8 +8,8 @@ const router = Router();
 
 router.use(verifyApiKey());
 
-router.get('/', validateRequest(transactionsValidation.listTransactionsSchema), transactionsHandler.getAllTransactions);
-router.get('/:transactionId', validateRequest(transactionsValidation.getTransactionSchema), transactionsHandler.getTransaction);
+router.get('/', transactionsHandler.getAllTransactions);
+router.get('/:transactionId', transactionsHandler.getTransaction);
 router.post(
   '/user/:userId/crypto-transfer',
   validateRequest(transactionsValidation.createCryptoTransferSchema),

@@ -9,26 +9,18 @@ const router = Router();
 router.use(verifyApiKey());
 
 // Card routes
-router.get('/', validateRequest(cardsValidation.listCardsSchema), cardsHandler.listCards);
-router.get('/:cardId', validateRequest(cardsValidation.getCardSchema), cardsHandler.getCard);
-router.post('/user/:userId', validateRequest(cardsValidation.createCardSchema), cardsHandler.createCard);
-router.post('/fund', validateRequest(cardsValidation.fundCardSchema), cardsHandler.fundCard);
-router.post('/withdraw', validateRequest(cardsValidation.withdrawFromCardSchema), cardsHandler.withdrawFromCard);
-router.post('/:cardId/freeze', validateRequest(cardsValidation.cardIdParamsSchema), cardsHandler.freezeCard);
-router.post('/:cardId/unfreeze', validateRequest(cardsValidation.cardIdParamsSchema), cardsHandler.unfreezeCard);
-router.patch(
-  '/:cardId/secure-settings',
-  validateRequest(cardsValidation.updateSecureSettingsSchema),
-  cardsHandler.updateSecureSettings
-);
-router.delete('/:cardId', validateRequest(cardsValidation.cardIdParamsSchema), cardsHandler.terminateCard);
+router.get('/', cardsHandler.listCards);
+router.get('/:cardId', cardsHandler.getCard);
+router.post('/user/:userId', cardsHandler.createCard);
+router.post('/fund', cardsHandler.fundCard);
+router.post('/withdraw', cardsHandler.withdrawFromCard);
+router.post('/:cardId/freeze', cardsHandler.freezeCard);
+router.post('/:cardId/unfreeze', cardsHandler.unfreezeCard);
+router.patch('/:cardId/secure-settings', cardsHandler.updateSecureSettings);
+router.delete('/:cardId', cardsHandler.terminateCard);
 
 // Card Users
-router.post(
-  '/users/register',
-  validateRequest(cardsValidation.registerVirtualCardUserSchema),
-  cardsHandler.registerVirtualCardUser
-);
+router.post('/users/register', cardsHandler.registerVirtualCardUser);
 router.get('/users', validateRequest(cardsValidation.listCardUsersSchema), cardsHandler.listCardUsers);
 router.get('/users/:cardUserId', validateRequest(cardsValidation.getCardUserSchema), cardsHandler.getCardUser);
 

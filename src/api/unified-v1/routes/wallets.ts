@@ -25,7 +25,7 @@ router.get('/user/:userId/deposits', assignCryptoWalletProvider(), walletsHandle
 router.get('/user/:userId/deposits/:depositId', assignCryptoWalletProvider(), walletsHandler.retrieveWalletDeposit);
 
 // Wallet Accounts
-router.get('/accounts', validateRequest(walletsValidation.listWalletAccountsSchema), walletsHandler.listWalletAccounts);
+router.get('/accounts', walletsHandler.listWalletAccounts);
 router.get(
   '/accounts/:accountId',
   validateRequest(walletsValidation.fetchWalletAccountSchema),
@@ -35,7 +35,7 @@ router.get(
 // Deposits
 router.get('/deposits', validateRequest(walletsValidation.listDepositsSchema), walletsHandler.listDeposits);
 router.get('/deposits/:depositId', validateRequest(walletsValidation.fetchDepositSchema), walletsHandler.fetchDeposit);
-router.post('/deposits/mock', validateRequest(walletsValidation.mockDepositSchema), walletsHandler.mockDeposit);
+router.post('/deposits/mock', walletsHandler.mockDeposit);
 
 // Brails Wallet
 router.get('/', validateRequest(walletsValidation.getWalletsSchema), walletsHandler.getWallets);

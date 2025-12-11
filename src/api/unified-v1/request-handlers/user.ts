@@ -6,7 +6,6 @@ export const createUser: RequestHandler = async (req, res, next) => {
   try {
     const { provider, ...userData } = req.body;
     const workspaceId = res.locals.workspaceId;
-
     const user = await userController.createUser(provider, userData, workspaceId);
 
     return errResponse(res, user, 201);
@@ -18,6 +17,8 @@ export const createUser: RequestHandler = async (req, res, next) => {
 export const createBusiness: RequestHandler = async (req, res, next) => {
   try {
     const { provider, ...businessData } = req.body;
+    console.log('provider', provider);
+
     const workspaceId = res.locals.workspaceId;
 
     const business = await userController.createBusiness(provider, businessData, workspaceId);

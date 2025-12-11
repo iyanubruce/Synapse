@@ -85,11 +85,7 @@ router.get(
 );
 
 // Graph - Banks
-router.get(
-  '/graph/users/:userId/banks',
-  validateRequest(providerSpecificValidation.listBanksSchema),
-  providerSpecificHandler.listBanks
-);
+router.get('/graph/banks', providerSpecificHandler.listBanks);
 
 // Graph - Conversions
 router.post(
