@@ -51,6 +51,12 @@ export default {
     resend: {
       apiKey: process.env.RESEND_API_KEY || ''
     },
+    stripe: {
+      secretKey: process.env.STRIPE_SECRET_KEY || '',
+      webhookSecret: process.env.STRIPE_WEBHOOK_SECRET || '',
+      sandboxSecretKey: process.env.STRIPE_SANDBOX_SECRET_KEY || '',
+      sandBoxWebhookSecret: process.env.STRIPE_SANDBOX_WEBHOOK_SECRET || ''
+    },
     youverify: {
       baseUrl: process.env.YOUVERIFY_BASE_URL || 'https://api.youverify.co/v1',
       token: process.env.YOUVERIFY_TOKEN || ''
