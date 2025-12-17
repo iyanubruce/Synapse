@@ -1,6 +1,7 @@
 import User, { UserAttributes } from '../models/user';
 import { UserAttributes as UserAttributesInterface } from '../../interfaces/user';
 import { ClientSession, Types } from 'mongoose';
+import { Role } from '../../constants/user';
 
 export const createUser = async (data: UserAttributesInterface, session?: ClientSession): Promise<UserAttributes> => {
   const newUser = new User(data);
@@ -13,6 +14,12 @@ export const findExistingUser = async (data: { email: string }): Promise<UserAtt
   });
 };
 
+export const findUserByWorkspaceId = async (workspaceId: Types.ObjectId): Promise<UserAttributes | null> => {
+  return User.findOne({
+    workspaceId: workspaceId,
+    role: Role.Admin
+  });
+};
 export const findUserById = async (id: Types.ObjectId, session?: ClientSession): Promise<UserAttributes | null> => {
   return session ? User.findById(id).session(session) : User.findById(id);
 };
@@ -61,7 +68,7 @@ export const findAndCountUsers = async (options: {
   const { filter = {}, select, populate, limit, skip } = options;
 
   const [users, count] = await Promise.all([findUsers({ filter, select, populate, limit, skip }), User.countDocuments(filter)]);
-
+  console.log('count', count);
   return { users, count };
 };
 

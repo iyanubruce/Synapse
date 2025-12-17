@@ -1,0 +1,97 @@
+import FinancialAccount, { FinancialAccountAttributes } from '../models/financial-account';
+import { ClientSession, Types } from 'mongoose';
+
+export async function createFinancialAccount(
+  data: {
+    workspaceId: Types.ObjectId;
+    stripeCustomerId: string;
+    balance?: number;
+    currency?: string;
+  },
+  session?: ClientSession
+): Promise<FinancialAccountAttributes> {
+  const query = FinancialAccount.findOneAndUpdate(
+    {
+      workspaceId: data.workspaceId,
+      stripeCustomerId: data.stripeCustomerId,
+      currency: data.currency || 'USD'
+    },
+    data,
+    { new: true, upsert: true }
+  );
+
+  if (session) {
+    query.session(session);
+  }
+
+  return await query.exec();
+}
+
+export async function getFinancialAccountByStripeCustomerId(
+  stripeCustomerId: string,
+  session?: ClientSession
+): Promise<FinancialAccountAttributes | null> {
+  const query = FinancialAccount.findOne({ stripeCustomerId });
+  if (session) {
+    query.session(session);
+  }
+  return await query.exec();
+}
+
+export async function getFinancialAccountByWorkspaceId(
+  workspaceId: Types.ObjectId,
+  session?: ClientSession
+): Promise<FinancialAccountAttributes | null> {
+  const query = FinancialAccount.findOne({ workspaceId });
+  if (session) {
+    query.session(session);
+  }
+  return await query.exec();
+}
+
+export async function getFinancialAccountByStripeCustomerIdAndCurrency(
+  stripeCustomerId: string,
+  currency: string,
+  session?: ClientSession
+): Promise<FinancialAccountAttributes | null> {
+  const query = FinancialAccount.findOne({ stripeCustomerId, currency });
+  if (session) {
+    query.session(session);
+  }
+  return await query.exec();
+}
+
+export async function updateBalance(
+  workspaceId: string | Types.ObjectId,
+  newBalance: number,
+  session?: ClientSession
+): Promise<FinancialAccountAttributes | null> {
+  const query = FinancialAccount.findOneAndUpdate({ workspaceId }, { balance: newBalance }, { new: true });
+  if (session) {
+    query.session(session);
+  }
+  return await query.exec();
+}
+
+export async function updateStatus(
+  workspaceId: string | Types.ObjectId,
+  status: 'active' | 'suspended' | 'closed',
+  session?: ClientSession
+): Promise<FinancialAccountAttributes | null> {
+  const query = FinancialAccount.findOneAndUpdate({ workspaceId }, { status }, { new: true });
+  if (session) {
+    query.session(session);
+  }
+  return await query.exec();
+}
+
+export async function getFinancialAccountById(
+  accountId: string | Types.ObjectId,
+  session?: ClientSession
+): Promise<FinancialAccountAttributes | null> {
+  const query = FinancialAccount.findById(accountId);
+  if (session) {
+    query.session(session);
+  }
+  return await query.exec();
+}

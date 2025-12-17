@@ -9,7 +9,7 @@ import v1Router from './api/v1/routes';
 import { init as initializeRedis } from './utils/redis';
 import env from './config/env';
 import unifiedV1Router from './api/unified-v1/routes';
-
+import adminRouter from './api/admin-routes';
 initializeRedis(new Redis(env.redis));
 const app: Application = express();
 
@@ -27,6 +27,10 @@ app.use(helmet());
 
 app.use(cors());
 app.use(compression());
+
+// Stripe webhook needs raw body for signature verification
+app.use('/api/v1/stripe/webhooks/stripe', express.raw({ type: 'application/json' }));
+
 app.use(express.json());
 app.use(morgan('dev'));
 
@@ -37,6 +41,7 @@ app.get('/health', (_req: Request, res: Response) => {
 
 // API routes
 app.use('/api/v1', v1Router);
+app.use('/admin-routes', adminRouter);
 app.use('/api/unified/v1', unifiedV1Router);
 
 // Error handler

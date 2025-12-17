@@ -31,6 +31,14 @@ const authenticate = (admin?: boolean) => {
 
       res.locals.user = user;
 
+      if (admin) {
+        const isAdmin = user.toObject().isAdmin === true;
+
+        if (!isAdmin) {
+          throw new NotAuthorizedError('Access denied. Admins only');
+        }
+      }
+
       return next();
     } catch (error) {
       if (error instanceof TokenExpiredError) {

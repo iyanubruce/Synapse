@@ -10,6 +10,8 @@ export interface UserAttributes extends Document {
   lastName?: string;
   workspaceId: Types.ObjectId;
   role: Role;
+  isAdmin?: boolean;
+  stripeCustomerId?: string;
   createdAt?: Date;
   updatedAt?: Date;
   lastLogin?: Date;
@@ -22,7 +24,10 @@ const userSchema = new Schema<UserAttributes>(
     firstName: String,
     lastName: String,
     workspaceId: { type: Schema.Types.ObjectId, ref: 'Workspace', required: true },
-    role: { type: String, default: Role.Admin }
+    role: { type: String, default: Role.Admin },
+    stripeCustomerId: { type: String },
+    isAdmin: { type: Boolean, default: false },
+    lastLogin: { type: Date }
   },
   {
     timestamps: true
