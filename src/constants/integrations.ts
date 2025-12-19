@@ -61,6 +61,7 @@ export enum IntegrationCardType {
 export enum IntegrationCardStatus {
   Active = 'active',
   Inactive = 'inactive',
+  Failed = 'failed',
   Frozen = 'frozen',
   Suspended = 'suspended',
   Terminated = 'terminated',

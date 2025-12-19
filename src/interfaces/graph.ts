@@ -447,6 +447,14 @@ export interface AccountRecord {
   type: string;
   status: string;
   is_deleted: boolean;
+  migration_meta?: {
+    previous: null;
+    next: string;
+    balance_brought: string;
+    balance_carried: string;
+    balance_refunded: string;
+  };
+
   created_at: string;
   updated_at: string;
 }
@@ -603,6 +611,13 @@ export interface BankAccountRecord {
   }[];
   currency: string;
   balance: number;
+  migration_meta?: {
+    previous: null;
+    next: string;
+    balance_brought: string;
+    balance_carried: string;
+    balance_refunded: string;
+  };
   credit_pending: number;
   debit_pending: number;
   type: string;
@@ -650,6 +665,46 @@ export interface DepositRecord {
   meta?: string;
 }
 
+export interface WebHookDepositRecord {
+  account_id: string;
+  amount: number;
+  amount_settled: number;
+  created_at: string;
+  currency: string;
+  fee: number;
+  id: string;
+  payer: {
+    account_number: string;
+    bank_name: string;
+    name: string;
+    routing_number: string;
+    routing_type: string;
+    trace_number: string;
+  };
+  status: string;
+  type: string;
+  updated_at: string;
+}
+
+export interface WebhookAccountCreditEvent {
+  id: string;
+  account_id: string;
+  amount: number;
+  balance_after: number;
+  balance_before: number;
+  bank_account: BankAccountRecord;
+  created_at: string;
+  currency: string;
+  deposit: WebHookDepositRecord;
+  deposit_id: string;
+  description: string;
+  kind: string;
+  linked_transaction_id: string | null;
+  payout_id: string | null;
+  status: string;
+  type: string;
+  updated_at: string;
+}
 export interface FetchDepositResponseData {
   status: string;
   message: string;
@@ -719,6 +774,7 @@ export interface CardRecord {
   billing_address: any;
   is_deleted: boolean;
   status: string;
+  event_transaction?: any;
   created_at: string;
   updated_at: string;
 }
@@ -1352,4 +1408,55 @@ export interface FetchConversionResponseData {
   message: string;
   data: ConversionRecord;
   meta?: string;
+}
+
+export interface WebhookPayoutTransactionEvent {
+  id: string;
+  account_id: string;
+  account_type: string;
+  amount: number;
+  balance_after: number;
+  balance_before: number;
+  card_id: string | null;
+  charge_id: string | null;
+  conversion_id: string | null;
+  created_at: string;
+  currency: string;
+  custom_reference: string | null;
+  deposit_id: string | null;
+  description: string;
+  kind: string;
+  linked_transaction_id: string | null;
+  object_type: string;
+  organisation_id: string;
+  payout_id: string;
+  status: string;
+  type: string;
+  updated_at: string;
+}
+
+export interface WebhookCardTransactionEvent {
+  id: string;
+  account_id: string | null;
+  account_type: string | null;
+  amount: number;
+  balance_after: number;
+  balance_before: number;
+  card_id: string;
+  charge_id: string;
+  conversion_id: string | null;
+  created_at: string;
+  currency: string;
+  custom_reference: string | null;
+  deposit_id: string | null;
+  description: string;
+  kind: string;
+  linked_transaction_id: string | null;
+  object_type: string;
+  organisation_id: string;
+  payout_id: string | null;
+  status: string;
+  type: string;
+  updated_at: string;
+  card: CardRecord;
 }

@@ -43,6 +43,9 @@ export const getIntegrationCardByProvider = async (
   }).session(session || null);
 };
 
+export const getIntegrationCardByProviderId = async (providerId: string, session?: ClientSession) => {
+  return await IntegrationCard.findOne({ providerCardId: providerId, isDeleted: false }).session(session || null);
+};
 export const getIntegrationCardsByUser = async (
   integrationUserId: string | Types.ObjectId,
   cardType?: string,

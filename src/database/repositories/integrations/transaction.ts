@@ -69,6 +69,13 @@ export const getIntegrationTransactionsByAccount = async (
     .session(session || null);
 };
 
+export const getIntegrationTransactionByProviderId = async (
+  providerId: string,
+  session?: ClientSession
+) => {
+  return await IntegrationTransaction.findOne({ providerId }).session(session || null);
+};
+
 export const getIntegrationTransactionsByCard = async (
   integrationCardId: string | Types.ObjectId,
   options: { limit?: number; skip?: number; session?: ClientSession } = {}

@@ -42,7 +42,12 @@ export const getIntegrationAccountByProvider = async (
     isDeleted: false
   }).session(session || null);
 };
-
+export const getIntegrationAccountByProviderId = async (providerAccountId: string, session?: ClientSession) => {
+  return await IntegrationAccount.findOne({
+    providerAccountId,
+    isDeleted: false
+  }).session(session || null);
+};
 export const getIntegrationAccountsByUser = async (
   integrationUserId: string | Types.ObjectId,
   accountType?: string,

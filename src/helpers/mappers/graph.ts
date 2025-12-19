@@ -24,6 +24,7 @@ import { IntegrationCardAttributes } from '../../database/models/integrations/ca
 import { IntegrationTransactionAttributes } from '../../database/models/integrations/transaction';
 import { IntegrationPayoutDestinationAttributes } from '../../database/models/integrations/payout-destination';
 import { BadGatewayError, BadRequestError, MissingInputError } from '../../errors';
+import { status } from 'src/constants/compliance-profile';
 
 export function mapToGraphIndividualUser(data: UnifiedTypes.CreateIndividualUserInput): GraphInterfaces.CreatePersonRequestData {
   // Validate required fields
@@ -1057,6 +1058,7 @@ export function mapGraphWhitelistAccountToUnified(
 /**
  * Maps Graph AccountRecord or BankAccountRecord to database IntegrationAccount format
  */
+
 export function mapGraphToDatabaseAccount(
   account: GraphInterfaces.AccountRecord | GraphInterfaces.BankAccountRecord,
   workspaceId: Types.ObjectId,
@@ -1070,19 +1072,13 @@ export function mapGraphToDatabaseAccount(
     provider: IntegrationProvider.Graph,
     providerAccountId: account.id,
     accountType: 'bank' as any,
-
-    // Account holder information
     holderName: account.account_name,
     holderType: account.holder_type === 'person' ? IntegrationHolderType.Individual : IntegrationHolderType.Business,
 
-    // Bank account details
     bankName: account.bank_name,
     bankCode: account.bank_code,
     accountNumber: account.account_number,
     routingNumber: account.routing_number,
-    iban: (account as any).iban || undefined,
-    swiftCode: (account as any).swift_code || undefined,
-
     // Currency and location
     currency: account.currency?.toUpperCase(),
     country: account.bank_address?.country,
@@ -1105,25 +1101,22 @@ export function mapGraphToDatabaseAccount(
 
     // Provider metadata
     providerData: {
-      holderId: account.holder_id,
-      holderType: account.holder_type,
-      label: (account as any).label,
-      type: account.type,
-      kind: (account as any).kind,
-      creditPending: (account as any).credit_pending,
-      debitPending: (account as any).debit_pending,
-      autosweepEnabled: (account as any).autosweep_enabled,
-      whitelistEnabled: (account as any).whitelist_enabled,
-      currencySettlement: (account as any).currency_settlement,
-      routingOptions: (account as any).routing_options,
-      bankAddress: account.bank_address,
-      beneficiaryAddress: (account as any).beneficiary_address,
-      statusDescription: (account as any).status_description,
-      blockExpiry: (account as any).block_expiry,
-      checkNumber: (account as any).check_number,
-      createdAt: account.created_at,
-      updatedAt: account.updated_at
+      ...(account.holder_id && { holderId: account.holder_id }),
+      ...(account.holder_type && { holderType: account.holder_type }),
+      ...(account.label && { label: account.label }),
+      ...(account.type && { type: account.type }),
+      ...(account.credit_pending && { creditPending: account.credit_pending }),
+      ...(account.debit_pending && { debitPending: account.debit_pending }),
+      ...(account.bank_address && { bankAddress: account.bank_address }),
+      ...(account.created_at && { createdAt: account.created_at }),
+      ...(account.updated_at && { updatedAt: account.updated_at }),
+      ...(account.label && { label: account.label }),
+      ...(account.bank_address && { bankAddress: account.bank_address }),
+      ...(account.credit_pending && { creditPending: account.credit_pending }),
+      ...(account.debit_pending && { debitPending: account.debit_pending }),
+      ...(account.migration_meta && { migrationMeta: account.migration_meta })
     },
+    verificationStatus: account.status,
 
     // Raw data
     raw: account,
@@ -1220,7 +1213,7 @@ export function mapGraphToDatabaseCard(
 
     // Card status
     status: card.status as any,
-    isFrozen: card.status === 'frozen',
+    isFrozen: card.status === 'inactive' || card.status === 'frozen',
     isTerminated: card.status === 'terminated',
 
     // Billing address
@@ -1257,7 +1250,8 @@ export function mapGraphToDatabaseCard(
       numberMasked: card.number_masked,
       pin: card.pin,
       createdAt: card.created_at,
-      updatedAt: card.updated_at
+      updatedAt: card.updated_at,
+      ...(card.event_transaction && { eventTransaction: card.event_transaction })
     },
 
     // Raw data
@@ -1872,4 +1866,170 @@ function mapGraphPayoutStatusToIntegration(status: string): IntegrationTransacti
   };
 
   return statusMap[status.toLowerCase()] || IntegrationTransactionStatus.Pending;
+}
+
+export function mapGraphDepositToTransactionAndAccount(
+  data: GraphInterfaces.WebhookAccountCreditEvent,
+  localAccount: IntegrationAccountAttributes
+): {
+  transaction: Partial<IntegrationTransactionAttributes>;
+  account: Partial<IntegrationAccountAttributes>;
+} {
+  const transaction = data.deposit;
+  const bankAccount = data.bank_account;
+  const transactionPayload: Partial<IntegrationTransactionAttributes> = {
+    workspaceId: localAccount.workspaceId,
+    integrationUserId: localAccount.integrationUserId,
+    integrationAccountId: localAccount._id,
+    provider: IntegrationProvider.Graph,
+    providerTransactionId: data.deposit_id,
+    transactionType: IntegrationTransactionType.Credit,
+    transactionCategory: IntegrationTransactionCategory.Deposit,
+    transactionMethod: IntegrationTransactionMethod.BankTransfer,
+    status: data.status as IntegrationTransactionStatus,
+    amount: data.amount,
+    currency: data.currency,
+    fee: transaction.fee,
+    providerData: {
+      createdAt: data.created_at,
+      accountId: data.account_id,
+      depositId: data.deposit_id
+    },
+    raw: data,
+    createdAt: new Date(data.created_at),
+    updatedAt: new Date(data.updated_at)
+  };
+
+  const accountPayload: Partial<IntegrationAccountAttributes> = {
+    workspaceId: localAccount.workspaceId,
+    integrationUserId: localAccount.integrationUserId,
+    provider: IntegrationProvider.Graph,
+    providerAccountId: bankAccount.id,
+    balance: {
+      current: bankAccount.balance,
+      available: bankAccount.balance - (bankAccount.debit_pending || 0),
+      currency: bankAccount.currency
+    },
+    status: bankAccount.status as any,
+    isActive: bankAccount.status === 'active',
+    isDeleted: bankAccount.is_deleted || false,
+    providerData: {
+      ...localAccount.providerData,
+      bankAddress: bankAccount.bank_address,
+      routingNumber: bankAccount.routing_number,
+      accountType: bankAccount.type
+    },
+    raw: bankAccount,
+    updatedAt: new Date(bankAccount.updated_at)
+  };
+
+  return { transaction: transactionPayload, account: accountPayload };
+}
+
+export function mapGraphWebhookPayoutToTransactionAndAccount(
+  data: GraphInterfaces.WebhookPayoutTransactionEvent,
+  localAccount: IntegrationAccountAttributes
+): {
+  transaction: Partial<IntegrationTransactionAttributes>;
+  account: Partial<IntegrationAccountAttributes>;
+} {
+  const transactionPayload: Partial<IntegrationTransactionAttributes> = {
+    workspaceId: localAccount.workspaceId,
+    integrationUserId: localAccount.integrationUserId,
+    integrationAccountId: localAccount._id,
+    provider: IntegrationProvider.Graph,
+    providerTransactionId: data.id,
+    transactionType: IntegrationTransactionType.Debit,
+    transactionCategory: IntegrationTransactionCategory.Payout,
+    transactionMethod: IntegrationTransactionMethod.BankTransfer,
+    status: data.status as IntegrationTransactionStatus,
+    amount: data.amount,
+    currency: data.currency,
+    ...(data.custom_reference && { reference: data.custom_reference }),
+    description: data.description,
+    providerData: {
+      accountId: data.account_id,
+      accountType: data.account_type,
+      balanceAfter: data.balance_after,
+      balanceBefore: data.balance_before,
+      cardId: data.card_id,
+      chargeId: data.charge_id,
+      conversionId: data.conversion_id,
+      depositId: data.deposit_id,
+      kind: data.kind,
+      linkedTransactionId: data.linked_transaction_id,
+      objectType: data.object_type,
+      organisationId: data.organisation_id,
+      payoutId: data.payout_id,
+      type: data.type
+    },
+    raw: data,
+    createdAt: new Date(data.created_at),
+    updatedAt: new Date(data.updated_at)
+  };
+  const accountPayload: Partial<IntegrationAccountAttributes> = {
+    workspaceId: localAccount.workspaceId,
+    integrationUserId: localAccount.integrationUserId,
+    provider: IntegrationProvider.Graph,
+    providerAccountId: localAccount.providerAccountId,
+    balance: {
+      current: data.balance_after,
+      available: data.balance_after, // Assuming no pending debits for simplicity
+      currency: data.currency
+    },
+    updatedAt: new Date()
+  };
+
+  return { transaction: transactionPayload, account: accountPayload };
+}
+
+export function mapGraphCardTransactionToTransactionAndCard(
+  data: GraphInterfaces.WebhookCardTransactionEvent,
+  localCard: IntegrationCardAttributes
+): {
+  transaction: Partial<IntegrationTransactionAttributes>;
+  card: Partial<IntegrationCardAttributes>;
+} {
+  const transactionPayload: Partial<IntegrationTransactionAttributes> = {
+    workspaceId: localCard.workspaceId,
+    integrationUserId: localCard.integrationUserId,
+    integrationCardId: localCard._id,
+    provider: IntegrationProvider.Graph,
+    providerTransactionId: data.id,
+    transactionType: data.type === 'credit' ? IntegrationTransactionType.Credit : IntegrationTransactionType.Debit,
+    transactionCategory: data.kind as any,
+    transactionMethod: IntegrationTransactionMethod.Card,
+    status: data.status as IntegrationTransactionStatus,
+    amount: data.amount,
+    currency: data.currency,
+    ...(data.custom_reference && { reference: data.custom_reference }),
+    description: data.description,
+    providerData: {
+      cardId: data.card_id,
+      balanceBefore: data.balance_before,
+      balanceAfter: data.balance_after,
+      linkedTransactionId: data.linked_transaction_id,
+      createdAt: data.created_at,
+      updatedAt: data.updated_at
+    },
+    raw: data,
+    createdAt: new Date(data.created_at),
+    updatedAt: new Date(data.updated_at)
+  };
+
+  const cardPayload: Partial<IntegrationCardAttributes> = {
+    workspaceId: localCard.workspaceId,
+    integrationUserId: localCard.integrationUserId,
+    provider: IntegrationProvider.Graph,
+    providerCardId: localCard.providerCardId,
+    balance: {
+      current: data.balance_after,
+      available: data.balance_after,
+      currency: data.currency
+    },
+    updatedAt: new Date(data.updated_at),
+    raw: data.card
+  };
+
+  return { transaction: transactionPayload, card: cardPayload };
 }
