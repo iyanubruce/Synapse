@@ -38,11 +38,10 @@ import {
   IntegrationTransactionMethod
 } from '../../constants/integrations';
 import * as IntegrationExchangeRateRepo from '../../database/repositories/integrations/exchange-rate';
-import { BadRequestError, NotImplementedError, NotSupportedError, ResourceNotFoundError } from '../../errors';
+import { BadGatewayError, BadRequestError, NotImplementedError, NotSupportedError, ResourceNotFoundError } from '../../errors';
 import { IProviderAdapter } from './IProviderAdapter';
-import workspace from 'src/api/v1/routes/workspace';
-import { da } from 'zod/v4/locales';
-import { create } from 'domain';
+import * as FinancialAccountRepo from '../../database/repositories/financial-account';
+import { CurrencyEnum } from '../../database/models/financial-account';
 
 export class GraphAdapter implements IProviderAdapter {
   private graph: GraphIntegration;
@@ -1423,8 +1422,9 @@ export class GraphAdapter implements IProviderAdapter {
     const graphData = GraphMappers.mapToGraphPayoutDestination(data);
     const response = await this.graph.GraphRequests.createPayoutDestination(graphData);
     console.log(integrationUserId);
+    console.log(response);
     const databaseData = GraphMappers.mapGraphPayoutDestinationToDatabase(
-      response.data,
+      response,
       existingAccount._id,
       new Types.ObjectId(workspaceId),
       new Types.ObjectId(integrationUserId)
@@ -1446,12 +1446,14 @@ export class GraphAdapter implements IProviderAdapter {
   }
 
   async listPayoutDestinations(workspaceId: string, userId?: string): Promise<UnifiedTypes.UnifiedPayoutDestination[]> {
+    console.log('Listing Graph payout destinations for workspace:', workspaceId, 'userId:', userId);
     const response = await IntegrationPayoutDestinationRepo.getAllIntegrationPayoutDestinations({
       workspaceId: new Types.ObjectId(workspaceId),
       provider: IntegrationProvider.Graph,
       ...(userId ? { integrationUserId: new Types.ObjectId(userId) } : {})
     });
 
+    console.log('Payout destinations from DB:', response);
     return response.map((dest) => DatabaseMappers.mapDatabasePayoutDestinationToUnified(dest));
   }
 
@@ -1459,22 +1461,64 @@ export class GraphAdapter implements IProviderAdapter {
     workspaceId: string,
     integrationUserId: string,
     data: UnifiedTypes.CreatePayoutInput
-  ): Promise<UnifiedTypes.UnifiedPayout> {
+  ): Promise<{ unifiedPayout: UnifiedTypes.UnifiedPayout; transaction: UnifiedTypes.UnifiedTransaction }> {
+    const charge = 10;
+    console.log('Creating Graph payout with data:', data);
+    const existingDestination = await IntegrationPayoutDestinationRepo.getIntegrationPayoutDestinationById(
+      new Types.ObjectId(data.destinationId)
+    );
+    if (
+      !existingDestination ||
+      existingDestination.workspaceId.toString() !== workspaceId ||
+      existingDestination.provider !== IntegrationProvider.Graph
+    ) {
+      throw new ResourceNotFoundError(`Payout destination ${data.destinationId} not found in workspace ${workspaceId}`);
+    }
+
+    const account = await FinancialAccountRepo.getFinancialAccountByWorkspaceIdAndCurrency(
+      new Types.ObjectId(workspaceId),
+      CurrencyEnum.USD
+    );
+    if (!account) {
+      throw new BadRequestError(`Financial account not found for workspace ${workspaceId} and currency USD`);
+    }
+    console.log('Destination Currency', existingDestination.currency);
+    if (account.balance < (data.amount + charge) / 100) {
+      throw new BadRequestError('Insufficient funds in financial account to create payout including charges');
+    }
+
+    data.destinationId = existingDestination.providerDestinationId;
     const graphData = GraphMappers.mapToGraphPayout(data);
-    const response = await this.graph.GraphRequests.createPayout(graphData);
+    let response;
+    try {
+      const session = await mongoose.startSession();
+      session.startTransaction();
+      const newBalance = account.balance - (data.amount + charge) / 100;
+      console.log('Updating financial account balance to:', newBalance);
+      const newAccount = await FinancialAccountRepo.updateBalance(workspaceId, newBalance, session);
+      console.log('Updated financial account:', newAccount);
+      response = await this.graph.GraphRequests.createPayout(graphData);
+
+      await session.commitTransaction();
+      session.endSession();
+    } catch (error) {
+      throw new BadGatewayError(`Failed to create payout: ${(error as Error).message}`);
+    }
 
     const payout = response.data.payout;
     const unifiedPayout = GraphMappers.mapGraphPayoutToUnified(payout);
 
     // Save transaction to database
     const databaseData = GraphMappers.mapGraphPayoutToDatabaseTransaction(
-      payout,
+      response,
       new Types.ObjectId(workspaceId),
       new Types.ObjectId(integrationUserId)
     );
-    await IntegrationTransactionRepo.createIntegrationTransaction(databaseData);
 
-    return unifiedPayout;
+    const createdTransaction = await IntegrationTransactionRepo.createIntegrationTransaction(databaseData);
+    const transaction = DatabaseMappers.mapDatabaseTransactionToUnified(createdTransaction);
+    console.log('Created payout and transaction:', unifiedPayout, transaction);
+    return { unifiedPayout, transaction };
   }
 
   async fetchPayout(workspaceId: string, payoutId: string): Promise<UnifiedTypes.UnifiedPayout> {
@@ -1483,13 +1527,33 @@ export class GraphAdapter implements IProviderAdapter {
   }
 
   async listPayouts(workspaceId: string, filters?: UnifiedTypes.ListPayoutsRequestData): Promise<UnifiedTypes.UnifiedPayout[]> {
-    const requestData: GraphInterfaces.ListPayoutsRequestData = {
-      page: filters?.page,
-      per_page: filters?.per_page || filters?.perPage
-    };
+    const page = filters?.page ? filters.page : 1;
+    const perPage = filters?.per_page ? filters.per_page : 100;
 
-    const response = await this.graph.GraphRequests.listPayouts(requestData);
-    return response.data.map(GraphMappers.mapGraphPayoutToUnified);
+    const payoutTransactions = await IntegrationTransactionRepo.getAllIntegrationTransactions(
+      {
+        transactionCategory: 'payout',
+        workspaceId: new Types.ObjectId(workspaceId),
+        provider: IntegrationProvider.Graph
+      },
+      {
+        limit: perPage,
+        skip: (page - 1) * perPage,
+        sort: { createdAt: -1 }
+      }
+    );
+
+    console.log(payoutTransactions);
+    const payouts: UnifiedTypes.UnifiedPayout[] = [];
+
+    for (const txn of payoutTransactions) {
+      if (txn.providerData?.payout) {
+        const payout = GraphMappers.mapGraphPayoutToUnified(txn.providerData.payout);
+        payouts.push(payout);
+      }
+    }
+
+    return payouts;
   }
 
   // Graph doesn't have offramp endpoints - these delegate to payout methods
@@ -1510,7 +1574,7 @@ export class GraphAdapter implements IProviderAdapter {
     integrationUserId: string,
     data: UnifiedTypes.CreatePayoutInput
   ): Promise<UnifiedTypes.UnifiedPayout> {
-    return this.createPayout(workspaceId, integrationUserId, data);
+    throw new BadGatewayError('Graph does not have separate offramp creation - use createPayout instead');
   }
 
   async acceptOfframpQuote(workspaceId: string, transferId: string): Promise<UnifiedTypes.UnifiedPayout> {

@@ -15,8 +15,8 @@ router.get('/destinations/:destinationId', payoutsHandler.fetchPayoutDestination
 
 // Payouts
 router.post('/create', payoutsHandler.createPayout);
-router.get('/user/:userId', validateRequest(payoutsValidation.listPayoutsSchema), payoutsHandler.listPayouts);
-router.get('/user/:userId/:payoutId', validateRequest(payoutsValidation.fetchPayoutSchema), payoutsHandler.fetchPayout);
+router.get('/', payoutsHandler.listPayouts);
+router.get('/:payoutId', payoutsHandler.fetchPayout);
 router.post('/:payoutId/finalize', payoutsHandler.finalizePayout);
 router.post(
   '/:payoutId/documents',

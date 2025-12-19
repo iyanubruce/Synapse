@@ -1713,15 +1713,15 @@ export function mapGraphPayoutDestinationToUnified(
     accountId: destination.account_id,
     label: destination.label,
     type: destination.type as UnifiedTypes.PayoutDestinationType,
-    wireType: destination.wire_type,
-    beneficiaryName: destination.beneficiary_name,
+    ...(destination.wire_type ? { wireType: destination.wire_type } : {}),
+    ...(destination.beneficiary_name ? { beneficiaryName: destination.beneficiary_name } : {}),
     beneficiaryAddress: destination.beneficiary_address,
-    accountNumber: destination.account_number,
-    accountType: destination.account_type,
-    routingNumber: destination.routing_number,
-    routingType: destination.routing_type,
-    bankName: destination.bank_name,
-    bankAddress: destination.bank_address,
+    ...(destination.account_number ? { accountNumber: destination.account_number } : {}),
+    ...(destination.account_type ? { accountType: destination.account_type } : {}),
+    ...(destination.routing_number ? { routingNumber: destination.routing_number } : {}),
+    ...(destination.routing_type ? { routingType: destination.routing_type } : {}),
+    ...(destination.bank_name ? { bankName: destination.bank_name } : {}),
+    ...(destination.bank_address ? { bankAddress: destination.bank_address } : {}),
     status: destination.is_deleted ? 'deleted' : 'active',
     isDeleted: destination.is_deleted,
     isActive: !destination.is_deleted,
@@ -1735,31 +1735,33 @@ export function mapGraphPayoutDestinationToUnified(
  * Map Graph payout destination to database
  */
 export function mapGraphPayoutDestinationToDatabase(
-  destination: GraphInterfaces.PayoutDestinationRecord,
+  destinationRaw: GraphInterfaces.CreatePayoutDestinationResponseData,
   accountId: Types.ObjectId,
   workspaceId: Types.ObjectId,
   integrationUserId: Types.ObjectId
 ): Partial<IntegrationPayoutDestinationAttributes> {
+  const destination = destinationRaw.data;
+  console.log('MAPPING GRAPH PAYOUT DESTINATION TO DB:', destination);
   return {
     workspaceId,
     integrationUserId,
     provider: IntegrationProvider.Graph,
     providerDestinationId: destination.id,
     destinationType: destination.type as any,
-    beneficiaryName: destination.beneficiary_name,
+    ...(destination.beneficiary_name ? { beneficiaryName: destination.beneficiary_name } : {}),
     sourceAccountId: accountId,
-    bankName: destination.bank_name,
-    accountNumber: destination.account_number,
-    accountName: destination.beneficiary_name,
-    routingNumber: destination.routing_number,
+    ...(destination.bank_name ? { bankName: destination.bank_name } : {}),
+    ...(destination.account_number ? { accountNumber: destination.account_number } : {}),
+    ...(destination.beneficiary_name ? { accountName: destination.beneficiary_name } : {}),
+    ...(destination.routing_number ? { routingNumber: destination.routing_number } : {}),
     label: destination.label,
     status: destination.is_deleted ? IntegrationPayoutDestinationStatus.Pending : IntegrationPayoutDestinationStatus.Active,
     isActive: !destination.is_deleted,
     isDeleted: destination.is_deleted,
     country: 'US', // Default, should be extracted from beneficiary address if available
-    currency: 'USD', // Default
+    currency: destination.currency || 'USD', // Default
     providerData: {
-      wireType: destination.wire_type,
+      wireType: destination.wire_type ?? undefined,
       routingType: destination.routing_type,
       accountType: destination.account_type,
       bankAddress: destination.bank_address,
@@ -1824,44 +1826,38 @@ function mapGraphPayoutStatus(status: string): UnifiedTypes.PayoutStatus {
  * Map Graph payout to database transaction
  */
 export function mapGraphPayoutToDatabaseTransaction(
-  payout: GraphInterfaces.PayoutRecord,
+  payout: GraphInterfaces.CreatePayoutResponseData,
   workspaceId: Types.ObjectId,
   integrationUserId: Types.ObjectId
 ): Partial<IntegrationTransactionAttributes> {
+  const transactionData = payout.data.transaction;
+  const payoutData = payout.data.payout;
   return {
     workspaceId,
     integrationUserId,
     provider: IntegrationProvider.Graph,
-    providerTransactionId: payout.id,
+    providerTransactionId: transactionData.id,
     transactionType: IntegrationTransactionType.Debit,
     transactionCategory: IntegrationTransactionCategory.Payout,
     transactionMethod: IntegrationTransactionMethod.BankTransfer,
     status: mapGraphPayoutStatusToIntegration(payout.status),
-
-    amount: payout.amount,
+    amount: transactionData.amount,
     currency: 'USD',
-    fee: payout.fee,
-
-    description: payout.description,
-
-    payoutDestinationId: payout.destination_id,
-
+    fee: payoutData.fee,
+    description: payoutData.description,
+    payoutDestinationId: payoutData.destination_id,
     providerData: {
-      accountId: payout.account_id,
-      type: payout.type,
-      statusCode: payout.status_code,
-      statusMessage: payout.status_message
+      transaction: transactionData,
+      payout: payoutData
     },
-
     raw: payout,
-
-    createdAt: new Date(payout.created_at),
-    updatedAt: new Date(payout.updated_at),
+    createdAt: new Date(transactionData.created_at),
+    updatedAt: new Date(transactionData.updated_at),
     completedAt:
       payout.status.toLowerCase() === 'completed' || payout.status.toLowerCase() === 'success'
-        ? new Date(payout.updated_at)
+        ? new Date(transactionData.updated_at)
         : undefined,
-    failedAt: payout.status.toLowerCase() === 'failed' ? new Date(payout.updated_at) : undefined
+    failedAt: payout.status.toLowerCase() === 'failed' ? new Date(transactionData.updated_at) : undefined
   };
 }
 

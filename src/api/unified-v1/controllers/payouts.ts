@@ -14,6 +14,7 @@ export const createPayoutDestination = async (
 
 export const listPayoutDestinations = async (workspaceId: string, provider: string, userId?: string) => {
   const adapter = getProviderAdapter(provider);
+  console.log('Controller - Listing payout destinations for workspace:', workspaceId, 'userId:', userId);
   return await adapter.listPayoutDestinations(workspaceId, userId);
 };
 

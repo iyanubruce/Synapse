@@ -1,11 +1,16 @@
 import mongoose, { Schema, Document, Types } from 'mongoose';
-
+export enum CurrencyEnum {
+  USD = 'USD',
+  EUR = 'EUR',
+  GBP = 'GBP',
+  NGN = 'NGN'
+}
 export interface FinancialAccountAttributes extends Document {
   _id: Types.ObjectId;
   workspaceId: Types.ObjectId;
   stripeCustomerId: string;
   balance: number; // in dollars
-  currency: string;
+  currency: CurrencyEnum;
   status: 'active' | 'suspended' | 'closed';
   metadata?: Record<string, any>;
   createdAt?: Date;
@@ -17,7 +22,7 @@ const financialAccountSchema = new Schema<FinancialAccountAttributes>(
     workspaceId: { type: Schema.Types.ObjectId, ref: 'Workspace', required: true },
     stripeCustomerId: { type: String, required: true },
     balance: { type: Number, required: true, default: 0 },
-    currency: { type: String, required: true, default: 'usd' },
+    currency: { type: String, required: true, default: CurrencyEnum.USD },
     status: {
       type: String,
       enum: ['active', 'suspended', 'closed'],

@@ -1073,16 +1073,25 @@ export interface CreatePayoutDestinationData {
 export interface PayoutDestinationRecord {
   id: string;
   account_id: string;
+  destination_account_id: string | null;
+  source_type: string;
+  destination_type: string;
   label: string;
   type: string;
-  wire_type: string;
-  beneficiary_name: string;
-  account_number: string;
-  account_type: string;
-  routing_number: string;
-  routing_type: string;
-  bank_name: string;
+  currency?: string;
+  wire_type: string | null;
+  address_code?: string | null;
+  address_network?: string | null;
+  account_name: string | null;
+  account_number: string | null;
+  account_type: string | null;
+  routing_number: string | null;
+  routing_type: string | null;
+  bank_id?: string | null;
+  bank_name: string | null;
+  bank_code?: string | null;
   bank_address: any;
+  beneficiary_name: string | null;
   beneficiary_address: any;
   is_deleted: boolean;
   created_at: string;
@@ -1129,7 +1138,7 @@ export interface CreatePayoutResponseData {
   status: string;
   message: string;
   data: {
-    payout: any;
+    payout: PayoutRecord;
     transaction: TransactionRecord;
   };
   meta?: string;

@@ -5,11 +5,15 @@ import logger from '../../utils/logger';
 import config from '../../config/env';
 import httpClient from '../../helpers/client';
 import { ProviderServerError } from '../../errors';
-
+import https from 'https';
 export default class hifiBridgeBase {
   private client = new httpClient({
-    baseUrl: config.application.isProd ? config.integrations.hifiBridge.baseUrl : config.integrations.hifiBridge.baseUrlSandbox,
-    timeout: 60000
+    baseUrl: config.application.isProd
+      ? config.integrations.hifiBridge.baseUrl
+      : config.integrations.hifiBridge.baseUrlSandbox.trim(),
+    timeout: 60000,
+    // In your httpClient creation
+    httpsAgent: new https.Agent({ family: 4 })
   });
 
   public async makeRequest(requestData: AxiosRequestConfig): Promise<AxiosResponse<any>> {

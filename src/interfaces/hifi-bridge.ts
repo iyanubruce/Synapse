@@ -2258,14 +2258,14 @@ export interface CreateOfframpRequestData {
   supportingDocumentUrl?: string;
   description?: string;
   source: {
-    amount: number;
+    amount?: number;
     currency: 'usdc' | 'usdt' | 'usdHifi' | HifiBridgeCurrency;
     chain: 'POLYGON' | 'ETHEREUM' | 'SOLANA' | 'BASE' | HifiBridgeChain;
     userId?: string;
     externalWalletId?: string;
   };
   destination: {
-    amount: number;
+    amount?: number;
     currency: string;
     accountId: string;
     userId?: string;

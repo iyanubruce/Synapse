@@ -968,6 +968,169 @@ export function mapHifiBridgeToDatabaseUbo(
 export function mapToHifiBridgeBankAccount(
   data: UnifiedTypes.CreateBankAccountInput
 ): HifiBridgeInterfaces.CreateAccountRequestData {
+  console.log('Mapping to HiFi Bridge Bank Account:', data);
+  const errors: string[] = [];
+  if (!data) {
+    throw new BadRequestError('No data provided for bank account creation');
+  }
+  // Validate required fields based on HiFi Bridge CreateAccountRequestData requirements
+  if (!data.rail) {
+    errors.push('Rail is required');
+  }
+  if (!data.type) {
+    errors.push(' Type is required');
+  }
+
+  // Validate account holder if provided
+  if (data.accountHolder) {
+    if (!data.accountHolder.type) {
+      errors.push('Account holder type is required');
+    }
+    if (!data.accountHolder.name) {
+      errors.push('Account holder name is required');
+    }
+    if (!data.accountHolder.email) {
+      errors.push('Account holder email is required');
+    }
+    if (data.accountHolder.address) {
+      if (!data.accountHolder.address.line1) {
+        errors.push('Account holder address line 1 is required');
+      }
+      if (!data.accountHolder.address.city) {
+        errors.push('Account holder city is required');
+      }
+      if (!data.accountHolder.address.country) {
+        errors.push('Account holder country is required');
+      }
+      if (!data.accountHolder.address.postalCode) {
+        errors.push('Account holder postal code is required');
+      }
+    }
+  }
+
+  // Validate rail-specific requirements
+  if (data.us) {
+    if (!data.us.accountNumber) {
+      errors.push('US account number is required');
+    }
+    if (!data.us.routingNumber) {
+      errors.push('US routing number is required');
+    }
+    if (!data.us.accountType) {
+      errors.push('US account type is required');
+    }
+    if (!data.us.currency) {
+      errors.push('US currency is required');
+    }
+  } else if (data.brazil) {
+    if (!data.brazil.pixKey) {
+      errors.push('Brazil PIX key is required');
+    }
+    if (!data.brazil.currency) {
+      errors.push('Brazil currency is required');
+    }
+  } else if (data.colombia) {
+    if (!data.colombia.bankName) {
+      errors.push('Colombia bank name is required');
+    }
+    if (!data.colombia.bankCode) {
+      errors.push('Colombia bank code is required');
+    }
+    if (!data.colombia.accountNumber) {
+      errors.push('Colombia account number is required');
+    }
+    if (!data.colombia.accountType) {
+      errors.push('Colombia account type is required');
+    }
+    if (!data.colombia.currency) {
+      errors.push('Colombia currency is required');
+    }
+  } else if (data.argentina) {
+    if (!data.argentina.accountType) {
+      errors.push('Argentina account type is required');
+    }
+    if (!data.argentina.accountNumber) {
+      errors.push('Argentina account number is required');
+    }
+    if (!data.argentina.currency) {
+      errors.push('Argentina currency is required');
+    }
+  } else if (data.mexico) {
+    if (!data.mexico.speiInstitutionCode) {
+      errors.push('Mexico SPEI institution code is required');
+    }
+    if (!data.mexico.speiClabe) {
+      errors.push('Mexico SPEI CLABE is required');
+    }
+    if (!data.mexico.currency) {
+      errors.push('Mexico currency is required');
+    }
+  } else if (data.africa) {
+    if (!data.africa.financialInstitute) {
+      errors.push('Africa financial institute is required');
+    }
+    if (!data.africa.accountType) {
+      errors.push('Africa account type is required');
+    }
+    if (!data.africa.accountNumber) {
+      errors.push('Africa account number is required');
+    }
+    if (!data.africa.currency) {
+      errors.push('Africa currency is required');
+    }
+    if (!data.africa.country) {
+      errors.push('Africa country is required');
+    }
+  } else if (data.brazilGlobalNetwork) {
+    if (!data.brazilGlobalNetwork.pix) {
+      errors.push('Brazil Global Network PIX is required');
+    }
+    if (!data.brazilGlobalNetwork.currency) {
+      errors.push('Brazil Global Network currency is required');
+    }
+  } else if (data.nigeriaGlobalNetwork) {
+    if (!data.nigeriaGlobalNetwork.bankName) {
+      errors.push('Nigeria Global Network bank name is required');
+    }
+    if (!data.nigeriaGlobalNetwork.accountNumber) {
+      errors.push('Nigeria Global Network account number is required');
+    }
+    if (!data.nigeriaGlobalNetwork.currency) {
+      errors.push('Nigeria Global Network currency is required');
+    }
+  } else if (data.mexicoGlobalNetwork) {
+    if (!data.mexicoGlobalNetwork.speiClabe) {
+      errors.push('Mexico Global Network SPEI CLABE is required');
+    }
+    if (!data.mexicoGlobalNetwork.currency) {
+      errors.push('Mexico Global Network currency is required');
+    }
+  } else if (data.hongKongGlobalNetwork) {
+    if (!data.hongKongGlobalNetwork.bankName) {
+      errors.push('Hong Kong Global Network bank name is required');
+    }
+    if (!data.hongKongGlobalNetwork.accountNumber) {
+      errors.push('Hong Kong Global Network account number is required');
+    }
+    if (!data.hongKongGlobalNetwork.currency) {
+      errors.push('Hong Kong Global Network currency is required');
+    }
+  } else if (data.chinaGlobalNetwork) {
+    if (!data.chinaGlobalNetwork.bankName) {
+      errors.push('China Global Network bank name is required');
+    }
+    if (!data.chinaGlobalNetwork.accountNumber) {
+      errors.push('China Global Network account number is required');
+    }
+    if (!data.chinaGlobalNetwork.currency) {
+      errors.push('China Global Network currency is required');
+    }
+  }
+
+  // Throw all errors at once
+  if (errors.length > 0) {
+    throw new BadRequestError(`HiFi Bridge bank account validation failed:\n- ${errors.join('\n- ')}`);
+  }
   const requestData: HifiBridgeInterfaces.CreateAccountRequestData = {
     rail: data.rail,
     type: data.type,
@@ -976,7 +1139,7 @@ export function mapToHifiBridgeBankAccount(
           type: data.accountHolder.type,
           name: data.accountHolder.name,
           email: data.accountHolder.email,
-          phone: data.accountHolder.phone,
+          ...(data.accountHolder.phone ? { phone: data.accountHolder.phone } : {}),
           address: data.accountHolder.address
             ? {
                 addressLine1: data.accountHolder.address.line1,
@@ -989,9 +1152,9 @@ export function mapToHifiBridgeBankAccount(
             : undefined,
           ...(data.accountHolder.idType ? { idType: data.accountHolder.idType } : {}),
           ...(data.accountHolder.idNumber ? { idNumber: data.accountHolder.idNumber } : {}),
-          dateOfBirth: data.accountHolder.dateOfBirth,
-          nationality: data.accountHolder.nationality,
-          formationDate: data.accountHolder.formationDate
+          ...(data.accountHolder.dateOfBirth ? { dateOfBirth: data.accountHolder.dateOfBirth } : {}),
+          ...(data.accountHolder.nationality ? { nationality: data.accountHolder.nationality } : {}),
+          ...(data.accountHolder.formationDate ? { formationDate: data.accountHolder.formationDate } : {})
         }
       : undefined
   };
@@ -1780,6 +1943,9 @@ export function mapDatabaseSwapToUnified(transaction: IntegrationTransactionAttr
  * Map unified payout input to HiFi Bridge offramp request
  */
 export function mapToHifiBridgeOfframp(data: UnifiedTypes.CreatePayoutInput): HifiBridgeInterfaces.CreateOfframpRequestData {
+  if (!data.destination?.amount && !data.source.amount) {
+    throw new BadRequestError('Either destination.amount or source amount must be provided');
+  }
   return {
     requestId: data.requestId || crypto.randomUUID(),
     purposeOfPayment: data.purposeOfPayment || data.purpose,
@@ -1787,14 +1953,14 @@ export function mapToHifiBridgeOfframp(data: UnifiedTypes.CreatePayoutInput): Hi
     supportingDocumentUrl: data.supportingDocumentUrl,
     description: data.description,
     source: {
-      amount: data.source?.amount || data.amount,
+      ...(data.source?.amount ? { amount: data.source.amount } : {}),
       currency: (data.source?.currency || data.sourceCurrency || 'usdc') as any,
       chain: (data.source?.chain || 'POLYGON') as any,
       ...(data.source?.userId ? { userId: data.source.userId } : {}),
       ...(data.source?.externalWalletId ? { externalWalletId: data.source?.externalWalletId } : {})
     },
     destination: {
-      amount: data.destination?.amount || data.amount,
+      ...(data.destination?.amount ? { amount: data.destination.amount } : {}),
       currency: data.destination?.currency || data.destinationCurrency || 'usd',
       accountId: data.destination?.accountId || data.destinationId,
       userId: data.destination?.userId!,

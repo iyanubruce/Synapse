@@ -49,6 +49,17 @@ export async function getFinancialAccountByWorkspaceId(
   return await query.exec();
 }
 
+export async function getFinancialAccountByWorkspaceIdAndCurrency(
+  workspaceId: Types.ObjectId,
+  currency: string,
+  session?: ClientSession
+): Promise<FinancialAccountAttributes | null> {
+  const query = FinancialAccount.findOne({ workspaceId, currency });
+  if (session) {
+    query.session(session);
+  }
+  return await query.exec();
+}
 export async function getFinancialAccountByStripeCustomerIdAndCurrency(
   stripeCustomerId: string,
   currency: string,

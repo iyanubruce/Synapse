@@ -173,6 +173,29 @@ export default function handleErrors(err: Error, req: Request, res: Response, _n
       data: errors
     });
   }
+
+  // Handle TypeError for undefined property access
+  if (err instanceof TypeError && err.message.includes('Cannot read properties of undefined')) {
+    // Extract the property name from the error message
+    const propertyMatch = err.message.match(/reading '([^']+)'/);
+    const property = propertyMatch ? propertyMatch[1] : 'unknown property';
+
+    logger.error(`TYPE ERROR - UNDEFINED PROPERTY ACCESS ==> ${req.method} ${req.path}`, {
+      message: err.message,
+      stack: err.stack,
+      property
+    });
+
+    return res.status(HttpStatus.INTERNAL_SERVER_ERROR).json({
+      status: 'error',
+      message: 'An unexpected error occurred while processing your request. Please try again.',
+      data: {
+        type: 'undefined_property_access',
+        details: `Attempted to access property '${property}' of an undefined object`
+      }
+    });
+  }
+
   logger.error('INTERNAL SERVER ERROR --> ', {
     name: err.name,
     message: err.message,

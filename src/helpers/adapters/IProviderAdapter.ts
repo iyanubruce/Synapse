@@ -262,7 +262,9 @@ export interface IProviderAdapter {
     workspaceId: string,
     integrationUserId: string,
     data: UnifiedTypes.CreatePayoutInput
-  ): Promise<UnifiedTypes.UnifiedPayout>;
+  ): Promise<
+    UnifiedTypes.UnifiedPayout | { unifiedPayout: UnifiedTypes.UnifiedPayout; transaction: UnifiedTypes.UnifiedTransaction }
+  >;
   fetchPayout(workspaceId: string, payoutId: string): Promise<UnifiedTypes.UnifiedPayout>;
   listPayouts(workspaceId: string, filters?: UnifiedTypes.ListPayoutsRequestData): Promise<UnifiedTypes.UnifiedPayout[]>;
   finalizePayout(workspaceId: string, transactionId: string): Promise<UnifiedTypes.UnifiedPayout>;

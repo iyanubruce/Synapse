@@ -208,7 +208,8 @@ export class HifiBridgeAdapter implements IProviderAdapter {
       throw new BadRequestError(`User ${userId} not found`);
     }
     const response = await this.hifiBridge.HifiBridgeRequests.retrieveKycRequirements(existingUser.providerUserId, rails);
-    const unifiedResponse = HifiBridgeMappers.mapHifiBridgeKycRequirementsToUnifiedKycRequirements(response);
+    let unifiedResponse = HifiBridgeMappers.mapHifiBridgeKycRequirementsToUnifiedKycRequirements(response);
+    unifiedResponse.userId = userId;
     return unifiedResponse;
   }
 
@@ -560,7 +561,11 @@ export class HifiBridgeAdapter implements IProviderAdapter {
 
     const existingUser = await IntegrationUserRepo.getIntegrationUserById(new Types.ObjectId(userId));
     console.log('existing user', existingUser);
-    if (!existingUser || existingUser.workspaceId.toString() !== workspaceId) {
+    if (
+      !existingUser ||
+      existingUser.workspaceId.toString() !== workspaceId ||
+      existingUser.provider !== IntegrationProvider.HifiBridge
+    ) {
       throw new ResourceNotFoundError(`User ${userId} not found`);
     }
 
@@ -1660,8 +1665,7 @@ export class HifiBridgeAdapter implements IProviderAdapter {
     integrationUserId: string,
     data: UnifiedTypes.CreatePayoutInput
   ): Promise<UnifiedTypes.UnifiedPayout> {
-    // For HiFi Bridge, createPayout is the same as createOfframp
-    return this.createOfframp(workspaceId, integrationUserId, data);
+    throw new BadRequestError('Use createOfframp method for HiFi Bridge payouts');
   }
 
   async fetchPayout(workspaceId: string, payoutId: string): Promise<UnifiedTypes.UnifiedPayout> {
