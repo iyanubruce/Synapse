@@ -9,5 +9,5 @@ router.post('/graph', WebhookController.handleGraphWebhook);
 
 // Add endpoints for other providers as needed
 // router.post('/hifi', WebhookController.handleHifiWebhook);
-// router.post('/brail', WebhookController.handleBrailWebhook);
+router.post('/brail', WebhookController.handleBrailWebhook);
 export default router;

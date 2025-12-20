@@ -592,6 +592,7 @@ export interface UnifiedCard {
 export interface ListBankAccountsRequestData {
   page?: number;
   per_page?: number;
+  limit?: number;
   from?: string;
   to?: string;
   userId?: string;

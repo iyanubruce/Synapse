@@ -12,6 +12,8 @@ import swapsRouter from './swaps';
 import payoutsRouter from './payouts';
 import providerSpecificRouter from './provider-specific';
 import offramps from './offramps';
+import onramps from './onramps';
+
 const unifiedV1Router = Router();
 
 // Core user management
@@ -38,6 +40,8 @@ unifiedV1Router.use('/payouts', payoutsRouter);
 //Offramps
 unifiedV1Router.use('/offramps', offramps);
 
+// Onramps
+unifiedV1Router.use('/onramps', onramps);
 // Provider-specific endpoints
 unifiedV1Router.use('/provider', providerSpecificRouter);
 

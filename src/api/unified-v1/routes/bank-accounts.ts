@@ -13,11 +13,7 @@ router.get('/', bankAccountsHandler.listBankAccounts);
 router.get('/:accountId', bankAccountsHandler.getBankAccount);
 router.post('/user/:userId', bankAccountsHandler.createBankAccount);
 router.patch('/:accountId', bankAccountsHandler.updateBankAccount);
-router.delete(
-  '/:accountId',
-  validateRequest(bankAccountsValidation.deleteBankAccountSchema),
-  bankAccountsHandler.deleteBankAccount
-);
+router.delete('/:accountId', bankAccountsHandler.deleteBankAccount);
 
 // Whitelist routes
 router.post('/:accountId/whitelist', bankAccountsHandler.addWhitelistAccount);

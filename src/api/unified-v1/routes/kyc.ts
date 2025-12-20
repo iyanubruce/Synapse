@@ -13,7 +13,7 @@ router.get('/statuses', kycHandler.listAllKycStatuses);
 router.get('/:userId/info', kycHandler.retrieveKycInfo);
 router.get('/:userId/status', kycHandler.retrieveKycStatus);
 router.get('/:userId/requirements', kycHandler.retrieveKycRequirements);
-
+router.post('/:userId/link', kycHandler.generateKycLink);
 // KYC Operations
 router.patch('/:userId', kycHandler.updateKyc);
 router.post('/:userId/submit', kycHandler.submitKyc);

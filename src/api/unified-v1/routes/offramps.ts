@@ -8,9 +8,9 @@ router.use(verifyApiKey());
 router.use(assignCryptoWalletProvider());
 // Offramps
 router.get('/user/:userId', offrampHandler.listOfframps);
-router.get('/user/:userId/:offrampId', offrampHandler.retrieveOfframp);
-router.post('/user/:userId/rate', offrampHandler.retrieveOfframpRate);
-router.post('/user/:userId', offrampHandler.createOfframp);
+router.get('/:offrampId', offrampHandler.retrieveOfframp);
+router.post('/rate', offrampHandler.retrieveOfframpRate);
+router.post('/', offrampHandler.createOfframp);
 router.post('/user/:userId/:offrampId/accept', offrampHandler.acceptOfframpQuote);
 
 export default router;

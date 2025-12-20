@@ -1005,6 +1005,9 @@ export function mapToHifiBridgeBankAccount(
       if (!data.accountHolder.address.postalCode) {
         errors.push('Account holder postal code is required');
       }
+      if (!data.accountHolder.address.state) {
+        errors.push('Account holder enter state province region in the  state field');
+      }
     }
   }
 
@@ -1357,123 +1360,163 @@ export function mapHifiBridgeVirtualAccountToDatabaseAccount(
 /**
  * Maps HiFi Bridge AccountObject or VirtualAccountObject to database IntegrationAccount format
  */
+
+function isAccountUS(account: HifiBridgeInterfaces.AccountObject): account is HifiBridgeInterfaces.AccountObjectUS {
+  return 'us' in account;
+}
+
+function isAccountNG(account: HifiBridgeInterfaces.AccountObject): account is HifiBridgeInterfaces.AccountObjectNG {
+  return 'nigeriaGlobalNetwork' in account;
+}
+
 export function mapHifiBridgeToDatabaseAccount(
-  account: HifiBridgeInterfaces.AccountObject | HifiBridgeInterfaces.VirtualAccountObject,
+  account: HifiBridgeInterfaces.AccountObject | any,
   workspaceId: Types.ObjectId,
   integrationUserId: Types.ObjectId
 ): Partial<IntegrationAccountAttributes> {
   // Check if it's a virtual account or bank account
-  const isVirtualAccount = 'destination' in account && 'depositInstructions' in account;
 
-  if (isVirtualAccount) {
-    const virtualAccount = account as HifiBridgeInterfaces.VirtualAccountObject;
-
-    return {
-      workspaceId,
-      integrationUserId,
-      provider: IntegrationProvider.HifiBridge,
-      providerAccountId: virtualAccount.id,
-      accountType: 'virtual_account' as any,
-
-      // Virtual account specific fields
-      virtualAccountNumber:
-        virtualAccount.depositInstructions?.ach?.accountNumber || virtualAccount.depositInstructions?.wire?.accountNumber,
-      virtualAccountType: virtualAccount.source?.paymentRail?.join(','),
-
-      // Bank details from deposit instructions
-      bankName: virtualAccount.depositInstructions?.bankName,
-      routingNumber:
-        virtualAccount.depositInstructions?.ach?.routingNumber || virtualAccount.depositInstructions?.wire?.routingNumber,
-      swiftCode: virtualAccount.depositInstructions?.swiftCode,
-      accountNumber:
-        virtualAccount.depositInstructions?.ach?.accountNumber || virtualAccount.depositInstructions?.wire?.accountNumber,
-
-      // Destination (crypto) details
-      chain: virtualAccount.destination?.chain,
-      walletAddress: virtualAccount.destination?.walletAddress,
-
-      // Currency information
-      currency: virtualAccount.source?.currency?.toUpperCase(),
-
-      // Status
-      status:
-        virtualAccount.status === 'activated'
-          ? IntegrationAccountStatusDetailed.Active
-          : IntegrationAccountStatusDetailed.Inactive,
-      isActive: virtualAccount.status === 'activated',
-
-      // Holder information from beneficiary
-      holderName: virtualAccount.depositInstructions?.beneficiary?.name,
-      holderType: IntegrationHolderType.Individual,
-
-      // Provider metadata
-      providerData: {
-        userId: virtualAccount.userId,
-        settlementRuleId: virtualAccount.settlementRuleId,
-        sourceCurrency: virtualAccount.source?.currency,
-        destinationCurrency: virtualAccount.destination?.currency,
-        destinationChain: virtualAccount.destination?.chain,
-        externalWalletId: virtualAccount.destination?.externalWalletId,
-        paymentRails: virtualAccount.source?.paymentRail,
-        reference: virtualAccount.depositInstructions?.reference,
-        depositBy: virtualAccount.depositInstructions?.depositBy,
-        instruction: virtualAccount.depositInstructions?.instruction,
-        microDeposits: virtualAccount.microDeposits,
-        createdAt: virtualAccount.createdAt,
-        updatedAt: virtualAccount.updatedAt
-      },
-
-      // Raw data
-      raw: virtualAccount,
-      isDeleted: false,
-      isPrimary: false
-    };
-  } else {
-    const bankAccount = account as HifiBridgeInterfaces.AccountObject;
-
+  if (isAccountNG(account)) {
+    const bankAccount = account as HifiBridgeInterfaces.AccountObjectNG;
     return {
       workspaceId,
       integrationUserId,
       provider: IntegrationProvider.HifiBridge,
       providerAccountId: bankAccount.id,
-      accountType: 'bank_account' as any,
+      accountType: 'bank' as IntegrationAccountType,
+      // Assuming IntegrationAccountType enum has 'bank_account' or similar
+      accountNumber: bankAccount.nigeriaGlobalNetwork?.accountNumber || bankAccount.accountNumber,
+      bankName: bankAccount.nigeriaGlobalNetwork?.bankName || bankAccount.bankName,
+      country: bankAccount.accountHolder?.address?.country || bankAccount.beneficiaryCountry || bankAccount.bankCountry,
+      currency:
+        bankAccount.nigeriaGlobalNetwork?.currency?.toUpperCase() ||
+        bankAccount.currency?.toUpperCase() ||
+        bankAccount.rail?.currency?.toUpperCase(),
+      holderName: bankAccount.accountHolder?.name || bankAccount.accountOwnerName,
+      holderType:
+        bankAccount.accountHolder?.type === 'individual' ? IntegrationHolderType.Individual : IntegrationHolderType.Business,
+      status: IntegrationAccountStatusDetailed.Active,
+      isActive: true,
+      isVerified: bankAccount.isValid || false,
+      providerData: {
+        userId: bankAccount.userId,
+        type: bankAccount.type,
+        accountOwnerType: bankAccount.accountOwnerType,
+        beneficiaryStreetLine1: bankAccount.beneficiaryStreetLine1,
+        beneficiaryCity: bankAccount.beneficiaryCity,
+        beneficiaryCountry: bankAccount.beneficiaryCountry,
+        bankCountry: bankAccount.bankCountry,
+        accountId: bankAccount.accountId,
+        isValid: bankAccount.isValid,
+        reason: bankAccount.reason,
+        rail: bankAccount.rail,
+        accountHolderAddress: bankAccount.accountHolder?.address,
+        nigeriaGlobalNetwork: bankAccount.nigeriaGlobalNetwork,
+        createdAt: bankAccount.createdAt,
+        updatedAt: bankAccount.createdAt
+      },
+      raw: bankAccount,
+      isDeleted: false,
+      isPrimary: false
+    };
+  } else if (isAccountUS(account)) {
+    const bankAccount = account as HifiBridgeInterfaces.AccountObjectUS;
+    return {
+      workspaceId,
+      integrationUserId,
+      provider: IntegrationProvider.HifiBridge,
+      providerAccountId: bankAccount.id,
+      accountType: 'bank' as IntegrationAccountType,
 
       // Account holder information
-      holderName: bankAccount.accountHolder?.name,
+      holderName: bankAccount.accountHolder?.name || bankAccount.beneficiaryName,
       holderType:
         bankAccount.accountHolder?.type === 'individual' ? IntegrationHolderType.Individual : IntegrationHolderType.Business,
 
       // US bank account details
-      bankName: bankAccount.us?.bankName,
-      bankCode: bankAccount.us?.bankCountry,
-      accountNumber: bankAccount.us?.accountNumber,
-      routingNumber: bankAccount.us?.routingNumber,
+      bankName: bankAccount.us?.bankName || bankAccount.bankName,
+      accountNumber: bankAccount.us?.accountNumber || bankAccount.accountNumber,
+      routingNumber: bankAccount.us?.routingNumber || bankAccount.routingNumber,
       swiftCode: bankAccount.us?.swiftCode || undefined,
       iban: bankAccount.us?.iban || undefined,
 
       // Location and currency
-      country: bankAccount.us?.bankCountry,
-      currency: bankAccount.us?.currency?.toUpperCase() || bankAccount.rail?.currency?.toUpperCase(),
+      country: bankAccount.us?.bankCountry || bankAccount.beneficiaryCountry,
+      currency:
+        bankAccount.us?.currency?.toUpperCase() ||
+        bankAccount.currency?.toUpperCase() ||
+        bankAccount.rail?.currency?.toUpperCase(),
 
       // Status - HiFi Bridge accounts are typically active when returned
       status: IntegrationAccountStatusDetailed.Active,
       isActive: true,
-      isVerified: true,
+      isVerified: bankAccount.isValid,
 
       // Provider metadata
       providerData: {
+        accountId: bankAccount.accountId,
+        userId: bankAccount.userId,
         accountHolderAddress: bankAccount.accountHolder?.address,
         bankAddress: bankAccount.us?.bankAddress,
-        accountType: bankAccount.us?.accountType,
+        accountType: bankAccount.us?.accountType || bankAccount.accountType,
+        accountOwnerName: bankAccount.accountOwnerName,
+        accountOwnerType: bankAccount.accountOwnerType,
+        beneficiaryName: bankAccount.beneficiaryName,
+        beneficiaryStreetLine1: bankAccount.beneficiaryStreetLine1,
+        beneficiaryStreetLine2: bankAccount.beneficiaryStreetLine2,
+        beneficiaryCity: bankAccount.beneficiaryCity,
+        beneficiaryState: bankAccount.beneficiaryState,
+        beneficiaryPostalCode: bankAccount.beneficiaryPostalCode,
+        beneficiaryCountry: bankAccount.beneficiaryCountry,
         railType: bankAccount.rail?.railType,
         paymentRail: bankAccount.rail?.paymentRail,
         railCurrency: bankAccount.rail?.currency,
+        reason: bankAccount.reason,
         createdAt: bankAccount.createdAt,
         updatedAt: bankAccount.updatedAt
       },
 
       // Raw data
       raw: bankAccount,
+      isDeleted: false,
+      isPrimary: false
+    };
+  } else {
+    return {
+      workspaceId,
+      integrationUserId,
+      provider: IntegrationProvider.HifiBridge,
+      providerAccountId: account.id,
+      accountType: 'bank' as IntegrationAccountType,
+      // Assuming IntegrationAccountType enum has 'bank_account' or similar
+      accountNumber: account.accountNumber || account.accountNumber,
+      bankName: account.bankName || account.bankName,
+      country: account.accountHolder?.address?.country || account.beneficiaryCountry || account.bankCountry,
+      currency: account.currency?.toUpperCase() || account.currency?.toUpperCase() || account.rail?.currency?.toUpperCase(),
+      holderName: account.accountHolder?.name || account.accountOwnerName,
+      holderType:
+        account.accountHolder?.type === 'individual' ? IntegrationHolderType.Individual : IntegrationHolderType.Business,
+      status: IntegrationAccountStatusDetailed.Active,
+      isActive: true,
+      isVerified: account.isValid || false,
+      providerData: {
+        userId: account.userId,
+        type: account.type,
+        accountOwnerType: account.accountOwnerType,
+        beneficiaryStreetLine1: account.beneficiaryStreetLine1,
+        beneficiaryCity: account.beneficiaryCity,
+        beneficiaryCountry: account.beneficiaryCountry,
+        bankCountry: account.bankCountry,
+        accountId: account.accountId,
+        isValid: account.isValid,
+        reason: account.reason,
+        rail: account.rail,
+        accountHolderAddress: account.accountHolder?.address,
+        // nigeriaGlobalNetwork: account.nigeriaGlobalNetwork,
+        createdAt: account.createdAt,
+        updatedAt: account.createdAt
+      },
+      raw: account,
       isDeleted: false,
       isPrimary: false
     };
@@ -2157,7 +2200,7 @@ export function mapHifiBridgeOfframpToDatabaseTransaction(
     provider: IntegrationProvider.HifiBridge,
     providerTransactionId: details.id,
     transactionType: IntegrationTransactionType.Debit,
-    transactionCategory: IntegrationTransactionCategory.Payout,
+    transactionCategory: IntegrationTransactionCategory.Offramp,
     transactionMethod: IntegrationTransactionMethod.BankTransfer,
     status: mapHifiBridgeOfframpStatusToIntegration(details.status),
 
@@ -2201,6 +2244,63 @@ export function mapHifiBridgeOfframpToDatabaseTransaction(
   };
 }
 
+//Onramps
+export function mapHifiBridgeOnrampToDatabaseTransaction(
+  onramp: HifiBridgeInterfaces.OnrampRecordObject,
+  workspaceId: Types.ObjectId,
+  integrationUserId: Types.ObjectId
+): Partial<IntegrationTransactionAttributes> {
+  const details = onramp.transferDetails;
+
+  return {
+    workspaceId,
+    integrationUserId,
+    provider: IntegrationProvider.HifiBridge,
+    providerTransactionId: details.id,
+    transactionType: IntegrationTransactionType.Credit,
+    transactionCategory: IntegrationTransactionCategory.Onramp,
+    transactionMethod: IntegrationTransactionMethod.BankTransfer,
+    status: mapHifiBridgeOfframpStatusToIntegration(details.status),
+
+    amount: details.destination.amount || 0,
+    currency: details.destination.currency,
+    sourceAmount: details.source.amount,
+    sourceCurrency: details.source.currency,
+    destinationAmount: details.destination.amount || 0,
+    destinationCurrency: details.destination.currency,
+
+    fee: details.developerFee?.fees?.reduce((sum: any, fee: any) => sum + parseFloat(fee.amount), 0),
+
+    reference: details.requestId,
+    description: `Onramp from ${details.source.currency} to ${details.destination.currency}`,
+
+    walletDetails: {
+      chain: details.destination.chain,
+      ...(details.destination.walletAddress ? { walletAddress: details.destination.walletAddress } : {}),
+      transactionHash: details.receipt.transactionHash || undefined
+    },
+
+    exchangeRate: parseFloat(details.quoteInformation?.rate || '0'),
+
+    providerData: {
+      transferType: onramp.transferType,
+      requestId: details.requestId,
+      quoteInformation: details.quoteInformation,
+      receipt: details.receipt,
+      source: details.source,
+      destination: details.destination,
+      developerFee: details.developerFee,
+      virtualAccountId: details.virtualAccountId,
+      depositInfo: details.depositInfo
+    },
+
+    raw: onramp,
+
+    initiatedAt: new Date(details.createdAt),
+    completedAt: details.status === 'COMPLETED' ? new Date(details.updatedAt) : undefined,
+    failedAt: details.status.includes('FAILED') ? new Date(details.updatedAt) : undefined
+  };
+}
 function mapHifiBridgeOfframpStatusToIntegration(status: string): IntegrationTransactionStatus {
   const statusMap: Record<string, IntegrationTransactionStatus> = {
     NOT_INITIATED: IntegrationTransactionStatus.Pending,

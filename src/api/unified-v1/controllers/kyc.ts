@@ -45,6 +45,16 @@ export const retrieveKycRequirements = async (
   return await adapter.retrieveKycRequirements(workspaceId, userId, rails);
 };
 
+export const generateKycLink = async (
+  workspaceId: string,
+  userId: string,
+  provider: string,
+  data: HifiBridgeInterfaces.KycLinkForUnlockingRails
+) => {
+  const adapter = getProviderAdapter(provider);
+  return await adapter.generateKycLink(workspaceId, userId, data);
+};
+
 export const updateKyc = async (
   workspaceId: string,
   provider: string,

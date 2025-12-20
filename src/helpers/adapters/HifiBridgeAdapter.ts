@@ -294,6 +294,27 @@ export class HifiBridgeAdapter implements IProviderAdapter {
     throw new Error('HifiBridge does not support Get Country Requirements functionality');
   }
 
+  async generateKycLink(
+    workspaceId: string,
+    userId: string,
+    data: HifiBridgeInterfaces.KycLinkForUnlockingRails
+  ): Promise<HifiBridgeInterfaces.KycLinkObject> {
+    const existingUser = await IntegrationUserRepo.getIntegrationUserById(new Types.ObjectId(userId));
+
+    if (
+      !existingUser ||
+      existingUser.provider !== IntegrationProvider.HifiBridge ||
+      existingUser.workspaceId.toString() !== workspaceId
+    ) {
+      throw new BadRequestError(`User ${userId} not found`);
+    }
+
+    data.userId = existingUser.providerUserId;
+    console.log('data:', data);
+    const response = await this.hifiBridge.HifiBridgeRequests.generateKycLink(data);
+
+    return response;
+  }
   ///DOCUMENTS & BENEFICIAL OWNERS
   async listAllDocuments(entityId: string, workspaceId: string): Promise<UnifiedTypes.UnifiedDocument[]> {
     const existingUser = await IntegrationUserRepo.getIntegrationUserById(new Types.ObjectId(entityId));
@@ -537,22 +558,23 @@ export class HifiBridgeAdapter implements IProviderAdapter {
     const filter = DatabaseMappers.buildBankAccountFilter(workspaceId, IntegrationProvider.HifiBridge, data, userId);
 
     const accounts = await IntegrationAccountRepo.getAllIntegrationAccounts(filter, {
-      limit: data.per_page || 100,
-      skip: data.page ? (data.page - 1) * (data.per_page || 100) : 0,
+      limit: data.limit || 100,
+      skip: data.page ? (data.page - 1) * (data.limit || 100) : 0,
       sort: { createdAt: -1 }
     });
-
+    console.log('accounts retrieved from db', accounts.length);
     return accounts.map((account) => DatabaseMappers.mapDatabaseAccountToUnified(account));
   }
 
   async getBankAccount(workspaceId: string, accountId: string): Promise<UnifiedTypes.UnifiedBankAccount> {
     const existingAccount = await IntegrationAccountRepo.getIntegrationAccountById(new Types.ObjectId(accountId));
+    console.log('existing account', existingAccount);
     if (
       !existingAccount ||
       existingAccount.provider !== IntegrationProvider.HifiBridge ||
-      existingAccount.workspaceId !== new Types.ObjectId(workspaceId)
+      existingAccount.workspaceId.toString() !== workspaceId
     ) {
-      throw new Error(`Account ${accountId} not found`);
+      throw new ResourceNotFoundError(`Account ${accountId} not found`);
     }
     return DatabaseMappers.mapDatabaseAccountToUnified(existingAccount);
   }
@@ -569,15 +591,16 @@ export class HifiBridgeAdapter implements IProviderAdapter {
       throw new ResourceNotFoundError(`User ${userId} not found`);
     }
 
-    const requestData = HifiBridgeMappers.mapToHifiBridgeBankAccount(data);
-    const createResponse = await this.hifiBridge.HifiBridgeRequests.createAccount(existingUser.providerUserId, requestData);
+    // const requestData = HifiBridgeMappers.mapToHifiBridgeBankAccount(data);
+    // console.log('data passed to hifi', requestData);
+    const createResponse = await this.hifiBridge.HifiBridgeRequests.createAccount(existingUser.providerUserId, data);
 
     // Fetch the created account to get full details
     const accountDetails = await this.hifiBridge.HifiBridgeRequests.retrieveAccount(
       existingUser.providerUserId,
       createResponse.id
     );
-
+    console.log('account details', accountDetails);
     const databaseAccountData = HifiBridgeMappers.mapHifiBridgeToDatabaseAccount(
       accountDetails,
       existingUser.workspaceId,
@@ -1539,15 +1562,23 @@ export class HifiBridgeAdapter implements IProviderAdapter {
   // ==================== PAYOUT / OFFRAMP METHODS ====================
 
   async listOfframps(workspaceId: string, filters?: UnifiedTypes.ListPayoutsRequestData): Promise<UnifiedTypes.UnifiedPayout[]> {
-    const requestData: HifiBridgeInterfaces.ListOfframpsRequestData = {
-      userId: filters?.userId,
-      limit: filters?.limit?.toString() || filters?.perPage?.toString(),
-      createdBefore: filters?.createdBefore || filters?.to,
-      createdAfter: filters?.createdAfter || filters?.from
+    // 1. Correctly define the filter using $in for multiple categories
+    const queryFilter = {
+      workspaceId, // Repository handles conversion to ObjectId if needed
+      provider: IntegrationProvider.HifiBridge,
+      transactionCategory: {
+        $in: [IntegrationTransactionCategory.Offramp]
+      }
     };
 
-    const response = await this.hifiBridge.HifiBridgeRequests.listOfframps(requestData);
-    return response.records.map(HifiBridgeMappers.mapHifiBridgeOfframpToUnified);
+    // 2. Pass the dynamic queryFilter instead of the hardcoded one
+    const payouts = await IntegrationTransactionRepo.getAllIntegrationTransactions(queryFilter, {
+      limit: filters?.limit || filters?.perPage || 100,
+      skip: filters?.skip || ((filters?.page || 1) - 1) * (filters?.perPage || 100)
+    });
+
+    console.log(`Fetched ${payouts.length} payouts from DB`);
+    return payouts.map((payout) => payout.raw);
   }
 
   async retrieveOfframp(workspaceId: string, transferId: string): Promise<UnifiedTypes.UnifiedPayout> {
@@ -1555,7 +1586,9 @@ export class HifiBridgeAdapter implements IProviderAdapter {
     return HifiBridgeMappers.mapHifiBridgeOfframpToUnified(response);
   }
 
+  //Offramps
   async retrieveOfframpRate(data: UnifiedTypes.RetrieveOfframpRateInput): Promise<UnifiedTypes.UnifiedOfframpRate> {
+    console.log('Retrieving offramp rate with data:', data);
     const requestData: HifiBridgeInterfaces.RetrieveOfframpRateRequestData = {
       fromCurrency: data.fromCurrency as any,
       toCurrency: data.toCurrency as any
@@ -1570,17 +1603,21 @@ export class HifiBridgeAdapter implements IProviderAdapter {
     integrationUserId: string,
     data: UnifiedTypes.CreatePayoutInput
   ): Promise<UnifiedTypes.UnifiedPayout> {
+    console.log('Creating offramp with initial data:', data);
     const existingUser = await IntegrationUserRepo.getIntegrationUserById(new Types.ObjectId(data.source?.userId!));
     const existingDestinationUser = await IntegrationUserRepo.getIntegrationUserById(
       new Types.ObjectId(data.destination?.userId)
     );
-    // if (
-    //   !existingDestinationUser ||
-    //   existingDestinationUser.workspaceId.toString() !== workspaceId ||
-    //   existingDestinationUser.provider !== IntegrationProvider.HifiBridge
-    // ) {
-    //   throw new ResourceNotFoundError(`Destination User ${data.destination?.userId} not found`);
-    // }
+    console.log('Existing source user:', existingUser);
+    console.log('Existing destination user:', existingDestinationUser);
+    if (
+      !existingDestinationUser ||
+      existingDestinationUser.workspaceId.toString() !== workspaceId ||
+      existingDestinationUser.provider !== IntegrationProvider.HifiBridge
+    ) {
+      throw new ResourceNotFoundError(`Destination User ${data.destination?.userId} not found`);
+    }
+
     if (!data.source?.externalWalletId) {
       if (
         !existingUser ||
@@ -1641,6 +1678,51 @@ export class HifiBridgeAdapter implements IProviderAdapter {
     }
 
     return unifiedResponse;
+  }
+
+  //On-Ramps
+
+  async createOnramp(
+    workpsaceId: string,
+    data: HifiBridgeInterfaces.CreateOnrampRequestData
+  ): Promise<HifiBridgeInterfaces.OnrampResponseData> {
+    console.log('Creating onramp with data:', data);
+    const existingUser = await IntegrationUserRepo.getIntegrationUserById(new Types.ObjectId(data.source.userId!));
+    if (
+      !existingUser ||
+      existingUser.workspaceId.toString() !== workpsaceId ||
+      existingUser.provider !== IntegrationProvider.HifiBridge
+    ) {
+      throw new ResourceNotFoundError(`User ${data.source.userId} not found`);
+    }
+
+    if (!data.destination?.externalWalletId && !data.destination?.userId) {
+      throw new BadRequestError('Either destination userId or externalWalletId must be provided for onramp');
+    }
+
+    if (data.destination?.userId) {
+      const existingDestinationUser = await IntegrationUserRepo.getIntegrationUserById(
+        new Types.ObjectId(data.destination.userId)
+      );
+      if (
+        !existingDestinationUser ||
+        existingDestinationUser.workspaceId.toString() !== workpsaceId ||
+        existingDestinationUser.provider !== IntegrationProvider.HifiBridge
+      ) {
+        throw new ResourceNotFoundError(`Destination User ${data.destination.userId} not found`);
+      }
+      data.destination.userId = existingDestinationUser.providerUserId;
+    }
+
+    data.source.userId = existingUser.providerUserId;
+    const response = await this.hifiBridge.HifiBridgeRequests.createOnramp(data);
+    const databaseData = HifiBridgeMappers.mapHifiBridgeOnrampToDatabaseTransaction(
+      response,
+      new Types.ObjectId(workpsaceId),
+      existingUser._id
+    );
+    await IntegrationTransactionRepo.createIntegrationTransaction(databaseData as any);
+    return response;
   }
 
   // Payout destination methods (not available in HiFi Bridge - uses accounts)

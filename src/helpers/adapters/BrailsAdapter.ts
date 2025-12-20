@@ -173,7 +173,13 @@ export class BrailsAdapter implements IProviderAdapter {
     const response = await this.brails.BrailRequests.getCountryRequirements(countryCode);
     return response;
   }
-
+  generateKycLink(
+    workspaceId: string,
+    userId: string,
+    data: HifiBridgeInterfaces.KycLinkForUnlockingRails
+  ): Promise<HifiBridgeInterfaces.KycLinkObject> {
+    throw new NotSupportedError('Brails does not support KYC link generation');
+  }
   async upgradePersonKyc(
     workspaceId: string,
     userId: string,
@@ -253,6 +259,14 @@ export class BrailsAdapter implements IProviderAdapter {
 
   deleteBankAccount(workspaceId: string, accountId: string): Promise<void> {
     throw new NotSupportedError('Brails does not support bank accounts');
+  }
+
+  //Onramps
+  createOnramp(
+    workpsaceId: string,
+    data: HifiBridgeInterfaces.CreateOnrampRequestData
+  ): Promise<HifiBridgeInterfaces.OnrampResponseData> {
+    throw new BadGatewayError('Brails provider does not support on-ramps');
   }
 
   updateBankAccount(

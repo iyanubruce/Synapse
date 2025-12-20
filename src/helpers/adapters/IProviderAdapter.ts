@@ -49,7 +49,11 @@ export interface IProviderAdapter {
   ): Promise<UnifiedTypes.UnifiedUser>;
   getSupportedCountries(): Promise<BrailInterfaces.GetSupportedCountriesResponseData>;
   getCountryRequirements(countryCode: string): Promise<BrailInterfaces.GetCountryRequirementsResponseData>;
-
+  generateKycLink(
+    workspaceId: string,
+    userId: string,
+    data: HifiBridgeInterfaces.KycLinkForUnlockingRails
+  ): Promise<HifiBridgeInterfaces.KycLinkObject>;
   // ==================== DOCUMENTS & UBOS ====================
   listAllDocuments(entityId: string, workspaceId: string): Promise<UnifiedTypes.UnifiedDocument[]>;
   retrieveDocument(documentId: string, entityId: string, workspaceId: string): Promise<UnifiedTypes.UnifiedDocument>;
@@ -281,6 +285,11 @@ export interface IProviderAdapter {
   ): Promise<UnifiedTypes.UnifiedPayout>;
   acceptOfframpQuote(workspaceId: string, transferId: string): Promise<UnifiedTypes.UnifiedPayout>;
 
+  //On-ramps
+  createOnramp(
+    workpsaceId: string,
+    data: HifiBridgeInterfaces.CreateOnrampRequestData
+  ): Promise<HifiBridgeInterfaces.OnrampResponseData>;
   // Beneficiaries
   addBeneficiary(workspaceId: string, data: any): Promise<UnifiedTypes.UnifiedBeneficiary>;
   getBeneficiary(workspaceId: string, beneficiaryId: string): Promise<UnifiedTypes.UnifiedBeneficiary>;

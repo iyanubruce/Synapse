@@ -6,8 +6,9 @@ import logger from '../../utils/logger';
 import { IntegrationCardStatus } from 'src/constants/integrations';
 import mongoose from 'mongoose';
 import * as IntegrationTransactionRepo from '../../database/repositories/integrations/transaction';
+
 export const handleGraphWebhookEvent = async (eventData: any) => {
-  const { event_type, entity, data } = eventData;
+  const { event_type, data } = eventData;
 
   // Handle all account-related events in one block
   if (
@@ -71,6 +72,8 @@ export const handleGraphWebhookEvent = async (eventData: any) => {
       logger.error(`Error handling Graph webhook [${event_type}] for card ${data.id}:`, error);
     }
   } else if (event_type === 'account.credit') {
+    const session = await mongoose.startSession();
+    session.startTransaction();
     try {
       const localAccount = await IntegrationBankAccountRepo.getIntegrationAccountByProviderId(data.account_id);
       if (!localAccount) {
@@ -81,7 +84,6 @@ export const handleGraphWebhookEvent = async (eventData: any) => {
       }
 
       const { transaction, account } = GraphMappers.mapGraphDepositToTransactionAndAccount(data, localAccount);
-      const session = await mongoose.startSession();
       const createdTransaction = await IntegrationTransactionRepo.createIntegrationTransaction(transaction, session);
 
       if (!createdTransaction) {
@@ -91,7 +93,7 @@ export const handleGraphWebhookEvent = async (eventData: any) => {
       if (!updatedAccount) {
         throw new Error(`Failed to update account for deposit ID ${data.deposit_id}`);
       }
-      await session.endSession();
+      await session.commitTransaction();
 
       logger.info(`Graph deposit transaction created [${event_type}]: ${createdTransaction._id}`);
 
@@ -100,47 +102,60 @@ export const handleGraphWebhookEvent = async (eventData: any) => {
         account: DatabaseMappers.mapDatabaseAccountToUnified(updatedAccount)
       };
     } catch (error) {
+      await session.abortTransaction();
       logger.error(`Error handling Graph webhook [${event_type}] for account ${data.account_id}:`, error);
+    } finally {
+      session.endSession();
     }
   } else if (event_type === 'payout.success' || event_type === 'payout.failed') {
-    const localAccount = await IntegrationBankAccountRepo.getIntegrationAccountByProviderId(data.account_id);
-    if (!localAccount) {
-      console.warn(
-        `Graph webhook: No local account found for provider ID ${data.account_id}. Event: ${event_type}. Skipping sync.`
-      );
-      return;
-    }
-    const localTransaction = await IntegrationTransactionRepo.getIntegrationTransactionByProviderId(data.id);
-    if (!localTransaction) {
-      console.warn(
-        `Graph webhook: No local transaction found for provider transaction ID ${data.id}. Event: ${event_type}. Skipping sync.`
-      );
-      return;
-    }
-    const { transaction, account } = GraphMappers.mapGraphWebhookPayoutToTransactionAndAccount(data, localAccount);
     const session = await mongoose.startSession();
-    const updatedTransaction = await IntegrationTransactionRepo.updateIntegrationTransaction(
-      localTransaction._id,
-      transaction,
-      session
-    );
+    session.startTransaction();
+    try {
+      const localAccount = await IntegrationBankAccountRepo.getIntegrationAccountByProviderId(data.account_id);
+      if (!localAccount) {
+        console.warn(
+          `Graph webhook: No local account found for provider ID ${data.account_id}. Event: ${event_type}. Skipping sync.`
+        );
+        return;
+      }
+      const localTransaction = await IntegrationTransactionRepo.getIntegrationTransactionByProviderId(data.id);
+      if (!localTransaction) {
+        console.warn(
+          `Graph webhook: No local transaction found for provider transaction ID ${data.id}. Event: ${event_type}. Skipping sync.`
+        );
+        return;
+      }
+      const { transaction, account } = GraphMappers.mapGraphWebhookPayoutToTransactionAndAccount(data, localAccount);
+      const updatedTransaction = await IntegrationTransactionRepo.updateIntegrationTransaction(
+        localTransaction._id,
+        transaction,
+        session
+      );
 
-    if (!updatedTransaction) {
-      throw new Error(`Failed to update transaction for payout ID ${data.id}`);
+      if (!updatedTransaction) {
+        throw new Error(`Failed to update transaction for payout ID ${data.id}`);
+      }
+      const updatedAccount = await IntegrationBankAccountRepo.updateIntegrationAccount(localAccount._id, account, session);
+      if (!updatedAccount) {
+        throw new Error(`Failed to update account for payout ID ${data.id}`);
+      }
+      await session.commitTransaction();
+
+      logger.info(`Graph payout transaction updated [${event_type}]: ${updatedTransaction._id}`);
+
+      return {
+        transaction: DatabaseMappers.mapDatabaseTransactionToUnified(updatedTransaction),
+        account: DatabaseMappers.mapDatabaseAccountToUnified(updatedAccount)
+      };
+    } catch (error) {
+      await session.abortTransaction();
+      logger.error(`Error handling Graph webhook [${event_type}] for account ${data.account_id}:`, error);
+    } finally {
+      session.endSession();
     }
-    const updatedAccount = await IntegrationBankAccountRepo.updateIntegrationAccount(localAccount._id, account, session);
-    if (!updatedAccount) {
-      throw new Error(`Failed to update account for payout ID ${data.id}`);
-    }
-    await session.endSession();
-
-    logger.info(`Graph payout transaction updated [${event_type}]: ${updatedTransaction._id}`);
-
-    return {
-      transaction: DatabaseMappers.mapDatabaseTransactionToUnified(updatedTransaction),
-      account: DatabaseMappers.mapDatabaseAccountToUnified(updatedAccount)
-    };
   } else if (event_type === 'card.transaction') {
+    const session = await mongoose.startSession();
+    session.startTransaction();
     try {
       const localCard = await IntegrationCardRepo.getIntegrationCardByProviderId(data.card_id);
       if (!localCard) {
@@ -149,7 +164,6 @@ export const handleGraphWebhookEvent = async (eventData: any) => {
       }
 
       const { transaction, card } = GraphMappers.mapGraphCardTransactionToTransactionAndCard(data, localCard);
-      const session = await mongoose.startSession();
       const createdTransaction = await IntegrationTransactionRepo.createIntegrationTransaction(transaction, session);
       if (!createdTransaction) {
         throw new Error(`Failed to create transaction for card transaction ID ${data.id}`);
@@ -158,7 +172,7 @@ export const handleGraphWebhookEvent = async (eventData: any) => {
       if (!updatedCard) {
         throw new Error(`Failed to update card for card transaction ID ${data.id}`);
       }
-      await session.endSession();
+      await session.commitTransaction();
 
       logger.info(`Graph card transaction created [${event_type}]: ${createdTransaction._id}`);
 
@@ -167,7 +181,10 @@ export const handleGraphWebhookEvent = async (eventData: any) => {
         card: DatabaseMappers.mapDatabaseCardToUnified(updatedCard)
       };
     } catch (error) {
+      await session.abortTransaction();
       logger.error(`Error handling Graph webhook [${event_type}] for card ${data.card_id}:`, error);
+    } finally {
+      session.endSession();
     }
   } else {
     logger.debug(`Ignored Graph webhook event: ${event_type}`);

@@ -51,6 +51,21 @@ export const retrieveKycRequirements = async (req: Request, res: Response, next:
   }
 };
 
+export const generateKycLink = async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const workspaceId = res.locals.workspaceId;
+    console.log('req.params:', req.params, ' req.query, req.body);');
+
+    const { userId } = req.params;
+    const provider = req.query.provider as string;
+    const linkData = req.body;
+    const data = await KycController.generateKycLink(workspaceId, userId, provider, linkData);
+    return errResponse(res, data, 201);
+  } catch (error) {
+    next(error);
+  }
+};
+
 export const updateKyc = async (req: Request, res: Response, next: NextFunction) => {
   try {
     const workspaceId = res.locals.workspaceId;
@@ -68,7 +83,7 @@ export const submitKyc = async (req: Request, res: Response, next: NextFunction)
     const workspaceId = res.locals.workspaceId;
     const { provider, ...submitData } = req.body;
     const { userId } = req.params;
-    const data = await KycController.submitKyc(workspaceId, provider, userId, submitData);
+    const data = await KycController.submitKyc(workspaceId.toString(), provider, userId, submitData);
     return errResponse(res, data, 201);
   } catch (error) {
     next(error);

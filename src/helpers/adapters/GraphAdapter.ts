@@ -232,9 +232,11 @@ export class GraphAdapter implements IProviderAdapter {
   }
 
   generateKycLink(
-    userId: HifiBridgeInterfaces.KycLinkForUserCreation | HifiBridgeInterfaces.KycLinkForUnlockingRails
-  ): Promise<string> {
-    throw new NotSupportedError('Graph does not provide Generate KycLink functionality');
+    workspaceId: string,
+    userId: string,
+    data: HifiBridgeInterfaces.KycLinkForUnlockingRails
+  ): Promise<HifiBridgeInterfaces.KycLinkObject> {
+    throw new NotSupportedError('Graph does not provide KYC link generation functionality');
   }
 
   updateKyc(
@@ -450,7 +452,13 @@ export class GraphAdapter implements IProviderAdapter {
     const createdUbo = await UboRepo.createIntegrationBeneficialOwner(databaseUboData);
     return DatabaseMappers.mapDatabaseUboToUnifiedUbo(createdUbo);
   }
-
+  //Onramps
+  createOnramp(
+    workpsaceId: string,
+    data: HifiBridgeInterfaces.CreateOnrampRequestData
+  ): Promise<HifiBridgeInterfaces.OnrampResponseData> {
+    throw new BadGatewayError('Graph provider does not support on-ramps');
+  }
   async updateUbo(workspaceId: string, uboId: string, data: Partial<UnifiedTypes.UnifiedUbo>): Promise<UnifiedTypes.UnifiedUbo> {
     throw new Error('updateUbo not yet implemented for Graph provider');
   }

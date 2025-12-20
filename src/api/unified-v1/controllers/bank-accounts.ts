@@ -34,7 +34,6 @@ export const getBankAccount = async (workspaceId: string, provider: string, acco
   const adapter = getProviderAdapter(provider);
   return await adapter.getBankAccount(workspaceId, accountId);
 };
-
 export const createBankAccount = async (workspaceId: string, provider: string, userId: string, data: any) => {
   const adapter = getProviderAdapter(provider);
   return await adapter.createBankAccount(workspaceId, userId, data);

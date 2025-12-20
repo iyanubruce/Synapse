@@ -1572,8 +1572,12 @@ export interface CreateExternalWalletData {
 
 //ACCOUNT
 
-export interface AccountObject {
+export type AccountObject = AccountObjectUS | AccountObjectNG;
+
+export interface AccountObjectUS {
   id: string;
+  accountId: string;
+  userId: string;
   createdAt: string;
   updatedAt: string;
   accountHolder: {
@@ -1581,6 +1585,20 @@ export interface AccountObject {
     name: string;
     address: Address;
   };
+  accountNumber: string;
+  routingNumber: string;
+  bankName: string;
+  beneficiaryName: string;
+  currency: string;
+  accountOwnerName: string;
+  accountOwnerType: string;
+  accountType: string;
+  beneficiaryStreetLine1: string;
+  beneficiaryStreetLine2: string | null;
+  beneficiaryCity: string;
+  beneficiaryState: string;
+  beneficiaryPostalCode: string;
+  beneficiaryCountry: string;
   us: {
     accountType: string;
     accountNumber: string;
@@ -1588,10 +1606,12 @@ export interface AccountObject {
     iban: string | null;
     swiftCode: string | null;
     bankName: string;
-    bankCountry: string;
-    bankAddress: Address;
+    bankCountry: string | null;
+    bankAddress: Address | null;
     currency: string;
   };
+  isValid: boolean;
+  reason: string | null;
   rail: {
     currency: string;
     railType: 'onramp' | 'offramp' | HifiBridgeRail;
@@ -1599,6 +1619,106 @@ export interface AccountObject {
   };
 }
 
+export interface AccountObjectNG {
+  id: string;
+  userId: string;
+  createdAt: string;
+  type: string;
+  accountHolder: {
+    name: string;
+    type: 'individual' | 'business' | HifiBridgeAccountHolderType;
+    address: Address;
+  };
+  nigeriaGlobalNetwork: {
+    bankName: string;
+    accountNumber: string;
+    currency: string;
+    transferType: string;
+  };
+  currency: string;
+  bankName: string;
+  accountOwnerName: string;
+  accountOwnerType: string;
+  beneficiaryStreetLine1: string;
+  beneficiaryCity: string;
+  beneficiaryCountry: string;
+  bankCountry: string;
+  accountNumber: string;
+  accountId: string;
+  isValid: boolean;
+  reason: string | null;
+  rail: {
+    currency: string;
+    railType: 'onramp' | 'offramp' | HifiBridgeRail;
+    paymentRail: string;
+  };
+}
+
+//On-Ramps
+
+export interface OnrampResponseData {
+  transferType: string;
+  transferDetails: {
+    id: string;
+    requestId: string;
+    createdAt: string;
+    updatedAt: string;
+    status: string;
+    failedReason: string | null;
+    source: {
+      userId: string;
+      currency: string;
+      amount: number;
+      accountId?: string | null;
+      user: {
+        email: string;
+        lastName?: string;
+        firstName?: string;
+        businessName?: string | null;
+      };
+      bankInfo?: any | null;
+    };
+    destination: {
+      userId: string;
+      currency: string;
+      chain?: string;
+      walletAddress?: string | null;
+      externalWalletId?: string | null;
+      amount?: number | null;
+      user: {
+        email: string;
+        lastName?: string;
+        firstName?: string;
+        businessName?: string | null;
+      };
+    };
+    receipt: {
+      transactionHash: string | null;
+    };
+    developerFee?: any | null;
+    virtualAccountId?: string | null;
+    quoteInformation?: {
+      sendGross: { amount: string; currency: string };
+      sendNet: { amount: string; currency: string };
+      railFee: { amount: string; currency: string };
+      receiveGross: { amount: string; currency: string };
+      receiveNet: { amount: string; currency: string };
+      rate: string;
+      expiresAt?: string;
+    } | null;
+    depositInfo?: {
+      bankName?: string;
+      bankAddress?: string;
+      beneficiary?: { name: string; address: string };
+      ach?: { routingNumber?: string; accountNumber?: string } | null;
+      wire?: { routingNumber?: string; accountNumber?: string } | null;
+      rtp?: { routingNumber?: string; accountNumber?: string } | null;
+      reference?: string;
+      depositBy?: string;
+      instruction?: string;
+    } | null;
+  };
+}
 export interface ListAccountsRequestData {
   rail?: 'onramp' | 'offramp';
   type?:

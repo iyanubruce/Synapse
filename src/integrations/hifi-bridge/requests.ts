@@ -448,7 +448,7 @@ export default class HifiBridgeRequests extends HifiBridgeBase {
   public listOfframps: HifiBridgeInterfaces.ListOfframpsData = async (data) => {
     const queryString = this.buildQueryString(data);
     const response = await this.makeRequest({
-      url: `/v2/offramps${queryString}`,
+      url: `/v2/offramps/${queryString}`,
       method: 'GET'
     });
     return response.data;
@@ -463,10 +463,10 @@ export default class HifiBridgeRequests extends HifiBridgeBase {
   };
 
   public retrieveOfframpRate: HifiBridgeInterfaces.RetrieveOfframpRateData = async (data) => {
+    const queryString = this.buildQueryString(data);
     const response = await this.makeRequest({
-      url: `/v2/offramps/rates`,
-      method: 'GET',
-      params: data
+      url: `/v2/offramps/rates/${queryString}`,
+      method: 'GET'
     });
     return response.data;
   };
