@@ -8,10 +8,10 @@ import {
   IntegrationProvider,
   IntegrationTransactionCategory,
   IntegrationTransactionType
-} from 'src/constants/integrations';
+} from '../../constants/integrations';
 import mongoose from 'mongoose';
 import * as IntegrationTransactionRepo from '../../database/repositories/integrations/transaction';
-import { IntegrationTransactionAttributes } from 'src/database/models/integrations/transaction';
+import { IntegrationTransactionAttributes } from '../../database/models/integrations/transaction';
 export const handleBrailWebhookEvent = async (eventData: any) => {
   const { event, data } = eventData;
 
