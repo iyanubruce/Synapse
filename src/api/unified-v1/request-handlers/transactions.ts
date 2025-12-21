@@ -41,9 +41,7 @@ export const createBatchCryptoTransfer = async (req: Request, res: Response, nex
   try {
     const workspaceId = res.locals.workspaceId;
     const provider = req.query.provider as string;
-    const { userId } = req.params;
-    const { transfers } = req.body;
-    const data = await TransactionsController.createBatchCryptoTransfer(workspaceId, provider, transfers);
+    const data = await TransactionsController.createBatchCryptoTransfer(workspaceId, provider, req.body);
     return errResponse(res, data, 201);
   } catch (error) {
     next(error);

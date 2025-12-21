@@ -5,7 +5,7 @@ import { errResponse } from '../../../utils/response';
 export const retrieveWalletBalance = async (req: Request, res: Response, next: NextFunction) => {
   try {
     const workspaceId = res.locals.workspaceId;
-    const provider = res.locals.provider as string;
+    const provider = req.query.provider as string;
     const { userId } = req.params;
     const { chain, currency } = req.query;
     const data = await WalletsController.retrieveWalletBalance(
@@ -24,7 +24,7 @@ export const retrieveWalletBalance = async (req: Request, res: Response, next: N
 export const addWallets = async (req: Request, res: Response, next: NextFunction) => {
   try {
     const workspaceId = res.locals.workspaceId;
-    const provider = res.locals.provider as string;
+    const provider = req.query.provider as string;
     console.log('Provider in addWallets handler:', provider);
     const { userId } = req.params;
     const { chains } = req.body;
@@ -50,7 +50,7 @@ export const listExternalWallets = async (req: Request, res: Response, next: Nex
 export const retrieveExternalWallet = async (req: Request, res: Response, next: NextFunction) => {
   try {
     const workspaceId = res.locals.workspaceId;
-    const provider = res.locals.provider as string;
+    const provider = req.query.provider as string;
     const { userId, externalWalletId } = req.params;
     const data = await WalletsController.retrieveExternalWallet(workspaceId, provider, userId, externalWalletId);
     return errResponse(res, data, 200);
@@ -62,7 +62,7 @@ export const retrieveExternalWallet = async (req: Request, res: Response, next: 
 export const createExternalWallet = async (req: Request, res: Response, next: NextFunction) => {
   try {
     const workspaceId = res.locals.workspaceId;
-    const provider = res.locals.provider as string;
+    const provider = req.query.provider as string;
     const { userId } = req.params;
     const data = await WalletsController.createExternalWallet(workspaceId, provider, userId, req.body);
     return errResponse(res, data, 201);
@@ -74,9 +74,8 @@ export const createExternalWallet = async (req: Request, res: Response, next: Ne
 export const listWalletDeposits = async (req: Request, res: Response, next: NextFunction) => {
   try {
     const workspaceId = res.locals.workspaceId;
-    const provider = res.locals.provider as string;
     const { userId } = req.params;
-    const filters = req.query as any;
+    const { provider, ...filters } = req.query as any;
     const data = await WalletsController.listWalletDeposits(workspaceId, provider, userId, filters);
     return errResponse(res, data, 200);
   } catch (error) {
@@ -87,7 +86,7 @@ export const listWalletDeposits = async (req: Request, res: Response, next: Next
 export const retrieveWalletDeposit = async (req: Request, res: Response, next: NextFunction) => {
   try {
     const workspaceId = res.locals.workspaceId;
-    const provider = res.locals.provider as string;
+    const provider = req.query.provider as string;
     const { userId, depositId } = req.params;
     const data = await WalletsController.retrieveWalletDeposit(workspaceId, provider, userId, depositId);
     return errResponse(res, data, 200);

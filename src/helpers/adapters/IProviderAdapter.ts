@@ -237,10 +237,7 @@ export interface IProviderAdapter {
     filters?: UnifiedTypes.ListBridgingRequestsRequestData
   ): Promise<UnifiedTypes.UnifiedBridgingRequest[]>;
   retrieveBridgingRequest(workspaceId: string, transferId: string): Promise<UnifiedTypes.UnifiedBridgingRequest>;
-  createBridgingRequest(
-    workspaceId: string,
-    data: UnifiedTypes.CreateBridgingRequestInput
-  ): Promise<UnifiedTypes.UnifiedBridgingRequest>;
+  createBridgingRequest(workspaceId: string, data: UnifiedTypes.CreateBridgingRequestInput): Promise<any>;
   acceptBridgingRequest(workspaceId: string, transferId: string): Promise<UnifiedTypes.UnifiedBridgingRequest>;
 
   // ==================== SWAPS ====================

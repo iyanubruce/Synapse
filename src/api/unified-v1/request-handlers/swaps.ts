@@ -31,7 +31,6 @@ export const createBridgingRequest = async (req: Request, res: Response, next: N
   try {
     const workspaceId = res.locals.workspaceId;
     const provider = req.query.provider as string;
-    const { userId } = req.params;
     const data = await SwapsController.createBridgingRequest(workspaceId, provider, req.body);
     return errResponse(res, data, 201);
   } catch (error) {

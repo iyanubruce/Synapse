@@ -9,33 +9,16 @@ const router = Router();
 router.use(verifyApiKey());
 
 // Bridging Requests
-router.get(
-  '/user/:userId/bridging',
-  validateRequest(swapsValidation.listBridgingRequestsSchema),
-  swapsHandler.listBridgingRequests
-);
-router.get(
-  '/user/:userId/bridging/:bridgingRequestId',
-  validateRequest(swapsValidation.retrieveBridgingRequestSchema),
-  swapsHandler.retrieveBridgingRequest
-);
-router.post(
-  '/user/:userId/bridging',
-  validateRequest(swapsValidation.createBridgingRequestSchema),
-  swapsHandler.createBridgingRequest
-);
-router.post(
-  '/user/:userId/bridging/:bridgingRequestId/accept',
-  validateRequest(swapsValidation.acceptBridgingRequestSchema),
-  swapsHandler.acceptBridgingRequest
-);
+router.get('/bridging', swapsHandler.listBridgingRequests);
+router.get('/bridging/:bridgingRequestId', swapsHandler.retrieveBridgingRequest);
+router.post('/bridging', swapsHandler.createBridgingRequest);
+router.post('/bridging/:bridgingRequestId/accept', swapsHandler.acceptBridgingRequest);
 
 // Swaps
-router.get('/user/:userId', validateRequest(swapsValidation.listSwapsSchema), swapsHandler.listSwaps);
-router.get('/user/:userId/:swapId', validateRequest(swapsValidation.retrieveSwapSchema), swapsHandler.retrieveSwap);
-router.post('/user/:userId', validateRequest(swapsValidation.createSwapSchema), swapsHandler.createSwap);
-router.post('/user/:userId/:swapId/accept', validateRequest(swapsValidation.acceptSwapSchema), swapsHandler.acceptSwap);
-router.post('/initialize', validateRequest(swapsValidation.initializeSwapSchema), swapsHandler.initializeSwap);
-router.post('/finalize', validateRequest(swapsValidation.finalizeSwapSchema), swapsHandler.finalizeSwap);
-
+router.get('/', swapsHandler.listSwaps);
+router.get('/:swapId', swapsHandler.retrieveSwap);
+router.post('/', swapsHandler.createSwap);
+router.post('/:swapId/accept', swapsHandler.acceptSwap);
+router.post('/initialize', swapsHandler.initializeSwap);
+router.post('/finalize', swapsHandler.finalizeSwap);
 export default router;

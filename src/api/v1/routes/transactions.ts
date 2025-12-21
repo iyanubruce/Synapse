@@ -19,17 +19,9 @@ transactionsRouter.get('/', validate(GetAllTransactionsSchema), transactionReque
 transactionsRouter.get('/:transactionId', validate(GetTransactionSchema), transactionRequestHandlers.getTransaction);
 
 // Create crypto transfer (HiFi Bridge only)
-transactionsRouter.post(
-  '/crypto-transfer',
-  validate(CreateCryptoTransferSchema),
-  transactionRequestHandlers.createCryptoTransfer
-);
+transactionsRouter.post('/crypto-transfer', transactionRequestHandlers.createCryptoTransfer);
 
 // Create batch crypto transfer (HiFi Bridge only)
-transactionsRouter.post(
-  '/batch-crypto-transfer',
-  validate(CreateBatchCryptoTransferSchema),
-  transactionRequestHandlers.createBatchCryptoTransfer
-);
+transactionsRouter.post('/batch-crypto-transfer', transactionRequestHandlers.createBatchCryptoTransfer);
 
 export default transactionsRouter;

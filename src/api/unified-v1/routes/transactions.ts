@@ -10,15 +10,7 @@ router.use(verifyApiKey());
 
 router.get('/', transactionsHandler.getAllTransactions);
 router.get('/:transactionId', transactionsHandler.getTransaction);
-router.post(
-  '/user/:userId/crypto-transfer',
-  validateRequest(transactionsValidation.createCryptoTransferSchema),
-  transactionsHandler.createCryptoTransfer
-);
-router.post(
-  '/user/:userId/crypto-transfer/batch',
-  validateRequest(transactionsValidation.createBatchCryptoTransferSchema),
-  transactionsHandler.createBatchCryptoTransfer
-);
+router.post('/crypto-transfer', transactionsHandler.createCryptoTransfer);
+router.post('/crypto-transfer/batch', transactionsHandler.createBatchCryptoTransfer);
 
 export default router;

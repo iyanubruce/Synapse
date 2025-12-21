@@ -492,8 +492,8 @@ export function buildVirtualAccountFilter(
     filter.integrationUserId = new Types.ObjectId(filters.userId);
   }
 
-  if (filters.integrationUserId) {
-    filter.integrationUserId = new Types.ObjectId(filters.integrationUserId);
+  if (filters.userId) {
+    filter['providerData.userId'] = filters.userId;
   }
 
   // Account filters

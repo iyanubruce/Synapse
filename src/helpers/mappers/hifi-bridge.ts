@@ -643,8 +643,6 @@ export function mapHifiBridgeToDatabaseKycDocument(
   }
 
   return {
-    workspaceId,
-    integrationUserId,
     provider: IntegrationProvider.HifiBridge,
     providerDocumentId: doc.id,
     documentType,
@@ -913,7 +911,7 @@ export function mapHifiBridgeToDatabaseUbo(
     }),
 
     // Ownership and control
-    ownershipPercentage: ubo.shareProportion ? ubo.shareProportion * 100 : undefined,
+    ownershipPercentage: ubo.shareProportion,
     title: ubo.businessTitle,
     role: ubo.role || (ubo.roles ? ubo.roles.join(', ') : undefined),
 
@@ -1580,7 +1578,7 @@ export function mapHifiBridgeCryptoTransferToDatabase(
     provider: IntegrationProvider.HifiBridge,
     providerTransactionId: transfer.id,
     transactionType: IntegrationTransactionType.Debit,
-    transactionCategory: IntegrationTransactionCategory.Transfer,
+    transactionCategory: IntegrationTransactionCategory.CryptoTransfer,
     transactionMethod: IntegrationTransactionMethod.Wallet,
     status: transfer.status as any,
     amount: transfer.amount,
@@ -1611,7 +1609,7 @@ export function mapHifiBridgeCryptoTransferToDatabase(
       updatedAt: transfer.updatedAt,
       contractAddress: transfer.contractAddress
     },
-    raw: record as unknown as Record<string, unknown>,
+    raw: record.transferDetails,
     createdAt: new Date(transfer.createdAt),
     updatedAt: new Date(transfer.updatedAt)
   };
@@ -1664,7 +1662,7 @@ export function mapHifiBridgeBatchCryptoTransferToDatabase(
     provider: IntegrationProvider.HifiBridge,
     providerTransactionId: transfer.id,
     transactionType: IntegrationTransactionType.Debit,
-    transactionCategory: IntegrationTransactionCategory.Transfer,
+    transactionCategory: IntegrationTransactionCategory.BatchCryptoTransfer,
     transactionMethod: IntegrationTransactionMethod.Wallet,
     status: transfer.status as any,
     amount: totalAmount,
@@ -1682,7 +1680,7 @@ export function mapHifiBridgeBatchCryptoTransferToDatabase(
       batchCount: transfer.destination.batch.length,
       contractAddress: transfer.contractAddress
     },
-    raw: record as unknown as Record<string, unknown>,
+    raw: record.transferDetails,
     createdAt: new Date(transfer.createdAt),
     updatedAt: new Date(transfer.updatedAt)
   };
@@ -1725,7 +1723,7 @@ export function mapHifiBridgeBridgingRequestToUnified(
   return {
     id: record.transferDetails.id,
     requestId: record.transferDetails.requestId,
-    provider: 'hifibridge',
+    provider: 'hifi-bridge',
     status: record.transferDetails.status,
     amount: record.transferDetails.amount,
     currency: record.transferDetails.source.currency,
@@ -1822,7 +1820,7 @@ export function mapHifiBridgeBridgingRequestToDatabase(
       createdAt: record.transferDetails.createdAt,
       updatedAt: record.transferDetails.updatedAt
     },
-    raw: record,
+    raw: record.transferDetails,
     initiatedAt: new Date(record.transferDetails.createdAt),
     completedAt: record.transferDetails.status === 'COMPLETED' ? new Date(record.transferDetails.updatedAt) : undefined,
     failedAt: record.transferDetails.status === 'FAILED' ? new Date(record.transferDetails.updatedAt) : undefined
@@ -1943,7 +1941,7 @@ export function mapHifiBridgeSwapToDatabase(
       createdAt: record.transferDetails.createdAt,
       updatedAt: record.transferDetails.updatedAt
     },
-    raw: record,
+    raw: record.transferDetails,
     initiatedAt: new Date(record.transferDetails.createdAt),
     completedAt: record.transferDetails.status === 'COMPLETED' ? new Date(record.transferDetails.updatedAt) : undefined,
     failedAt: record.transferDetails.status === 'FAILED' ? new Date(record.transferDetails.updatedAt) : undefined
