@@ -6,6 +6,7 @@ import { status } from '../../constants/compliance-profile';
 import logger from '../../utils/logger';
 import { BadRequestError } from '../../errors';
 import { findUserByWorkspaceId } from '../../database/repositories/user';
+import { Types } from 'mongoose';
 
 export const verifyBusiness = async (data: { workspaceId: string }, admin: UserAttributes) => {
   const existingProfile = await findExistingComplianceProfile(new ObjectId(data.workspaceId));
@@ -27,4 +28,12 @@ export const verifyBusiness = async (data: { workspaceId: string }, admin: UserA
   }
 
   return updatedProfile;
+};
+
+export const getKybComplianceDetails = async (workspaceId: string) => {
+  const existingProfile = await findExistingComplianceProfile(new Types.ObjectId(workspaceId));
+  if (!existingProfile) {
+    throw new BadRequestError('Compliance profile not found for the specified workspace');
+  }
+  return existingProfile;
 };

@@ -13,3 +13,12 @@ export const verifyBusiness: RequestHandler = async (req, res, next) => {
     next(error);
   }
 };
+
+export const getKybComplianceDetails: RequestHandler = async (req, res, next) => {
+  try {
+    const complianceDetails = await kybController.getKybComplianceDetails(req.params.workspaceId.toString());
+    res.send(utilities.itemResponse(complianceDetails, 200, 'KYB compliance details fetched successfully'));
+  } catch (error) {
+    next(error);
+  }
+};

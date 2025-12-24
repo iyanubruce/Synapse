@@ -6,5 +6,5 @@ const kybRouter = router.Router();
 kybRouter.use(authenticate(true));
 
 kybRouter.patch('/set-as-verified/:workspaceId', kybRequestHandler.verifyBusiness);
-
+kybRouter.get('/compliance/:workspaceId', kybRequestHandler.getKybComplianceDetails);
 export default kybRouter;
