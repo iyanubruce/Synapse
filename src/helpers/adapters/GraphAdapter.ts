@@ -42,6 +42,7 @@ import { BadGatewayError, BadRequestError, NotImplementedError, NotSupportedErro
 import { IProviderAdapter } from './IProviderAdapter';
 import * as FinancialAccountRepo from '../../database/repositories/financial-account';
 import { CurrencyEnum } from '../../database/models/financial-account';
+import { fork } from 'child_process';
 
 export class GraphAdapter implements IProviderAdapter {
   private graph: GraphIntegration;
@@ -70,7 +71,9 @@ export class GraphAdapter implements IProviderAdapter {
       }
 
       await session.commitTransaction();
-      return GraphMappers.mapGraphIndividualToUnifiedResponse(response);
+      let returnData = GraphMappers.mapGraphIndividualToUnifiedResponse(response);
+      returnData.id = createdUser._id.toString();
+      return returnData;
     } catch (error) {
       await session.abortTransaction();
       throw new Error('Failed to create individual user in database');
@@ -117,9 +120,9 @@ export class GraphAdapter implements IProviderAdapter {
     }
   }
   async getUser(userId: string, workspaceId: string): Promise<UnifiedTypes.UnifiedUser> {
-    const user = await IntegrationUserRepo.getIntegrationUserByProvider(workspaceId, IntegrationProvider.Graph, userId);
+    const user = await IntegrationUserRepo.getIntegrationUserById(new Types.ObjectId(userId));
 
-    if (!user || user.workspaceId.toString() !== workspaceId) {
+    if (!user || user.workspaceId.toString() !== workspaceId || user.provider !== IntegrationProvider.Graph) {
       throw new BadRequestError(`User ${userId} not found`);
     }
     if (user.provider !== IntegrationProvider.Graph) {
@@ -1497,28 +1500,31 @@ export class GraphAdapter implements IProviderAdapter {
 
     data.destinationId = existingDestination.providerDestinationId;
     const graphData = GraphMappers.mapToGraphPayout(data);
+    const session = await mongoose.startSession();
     let response;
-    try {
-      const session = await mongoose.startSession();
-      session.startTransaction();
-      const newBalance = account.balance - (data.amount + charge) / 100;
-      console.log('Updating financial account balance to:', newBalance);
-      const newAccount = await FinancialAccountRepo.updateBalance(workspaceId, newBalance, session);
-      console.log('Updated financial account:', newAccount);
-      response = await this.graph.GraphRequests.createPayout(graphData);
 
-      await session.commitTransaction();
-      session.endSession();
+    try {
+      await session.withTransaction(async () => {
+        console.log('Starting transaction for payout creation');
+
+        const amountInDollars = (data.amount + charge) / 100;
+        const newBalance = Math.round((account.balance - amountInDollars) * 100) / 100;
+
+        await FinancialAccountRepo.updateBalance(workspaceId, newBalance, session);
+
+        response = await this.graph.GraphRequests.createPayout(graphData);
+      });
     } catch (error) {
       throw new BadGatewayError(`Failed to create payout: ${(error as Error).message}`);
+    } finally {
+      await session.endSession();
     }
-
-    const payout = response.data.payout;
+    const payout = response!.data.payout;
     const unifiedPayout = GraphMappers.mapGraphPayoutToUnified(payout);
 
     // Save transaction to database
     const databaseData = GraphMappers.mapGraphPayoutToDatabaseTransaction(
-      response,
+      response!,
       new Types.ObjectId(workspaceId),
       new Types.ObjectId(integrationUserId)
     );
@@ -1606,7 +1612,7 @@ export class GraphAdapter implements IProviderAdapter {
   async getBeneficiary(workspaceId: string, beneficiaryId: string): Promise<UnifiedTypes.UnifiedBeneficiary> {
     return { id: beneficiaryId } as UnifiedTypes.UnifiedBeneficiary;
   }
-  async listBeneficiaries(workspaceId: string): Promise<UnifiedTypes.UnifiedBeneficiary[]> {
+  async listBeneficiaries(workspaceId: string, filter: any): Promise<UnifiedTypes.UnifiedBeneficiary[]> {
     return [];
   }
 

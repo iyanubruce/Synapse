@@ -2234,7 +2234,7 @@ export function mapHifiBridgeOfframpToDatabaseTransaction(
       developerFee: details.developerFee
     },
 
-    raw: offramp,
+    raw: offramp.transferDetails,
 
     initiatedAt: new Date(details.createdAt),
     completedAt: details.status === 'COMPLETED' ? new Date(details.updatedAt) : undefined,

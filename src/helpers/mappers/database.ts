@@ -156,8 +156,7 @@ export function mapDatabaseUserToUnifiedKyc(
     bankIdType: kyc.bankIdType,
     // Merge raw data if needed
     raw: {
-      ...baseUser.raw,
-      kyc: kyc.raw
+      ...baseUser.raw
     }
   };
 }
@@ -809,7 +808,7 @@ export function mapDatabaseTransactionToUnified(transaction: IntegrationTransact
   return {
     id: transaction._id.toString(),
     provider: transaction.provider,
-    workspaceId: transaction.workspaceId?.toString(),
+    // workspaceId: transaction.workspaceId?.toString(),
 
     // Related entities
     integrationUserId: transaction.integrationUserId?.toString(),

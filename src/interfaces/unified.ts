@@ -713,6 +713,7 @@ export interface CreateBankAccountInput {
 
   whitelistEnabled?: boolean;
   autosweepEnabled?: boolean;
+  currency?: string;
   // Account holder information (optional for some providers)
   accountHolder?: {
     type: 'individual' | 'business';

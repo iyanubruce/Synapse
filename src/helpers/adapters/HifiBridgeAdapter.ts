@@ -1319,7 +1319,7 @@ export class HifiBridgeAdapter implements IProviderAdapter {
 
     await IntegrationTransactionRepo.createIntegrationTransaction(dbTransactionPayload);
 
-    return unifiedTransaction;
+    return response as any;
   }
 
   async createBatchCryptoTransfer(
@@ -1349,7 +1349,7 @@ export class HifiBridgeAdapter implements IProviderAdapter {
 
     const databaseTransaction = await IntegrationTransactionRepo.createIntegrationTransaction(dbTransactionPayload);
 
-    return DatabaseMappers.mapDatabaseTransactionToUnified(databaseTransaction);
+    return response as any;
   }
 
   // BRIDGING REQUESTS
@@ -1569,11 +1569,7 @@ export class HifiBridgeAdapter implements IProviderAdapter {
     console.log('Workspace ID:', existingUser?.providerUserId, existingDestinationUser?.providerUserId);
     console.log('Existing source user:', existingUser);
     console.log('Existing destination user:', existingDestinationUser);
-    if (
-      !existingDestinationUser ||
-      existingDestinationUser.workspaceId.toString() !== workspaceId ||
-      existingDestinationUser.provider !== IntegrationProvider.HifiBridge
-    ) {
+    if (!existingDestinationUser) {
       throw new ResourceNotFoundError(`Destination User ${data.destination?.userId} not found`);
     }
 
@@ -1595,8 +1591,8 @@ export class HifiBridgeAdapter implements IProviderAdapter {
       new Types.ObjectId(workspaceId),
       new Types.ObjectId(integrationUserId)
     );
-    await IntegrationTransactionRepo.createIntegrationTransaction(databaseData as any);
-
+    const transaction = await IntegrationTransactionRepo.createIntegrationTransaction(databaseData);
+    console.log('Created offramp transaction in DB:', transaction.raw);
     return response as any;
   }
 
@@ -1718,7 +1714,7 @@ export class HifiBridgeAdapter implements IProviderAdapter {
     return { id: beneficiaryId } as UnifiedTypes.UnifiedBeneficiary;
   }
 
-  async listBeneficiaries(): Promise<UnifiedTypes.UnifiedBeneficiary[]> {
+  async listBeneficiaries(workspaceId: string, filter: any): Promise<UnifiedTypes.UnifiedBeneficiary[]> {
     return [];
   }
 

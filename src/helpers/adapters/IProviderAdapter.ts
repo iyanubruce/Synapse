@@ -290,7 +290,7 @@ export interface IProviderAdapter {
   // Beneficiaries
   addBeneficiary(workspaceId: string, data: any): Promise<UnifiedTypes.UnifiedBeneficiary>;
   getBeneficiary(workspaceId: string, beneficiaryId: string): Promise<UnifiedTypes.UnifiedBeneficiary>;
-  listBeneficiaries(workspaceId: string): Promise<UnifiedTypes.UnifiedBeneficiary[]>;
+  listBeneficiaries(workspaceId: string, filter: any): Promise<UnifiedTypes.UnifiedBeneficiary[]>;
 
   // Supported Banks
   listSupportedBanks(country: string, currency: string): Promise<UnifiedTypes.UnifiedSupportedBank[]>;

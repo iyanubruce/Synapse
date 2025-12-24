@@ -1,13 +1,11 @@
 import { Router } from 'express';
 import { verifyApiKey } from '../../middlewares/verify-api-key';
-import { validateRequest } from '../../middlewares/validate-zod';
 import * as payoutsHandler from '../request-handlers/payouts';
-import * as payoutsValidation from '../validations/payouts';
 
 const router = Router();
 
 router.use(verifyApiKey());
-
+console.log('Payouts router initialized');
 // Payout Destinations
 router.post('/user/:userId/destinations', payoutsHandler.createPayoutDestination);
 router.get('/destinations', payoutsHandler.listPayoutDestinations);
@@ -16,13 +14,9 @@ router.get('/destinations/:destinationId', payoutsHandler.fetchPayoutDestination
 // Payouts
 router.post('/create', payoutsHandler.createPayout);
 router.get('/', payoutsHandler.listPayouts);
-router.get('/:payoutId', payoutsHandler.fetchPayout);
+router.get('/payout/:payoutId', payoutsHandler.fetchPayout);
 router.post('/:payoutId/finalize', payoutsHandler.finalizePayout);
-router.post(
-  '/:payoutId/documents',
-  validateRequest(payoutsValidation.attachPayoutDocumentSchema),
-  payoutsHandler.attachPayoutDocument
-);
+router.post('/:payoutId/documents', payoutsHandler.attachPayoutDocument);
 
 // Beneficiaries
 router.post('/beneficiaries', payoutsHandler.addBeneficiary);

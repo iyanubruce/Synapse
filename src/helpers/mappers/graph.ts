@@ -1013,15 +1013,9 @@ export function mapToGraphBankAccount(
     person_id: data.accountHolder?.type === 'individual' ? userId : '', // Should be set from context
     business_id: data.accountHolder?.type === 'business' ? userId : '', // Should be set from context
     label: 'Bank Account', // Default label, can be customized
-    currency: (data.us?.currency ||
-      data.brazil?.currency ||
-      data.colombia?.currency ||
-      data.argentina?.currency ||
-      data.mexico?.currency ||
-      data.africa?.currency ||
-      'USD') as any,
+    currency: data.currency as any,
     autosweep_enabled: data.autosweepEnabled || false,
-    whitelist_enabled: data.whitelistEnabled || false
+    whitelist_enabled: false
   };
 }
 

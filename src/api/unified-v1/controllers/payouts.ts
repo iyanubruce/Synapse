@@ -104,9 +104,9 @@ export const getBeneficiary = async (workspaceId: string, provider: string, bene
   return await adapter.getBeneficiary(workspaceId, beneficiaryId);
 };
 
-export const listBeneficiaries = async (workspaceId: string, provider: string) => {
+export const listBeneficiaries = async (workspaceId: string, provider: string, rest: any) => {
   const adapter = getProviderAdapter(provider);
-  return await adapter.listBeneficiaries(workspaceId);
+  return await adapter.listBeneficiaries(workspaceId, rest);
 };
 
 // Supported Banks

@@ -362,6 +362,7 @@ export default class GraphRequests extends GraphBase {
   //RATES
 
   public fetchRates: GraphInterfaces.FetchRatesData = async () => {
+    console.log('Fetching rates from Graph API');
     const response = await this.makeRequest({
       url: '/rate',
       method: 'GET'

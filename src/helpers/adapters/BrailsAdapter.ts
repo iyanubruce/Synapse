@@ -38,6 +38,7 @@ import { BadGatewayError, BadRequestError, NotImplementedError, NotSupportedErro
 import { IProviderAdapter } from './IProviderAdapter';
 import workspace from 'src/api/v1/routes/workspace';
 import { IntegrationTransactionAttributes } from 'src/database/models/integrations/transaction';
+import { get } from 'http';
 
 export class BrailsAdapter implements IProviderAdapter {
   private brails: BrailIntegration;
@@ -898,7 +899,11 @@ export class BrailsAdapter implements IProviderAdapter {
     if (filters?.currency) dbFilter.currency = filters.currency;
     if (filters?.transactionType) dbFilter.transactionType = filters.transactionType as IntegrationTransactionType;
     if (filters?.cardId) {
-      (dbFilter as any)['providerData.cardId'] = filters.cardId;
+      IntegrationCardRepo.getIntegrationCardById(new Types.ObjectId(filters.cardId)).then((card) => {
+        if (card) {
+          dbFilter.integrationCardId = card._id;
+        }
+      });
     }
 
     const createdAtFilter: any = {};
@@ -1086,15 +1091,16 @@ export class BrailsAdapter implements IProviderAdapter {
     return DatabaseMappers.mapDatabaseBeneficiaryToUnified(existingBeneficiary);
   }
 
-  async listBeneficiaries(workspaceId: string): Promise<UnifiedTypes.UnifiedBeneficiary[]> {
+  async listBeneficiaries(workspaceId: string, filter: any): Promise<UnifiedTypes.UnifiedBeneficiary[]> {
+    console.log('Listing beneficiaries with filter:', filter);
     const beneficiaries = await IntegrationPayoutDestinationRepo.getAllIntegrationPayoutDestinations(
       {
         workspaceId: new Types.ObjectId(workspaceId),
         provider: IntegrationProvider.Brails
       },
       {
-        limit: 100,
-        skip: 0,
+        limit: Number(filter.limit) || 100,
+        skip: Number(filter.skip) || 0,
         sort: { createdAt: -1 }
       }
     );
@@ -1140,13 +1146,23 @@ export class BrailsAdapter implements IProviderAdapter {
       // new Types.ObjectId(integrationUserId)
     );
     const databaseResponse = await IntegrationTransactionRepo.createIntegrationTransaction(databaseData);
+    unifiedResponse.id = databaseResponse._id.toString();
+
     console.log('Created payout transaction in database:', databaseResponse);
 
     return unifiedResponse;
   }
 
   async finalizePayout(workspaceId: string, transactionId: string): Promise<UnifiedTypes.UnifiedPayout> {
-    const response = await this.brails.BrailRequests.finalizePayout(transactionId);
+    const payoutTransaction = await IntegrationTransactionRepo.getIntegrationTransactionById(new Types.ObjectId(transactionId));
+    if (
+      !payoutTransaction ||
+      payoutTransaction.workspaceId.toString() !== workspaceId ||
+      payoutTransaction.provider !== IntegrationProvider.Brails
+    ) {
+      throw new ResourceNotFoundError(`Payout transaction ${transactionId} not found`);
+    }
+    const response = await this.brails.BrailRequests.finalizePayout(payoutTransaction.providerTransactionId);
     const unifiedResponse = BrailMappers.mapBrailFinalizePayoutToUnified(response);
 
     // Update database
@@ -1163,6 +1179,8 @@ export class BrailsAdapter implements IProviderAdapter {
       );
       await IntegrationTransactionRepo.updateIntegrationTransaction(existingTransaction._id, databaseData);
     }
+
+    unifiedResponse.id = payoutTransaction._id.toString();
 
     return unifiedResponse;
   }

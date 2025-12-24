@@ -134,8 +134,9 @@ export const getBeneficiary = async (req: Request, res: Response, next: NextFunc
 export const listBeneficiaries = async (req: Request, res: Response, next: NextFunction) => {
   try {
     const workspaceId = res.locals.workspaceId;
-    const provider = req.query.provider as string;
-    const data = await PayoutsController.listBeneficiaries(workspaceId, provider);
+    const providerQ = req.query.provider as string;
+    const { provider, ...rest } = req.query;
+    const data = await PayoutsController.listBeneficiaries(workspaceId, providerQ, rest);
     return errResponse(res, data, 200);
   } catch (error) {
     next(error);
@@ -158,6 +159,7 @@ export const listSupportedBanks = async (req: Request, res: Response, next: Next
 // Exchange Rates
 export const getAllExchangeRates = async (req: Request, res: Response, next: NextFunction) => {
   try {
+    console.log('Request - Getting all exchange rates');
     const workspaceId = res.locals.workspaceId;
     const provider = req.query.provider as string;
     const data = await PayoutsController.getAllExchangeRates(workspaceId, provider);
