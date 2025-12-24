@@ -55,3 +55,25 @@ export const getPaymentIntent = async (paymentIntentId: string) => {
     status: result.status
   };
 };
+
+export const getPaymentRequests = async (workspaceId: Types.ObjectId, limit: number, lastCharge: string) => {
+  const user = await findUserByWorkspaceId(workspaceId);
+  if (!user) {
+    throw new ResourceNotFoundError('User not found for the specified workspace');
+  }
+  const customerId = user.stripeCustomerId;
+  if (!customerId) {
+    throw new ResourceNotFoundError('Stripe customer ID not found for the user');
+  }
+  console.log(limit);
+  const paymentRequests = lastCharge
+    ? await stripeService.getCustomerPaymentIntentsPaginated(customerId, limit, lastCharge)
+    : await stripeService.getCustomerPaymentIntentsPaginated(customerId, limit);
+  return paymentRequests.data.map((intent) => ({
+    id: intent.id,
+    amount: intent.amount,
+    currency: intent.currency,
+    status: intent.status,
+    createdAt: new Date(intent.created * 1000).toLocaleString()
+  }));
+};

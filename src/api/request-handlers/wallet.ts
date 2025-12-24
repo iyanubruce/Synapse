@@ -37,3 +37,15 @@ export const getPaymentIntentStatus: RequestHandler = async (req, res, next) => 
     next(error);
   }
 };
+
+export const getPaymentRequests: RequestHandler = async (req, res, next) => {
+  try {
+    const workspaceId = res.locals.user.workspaceId;
+    const { limit, lastCharge } = req.query;
+    const result = await stripeController.getPaymentRequests(workspaceId, Number(limit), lastCharge as string);
+    res.send(utilities.itemResponse(result, 200, 'Payment requests retrieved successfully'));
+  } catch (error) {
+    logger.error('Failed to get payment requests', { error });
+    next(error);
+  }
+};
