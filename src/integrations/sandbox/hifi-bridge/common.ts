@@ -8,9 +8,7 @@ import { ProviderServerError } from '../../../errors';
 import https from 'https';
 export default class hifiBridgeBase {
   private client = new httpClient({
-    baseUrl: config.application.isProd
-      ? config.integrations.hifiBridge.baseUrl
-      : config.integrations.hifiBridge.baseUrlSandbox.trim(),
+    baseUrl: config.integrations.hifiBridge.baseUrlSandbox.trim(),
     timeout: 60000,
     // In your httpClient creation
     httpsAgent: new https.Agent({ family: 4 })
@@ -20,7 +18,7 @@ export default class hifiBridgeBase {
     try {
       requestData.headers = requestData.headers || {};
 
-      requestData.headers.Authorization = `Bearer ${config.application.isProd ? config.integrations.hifiBridge.secretKey : config.integrations.hifiBridge.sandboxSecretKey}`;
+      requestData.headers.Authorization = `Bearer ${config.integrations.hifiBridge.sandboxSecretKey}`;
       console.log('is prod', config.application.isProd);
       console.log('REQUEST DATA HEADERS', requestData.headers);
       logger.info(`HIFI-BRIDGE ${requestData.method} REQUEST: ${requestData.url} ${JSON.stringify(requestData.data)}`);

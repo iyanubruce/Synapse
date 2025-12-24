@@ -6,6 +6,7 @@ export interface WorkspaceAttributes extends Document {
   name: string;
   companyRegNo: string;
   region: string;
+  webhookUrl?: string;
   createdAt?: Date;
   updatedAt?: Date;
   complianceProfile?: any;
@@ -15,8 +16,8 @@ const workspaceSchema = new Schema<WorkspaceAttributes>(
   {
     name: { type: String, required: true },
     companyRegNo: { type: String, required: true },
-    region: { type: String, required: true }
-    // NOTE: The 'complianceProfile' field is removed from the *actual* schema definition
+    region: { type: String, required: true },
+    webhookUrl: { type: String, required: false }
   },
   {
     timestamps: true,
