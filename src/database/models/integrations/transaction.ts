@@ -110,6 +110,7 @@ export interface IntegrationTransactionAttributes extends Document {
 
   // Raw provider response
   raw?: any; // Stores the complete raw response from provider
+  environment: 'sandbox' | 'production';
 
   // Transaction status tracking
   isReconciled?: boolean; // For accounting/reconciliation purposes
@@ -245,6 +246,13 @@ const integrationTransactionSchema = new Schema<IntegrationTransactionAttributes
     raw: {
       type: Schema.Types.Mixed,
       default: {}
+    },
+    environment: {
+      type: String,
+      enum: ['sandbox', 'production'],
+      required: true,
+      default: 'production',
+      index: true
     },
     isReconciled: {
       type: Boolean,

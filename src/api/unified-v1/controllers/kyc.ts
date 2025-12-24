@@ -1,8 +1,7 @@
 import { getProviderAdapter } from '../../../helpers/adapters/providerAdapter';
-
 import * as HifiBridgeInterfaces from '../../../interfaces/hifi-bridge';
 import * as GraphInterfaces from '../../../interfaces/graph';
-
+import { getSandboxProviderAdapter } from '../../../helpers/adapters/sandbox/providerAdapter';
 export const listAllKycStatuses = async (
   workspaceId: string,
   provider: string,
@@ -13,15 +12,16 @@ export const listAllKycStatuses = async (
     status?: string;
     limit?: number;
     skip?: number;
-  }
+  },
+  environment: string
 ) => {
-  const adapter = getProviderAdapter(provider);
+  const adapter = environment === 'sandbox' ? getSandboxProviderAdapter(provider) : getProviderAdapter(provider);
 
   return await adapter.listAllKycStatuses(data, workspaceId);
 };
 
-export const retrieveKycInfo = async (workspaceId: string, provider: string, userId: string) => {
-  const adapter = getProviderAdapter(provider);
+export const retrieveKycInfo = async (workspaceId: string, provider: string, userId: string, environment: string) => {
+  const adapter = environment === 'sandbox' ? getSandboxProviderAdapter(provider) : getProviderAdapter(provider);
   return await adapter.retrieveKycInfo(userId, workspaceId);
 };
 
@@ -29,9 +29,10 @@ export const retrieveKycStatus = async (
   workspaceId: string,
   provider: string,
   userId: string,
-  rails: HifiBridgeInterfaces.RailsEnum
+  rails: HifiBridgeInterfaces.RailsEnum,
+  environment: string
 ) => {
-  const adapter = getProviderAdapter(provider);
+  const adapter = environment === 'sandbox' ? getSandboxProviderAdapter(provider) : getProviderAdapter(provider);
   return await adapter.retrieveKycStatus(userId, rails, workspaceId);
 };
 
@@ -39,9 +40,10 @@ export const retrieveKycRequirements = async (
   workspaceId: string,
   provider: string,
   userId: string,
-  rails: HifiBridgeInterfaces.RailsEnum
+  rails: HifiBridgeInterfaces.RailsEnum,
+  environment: string
 ) => {
-  const adapter = getProviderAdapter(provider);
+  const adapter = environment === 'sandbox' ? getSandboxProviderAdapter(provider) : getProviderAdapter(provider);
   return await adapter.retrieveKycRequirements(workspaceId, userId, rails);
 };
 
@@ -49,9 +51,10 @@ export const generateKycLink = async (
   workspaceId: string,
   userId: string,
   provider: string,
-  data: HifiBridgeInterfaces.KycLinkForUnlockingRails
+  data: HifiBridgeInterfaces.KycLinkForUnlockingRails,
+  environment: string
 ) => {
-  const adapter = getProviderAdapter(provider);
+  const adapter = environment === 'sandbox' ? getSandboxProviderAdapter(provider) : getProviderAdapter(provider);
   return await adapter.generateKycLink(workspaceId, userId, data);
 };
 
@@ -59,9 +62,10 @@ export const updateKyc = async (
   workspaceId: string,
   provider: string,
   userId: string,
-  data: HifiBridgeInterfaces.IndividualKycUpdate | HifiBridgeInterfaces.BusinessKycUpdate
+  data: HifiBridgeInterfaces.IndividualKycUpdate | HifiBridgeInterfaces.BusinessKycUpdate,
+  environment: string
 ) => {
-  const adapter = getProviderAdapter(provider);
+  const adapter = environment === 'sandbox' ? getSandboxProviderAdapter(provider) : getProviderAdapter(provider);
   return await adapter.updateKyc(workspaceId, userId, data);
 };
 
@@ -69,9 +73,10 @@ export const submitKyc = async (
   workspaceId: string,
   provider: string,
   userId: string,
-  data: HifiBridgeInterfaces.SubmitKycRequest
+  data: HifiBridgeInterfaces.SubmitKycRequest,
+  environment: string
 ) => {
-  const adapter = getProviderAdapter(provider);
+  const adapter = environment === 'sandbox' ? getSandboxProviderAdapter(provider) : getProviderAdapter(provider);
   return await adapter.submitKyc(workspaceId, userId, data);
 };
 
@@ -79,18 +84,19 @@ export const upgradePersonKyc = async (
   workspaceId: string,
   provider: string,
   userId: string,
-  data: GraphInterfaces.UpgradePersonKycRequestData
+  data: GraphInterfaces.UpgradePersonKycRequestData,
+  environment: string
 ) => {
-  const adapter = getProviderAdapter(provider);
+  const adapter = environment === 'sandbox' ? getSandboxProviderAdapter(provider) : getProviderAdapter(provider);
   return await adapter.upgradePersonKyc(workspaceId, userId, data);
 };
 
-export const getSupportedCountries = async (provider: string) => {
-  const adapter = getProviderAdapter(provider);
+export const getSupportedCountries = async (provider: string, environment: string) => {
+  const adapter = environment === 'sandbox' ? getSandboxProviderAdapter(provider) : getProviderAdapter(provider);
   return await adapter.getSupportedCountries();
 };
 
-export const getCountryRequirements = async (provider: string, countryCode: string) => {
-  const adapter = getProviderAdapter(provider);
+export const getCountryRequirements = async (provider: string, countryCode: string, environment: string) => {
+  const adapter = environment === 'sandbox' ? getSandboxProviderAdapter(provider) : getProviderAdapter(provider);
   return await adapter.getCountryRequirements(countryCode);
 };

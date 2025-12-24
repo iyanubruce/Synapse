@@ -42,6 +42,7 @@ export interface IntegrationUserAttributes extends Document {
 
   // Raw provider response (handles all provider-specific data)
   raw?: any;
+  environment: 'sandbox' | 'production';
 
   // Account status
   isActive: boolean;
@@ -113,6 +114,13 @@ const integrationUserSchema = new Schema<IntegrationUserAttributes>(
     raw: {
       type: Schema.Types.Mixed,
       default: {}
+    },
+    environment: {
+      type: String,
+      enum: ['sandbox', 'production'],
+      required: true,
+      default: 'production',
+      index: true
     },
     isActive: {
       type: Boolean,

@@ -10,6 +10,7 @@ export const getAllIntegrationKycDocuments = async (
   filter: Partial<Record<keyof IntegrationKycDocumentAttributes, any>> = {},
   options: { limit?: number; skip?: number; sort?: any; session?: ClientSession } = {}
 ) => {
+  filter.environment = 'production';
   const { limit = 100, skip = 0, sort = { createdAt: -1 }, session } = options;
   return await IntegrationKycDocument.find({ ...filter, isDeleted: false })
     .limit(limit)
@@ -22,11 +23,12 @@ export const getOneIntegrationKycDocument = async (
   filter: Partial<Record<keyof IntegrationKycDocumentAttributes, any>>,
   session?: ClientSession
 ) => {
+  filter.environment = 'production';
   return await IntegrationKycDocument.findOne({ ...filter, isDeleted: false }).session(session || null);
 };
 
 export const getIntegrationKycDocumentById = async (id: string | Types.ObjectId, session?: ClientSession) => {
-  return await IntegrationKycDocument.findOne({ _id: id, isDeleted: false }).session(session || null);
+  return await IntegrationKycDocument.findOne({ _id: id, environment: 'production', isDeleted: false }).session(session || null);
 };
 
 export const getIntegrationKycDocumentByProvider = async (
@@ -39,7 +41,8 @@ export const getIntegrationKycDocumentByProvider = async (
     workspaceId,
     provider,
     providerDocumentId,
-    isDeleted: false
+    isDeleted: false,
+    environment: 'production'
   }).session(session || null);
 };
 
@@ -48,7 +51,7 @@ export const getIntegrationKycDocumentsByUser = async (
   documentType?: string,
   session?: ClientSession
 ) => {
-  const filter: any = { integrationUserId, isDeleted: false };
+  const filter: any = { integrationUserId, isDeleted: false, environment: 'production' };
   if (documentType) filter.documentType = documentType;
   return await IntegrationKycDocument.find(filter)
     .sort({ createdAt: -1 })
@@ -78,5 +81,6 @@ export const countIntegrationKycDocuments = async (
   filter: Partial<Record<keyof IntegrationKycDocumentAttributes, any>> = {},
   session?: ClientSession
 ) => {
+  filter.environment = 'production';
   return await IntegrationKycDocument.countDocuments({ ...filter, isDeleted: false }).session(session || null);
 };

@@ -6,9 +6,10 @@ import { errResponse } from '../../../utils/response';
 export const createPayoutDestination = async (req: Request, res: Response, next: NextFunction) => {
   try {
     const workspaceId = res.locals.workspaceId;
+    const environment = res.locals.environment;
     const provider = req.query.provider as string;
     const { userId } = req.params;
-    const data = await PayoutsController.createPayoutDestination(workspaceId, provider, userId, req.body);
+    const data = await PayoutsController.createPayoutDestination(workspaceId, provider, userId, req.body, environment);
     return errResponse(res, data, 201);
   } catch (error) {
     next(error);
@@ -18,9 +19,15 @@ export const createPayoutDestination = async (req: Request, res: Response, next:
 export const listPayoutDestinations = async (req: Request, res: Response, next: NextFunction) => {
   try {
     const workspaceId = res.locals.workspaceId;
+    const environment = res.locals.environment;
     const provider = req.query.provider as string;
     console.log('Request - Listing payout destinations for workspace:', workspaceId, 'userId:', req.query.userId);
-    const data = await PayoutsController.listPayoutDestinations(workspaceId, provider, req.query.userId as string | undefined);
+    const data = await PayoutsController.listPayoutDestinations(
+      workspaceId,
+      provider,
+      req.query.userId as string | undefined,
+      environment
+    );
     return errResponse(res, data, 200);
   } catch (error) {
     next(error);
@@ -30,9 +37,10 @@ export const listPayoutDestinations = async (req: Request, res: Response, next: 
 export const fetchPayoutDestination = async (req: Request, res: Response, next: NextFunction) => {
   try {
     const workspaceId = res.locals.workspaceId;
+    const environment = res.locals.environment;
     const provider = req.query.provider as string;
     const { userId, destinationId } = req.params;
-    const data = await PayoutsController.fetchPayoutDestination(workspaceId, provider, destinationId);
+    const data = await PayoutsController.fetchPayoutDestination(workspaceId, provider, destinationId, environment);
     return errResponse(res, data, 200);
   } catch (error) {
     next(error);
@@ -43,9 +51,10 @@ export const fetchPayoutDestination = async (req: Request, res: Response, next: 
 export const createPayout = async (req: Request, res: Response, next: NextFunction) => {
   try {
     const workspaceId = res.locals.workspaceId;
+    const environment = res.locals.environment;
     const provider = req.query.provider as string;
     const { userId } = req.params;
-    const data = await PayoutsController.createPayout(workspaceId, provider, userId, req.body);
+    const data = await PayoutsController.createPayout(workspaceId, provider, userId, req.body, environment);
     return errResponse(res, data, 201);
   } catch (error) {
     next(error);
@@ -55,9 +64,10 @@ export const createPayout = async (req: Request, res: Response, next: NextFuncti
 export const fetchPayout = async (req: Request, res: Response, next: NextFunction) => {
   try {
     const workspaceId = res.locals.workspaceId;
+    const environment = res.locals.environment;
     const provider = req.query.provider as string;
     const { payoutId } = req.params;
-    const data = await PayoutsController.fetchPayout(workspaceId, provider, payoutId);
+    const data = await PayoutsController.fetchPayout(workspaceId, provider, payoutId, environment);
     return errResponse(res, data, 200);
   } catch (error) {
     next(error);
@@ -67,8 +77,9 @@ export const fetchPayout = async (req: Request, res: Response, next: NextFunctio
 export const listPayouts = async (req: Request, res: Response, next: NextFunction) => {
   try {
     const workspaceId = res.locals.workspaceId;
+    const environment = res.locals.environment;
     const provider = req.query.provider as string;
-    const data = await PayoutsController.listPayouts(workspaceId, provider, req.query);
+    const data = await PayoutsController.listPayouts(workspaceId, provider, req.query, environment);
     return errResponse(res, data, 200);
   } catch (error) {
     next(error);
@@ -78,9 +89,10 @@ export const listPayouts = async (req: Request, res: Response, next: NextFunctio
 export const finalizePayout = async (req: Request, res: Response, next: NextFunction) => {
   try {
     const workspaceId = res.locals.workspaceId;
+    const environment = res.locals.environment;
     const provider = req.query.provider as string;
     const { payoutId } = req.params;
-    const data = await PayoutsController.finalizePayout(workspaceId, provider, payoutId);
+    const data = await PayoutsController.finalizePayout(workspaceId, provider, payoutId, environment);
     return errResponse(res, data, 200);
   } catch (error) {
     next(error);
@@ -90,6 +102,7 @@ export const finalizePayout = async (req: Request, res: Response, next: NextFunc
 export const attachPayoutDocument = async (req: Request, res: Response, next: NextFunction) => {
   try {
     const workspaceId = res.locals.workspaceId;
+    const environment = res.locals.environment;
     const provider = req.query.provider as string;
     const { payoutId } = req.params;
     const data = await PayoutsController.attachPayoutDocument(
@@ -99,7 +112,8 @@ export const attachPayoutDocument = async (req: Request, res: Response, next: Ne
       req.file!.buffer,
       req.file!.originalname,
       req.body.name,
-      req.body.type
+      req.body.type,
+      environment
     );
     return errResponse(res, data, 200);
   } catch (error) {
@@ -111,8 +125,9 @@ export const attachPayoutDocument = async (req: Request, res: Response, next: Ne
 export const addBeneficiary = async (req: Request, res: Response, next: NextFunction) => {
   try {
     const workspaceId = res.locals.workspaceId;
+    const environment = res.locals.environment;
     const provider = req.query.provider as string;
-    const data = await PayoutsController.addBeneficiary(workspaceId, provider, req.body);
+    const data = await PayoutsController.addBeneficiary(workspaceId, provider, req.body, environment);
     return errResponse(res, data, 201);
   } catch (error) {
     next(error);
@@ -122,9 +137,10 @@ export const addBeneficiary = async (req: Request, res: Response, next: NextFunc
 export const getBeneficiary = async (req: Request, res: Response, next: NextFunction) => {
   try {
     const workspaceId = res.locals.workspaceId;
+    const environment = res.locals.environment;
     const provider = req.query.provider as string;
     const { userId, beneficiaryId } = req.params;
-    const data = await PayoutsController.getBeneficiary(workspaceId, provider, beneficiaryId);
+    const data = await PayoutsController.getBeneficiary(workspaceId, provider, beneficiaryId, environment);
     return errResponse(res, data, 200);
   } catch (error) {
     next(error);
@@ -134,9 +150,10 @@ export const getBeneficiary = async (req: Request, res: Response, next: NextFunc
 export const listBeneficiaries = async (req: Request, res: Response, next: NextFunction) => {
   try {
     const workspaceId = res.locals.workspaceId;
+    const environment = res.locals.environment;
     const providerQ = req.query.provider as string;
     const { provider, ...rest } = req.query;
-    const data = await PayoutsController.listBeneficiaries(workspaceId, providerQ, rest);
+    const data = await PayoutsController.listBeneficiaries(workspaceId, providerQ, rest, environment);
     return errResponse(res, data, 200);
   } catch (error) {
     next(error);
@@ -147,9 +164,16 @@ export const listBeneficiaries = async (req: Request, res: Response, next: NextF
 export const listSupportedBanks = async (req: Request, res: Response, next: NextFunction) => {
   try {
     const workspaceId = res.locals.workspaceId;
+    const environment = res.locals.environment;
     const provider = req.query.provider as string;
     const { countryCode } = req.params;
-    const data = await PayoutsController.listSupportedBanks(workspaceId, provider, countryCode, req.query.currency as string);
+    const data = await PayoutsController.listSupportedBanks(
+      workspaceId,
+      provider,
+      countryCode,
+      req.query.currency as string,
+      environment
+    );
     return errResponse(res, data, 200);
   } catch (error) {
     next(error);
@@ -161,8 +185,9 @@ export const getAllExchangeRates = async (req: Request, res: Response, next: Nex
   try {
     console.log('Request - Getting all exchange rates');
     const workspaceId = res.locals.workspaceId;
+    const environment = res.locals.environment;
     const provider = req.query.provider as string;
-    const data = await PayoutsController.getAllExchangeRates(workspaceId, provider);
+    const data = await PayoutsController.getAllExchangeRates(workspaceId, provider, environment);
     return errResponse(res, data, 200);
   } catch (error) {
     next(error);
@@ -172,13 +197,15 @@ export const getAllExchangeRates = async (req: Request, res: Response, next: Nex
 export const getExchangeRateByCurrency = async (req: Request, res: Response, next: NextFunction) => {
   try {
     const workspaceId = res.locals.workspaceId;
+    const environment = res.locals.environment;
     const provider = req.query.provider as string;
     const { currency } = req.params;
     const data = await PayoutsController.getExchangeRateByCurrency(
       workspaceId,
       provider,
       currency,
-      req.query.toCurrency as string
+      req.query.toCurrency as string,
+      environment
     );
     return errResponse(res, data, 200);
   } catch (error) {

@@ -10,6 +10,7 @@ export const getAllIntegrationTransactions = async (
   filter: Partial<Record<keyof IntegrationTransactionAttributes, any>> = {},
   options: { limit?: number; skip?: number; sort?: any; session?: ClientSession } = {}
 ) => {
+  filter.environment = 'production';
   const { limit = 100, skip = 0, sort = { createdAt: -1 }, session } = options;
   return await IntegrationTransaction.find(filter)
     .limit(limit)
@@ -22,6 +23,7 @@ export const getOneIntegrationTransaction = async (
   filter: Partial<Record<keyof IntegrationTransactionAttributes, any>>,
   session?: ClientSession
 ) => {
+  filter.environment = 'production';
   return await IntegrationTransaction.findOne(filter).session(session || null);
 };
 
@@ -38,7 +40,8 @@ export const getIntegrationTransactionByProvider = async (
   return await IntegrationTransaction.findOne({
     workspaceId,
     provider,
-    providerTransactionId
+    providerTransactionId,
+    environment: 'production'
   }).session(session || null);
 };
 
@@ -48,7 +51,7 @@ export const getIntegrationTransactionsByUser = async (
   options: { limit?: number; skip?: number; session?: ClientSession } = {}
 ) => {
   const { limit = 100, skip = 0, session } = options;
-  const filter: any = { integrationUserId };
+  const filter: any = { integrationUserId, environment: 'production' };
   if (status) filter.status = status;
   return await IntegrationTransaction.find(filter)
     .limit(limit)
@@ -69,11 +72,8 @@ export const getIntegrationTransactionsByAccount = async (
     .session(session || null);
 };
 
-export const getIntegrationTransactionByProviderId = async (
-  providerId: string,
-  session?: ClientSession
-) => {
-  return await IntegrationTransaction.findOne({ providerId }).session(session || null);
+export const getIntegrationTransactionByProviderId = async (providerId: string, session?: ClientSession) => {
+  return await IntegrationTransaction.findOne({ providerId, environment: 'production' }).session(session || null);
 };
 
 export const getIntegrationTransactionsByCard = async (
@@ -81,7 +81,7 @@ export const getIntegrationTransactionsByCard = async (
   options: { limit?: number; skip?: number; session?: ClientSession } = {}
 ) => {
   const { limit = 100, skip = 0, session } = options;
-  return await IntegrationTransaction.find({ integrationCardId })
+  return await IntegrationTransaction.find({ integrationCardId, environment: 'production' })
     .limit(limit)
     .skip(skip)
     .sort({ createdAt: -1 })
@@ -104,5 +104,6 @@ export const countIntegrationTransactions = async (
   filter: Partial<Record<keyof IntegrationTransactionAttributes, any>> = {},
   session?: ClientSession
 ) => {
+  filter.environment = 'production';
   return await IntegrationTransaction.countDocuments(filter).session(session || null);
 };

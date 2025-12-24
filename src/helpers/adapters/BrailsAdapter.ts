@@ -36,8 +36,7 @@ import * as IntegrationPayoutDestinationRepo from '../../database/repositories/i
 import * as IntegrationBeneficiaryRepo from '../../database/repositories/integrations/beneficial-owner';
 import { BadGatewayError, BadRequestError, NotImplementedError, NotSupportedError, ResourceNotFoundError } from '../../errors';
 import { IProviderAdapter } from './IProviderAdapter';
-import workspace from 'src/api/v1/routes/workspace';
-import { IntegrationTransactionAttributes } from 'src/database/models/integrations/transaction';
+import { IntegrationTransactionAttributes } from '../../database/models/integrations/transaction';
 import { get } from 'http';
 
 export class BrailsAdapter implements IProviderAdapter {

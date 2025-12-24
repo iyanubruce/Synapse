@@ -40,10 +40,7 @@ import {
 import * as IntegrationExchangeRateRepo from '../../database/repositories/integrations/exchange-rate';
 import { BadGatewayError, BadRequestError, NotImplementedError, NotSupportedError, ResourceNotFoundError } from '../../errors';
 import { IProviderAdapter } from './IProviderAdapter';
-import workspace from 'src/api/v1/routes/workspace';
-import { skip } from 'node:test';
-import { IntegrationTransactionAttributes } from 'src/database/models/integrations/transaction';
-import { response } from 'express';
+import { IntegrationTransactionAttributes } from '../../database/models/integrations/transaction';
 
 export class HifiBridgeAdapter implements IProviderAdapter {
   private hifiBridge: HifiBridgeIntegration;

@@ -6,9 +6,10 @@ import { errResponse } from '../../../utils/response';
 export const listBridgingRequests = async (req: Request, res: Response, next: NextFunction) => {
   try {
     const workspaceId = res.locals.workspaceId;
+    const environment = res.locals.environment;
     const provider = req.query.provider as string;
     const { userId } = req.params;
-    const data = await SwapsController.listBridgingRequests(workspaceId, provider, req.query);
+    const data = await SwapsController.listBridgingRequests(workspaceId, provider, req.query, environment);
     return errResponse(res, data, 200);
   } catch (error) {
     next(error);
@@ -18,9 +19,10 @@ export const listBridgingRequests = async (req: Request, res: Response, next: Ne
 export const retrieveBridgingRequest = async (req: Request, res: Response, next: NextFunction) => {
   try {
     const workspaceId = res.locals.workspaceId;
+    const environment = res.locals.environment;
     const provider = req.query.provider as string;
     const { userId, bridgingRequestId } = req.params;
-    const data = await SwapsController.retrieveBridgingRequest(workspaceId, provider, bridgingRequestId);
+    const data = await SwapsController.retrieveBridgingRequest(workspaceId, provider, bridgingRequestId, environment);
     return errResponse(res, data, 200);
   } catch (error) {
     next(error);
@@ -30,8 +32,9 @@ export const retrieveBridgingRequest = async (req: Request, res: Response, next:
 export const createBridgingRequest = async (req: Request, res: Response, next: NextFunction) => {
   try {
     const workspaceId = res.locals.workspaceId;
+    const environment = res.locals.environment;
     const provider = req.query.provider as string;
-    const data = await SwapsController.createBridgingRequest(workspaceId, provider, req.body);
+    const data = await SwapsController.createBridgingRequest(workspaceId, provider, req.body, environment);
     return errResponse(res, data, 201);
   } catch (error) {
     next(error);
@@ -41,9 +44,10 @@ export const createBridgingRequest = async (req: Request, res: Response, next: N
 export const acceptBridgingRequest = async (req: Request, res: Response, next: NextFunction) => {
   try {
     const workspaceId = res.locals.workspaceId;
+    const environment = res.locals.environment;
     const provider = req.query.provider as string;
     const { userId, bridgingRequestId } = req.params;
-    const data = await SwapsController.acceptBridgingRequest(workspaceId, provider, bridgingRequestId);
+    const data = await SwapsController.acceptBridgingRequest(workspaceId, provider, bridgingRequestId, environment);
     return errResponse(res, data, 200);
   } catch (error) {
     next(error);
@@ -54,9 +58,10 @@ export const acceptBridgingRequest = async (req: Request, res: Response, next: N
 export const listSwaps = async (req: Request, res: Response, next: NextFunction) => {
   try {
     const workspaceId = res.locals.workspaceId;
+    const environment = res.locals.environment;
     const provider = req.query.provider as string;
     const { userId } = req.params;
-    const data = await SwapsController.listSwaps(workspaceId, provider, req.query);
+    const data = await SwapsController.listSwaps(workspaceId, provider, req.query, environment);
     return errResponse(res, data, 200);
   } catch (error) {
     next(error);
@@ -66,9 +71,10 @@ export const listSwaps = async (req: Request, res: Response, next: NextFunction)
 export const retrieveSwap = async (req: Request, res: Response, next: NextFunction) => {
   try {
     const workspaceId = res.locals.workspaceId;
+    const environment = res.locals.environment;
     const provider = req.query.provider as string;
     const { userId, swapId } = req.params;
-    const data = await SwapsController.retrieveSwap(workspaceId, provider, swapId);
+    const data = await SwapsController.retrieveSwap(workspaceId, provider, swapId, environment);
     return errResponse(res, data, 200);
   } catch (error) {
     next(error);
@@ -78,9 +84,10 @@ export const retrieveSwap = async (req: Request, res: Response, next: NextFuncti
 export const createSwap = async (req: Request, res: Response, next: NextFunction) => {
   try {
     const workspaceId = res.locals.workspaceId;
+    const environment = res.locals.environment;
     const provider = req.query.provider as string;
     const { userId } = req.params;
-    const data = await SwapsController.createSwap(workspaceId, provider, req.body);
+    const data = await SwapsController.createSwap(workspaceId, provider, req.body, environment);
     return errResponse(res, data, 201);
   } catch (error) {
     next(error);
@@ -90,9 +97,10 @@ export const createSwap = async (req: Request, res: Response, next: NextFunction
 export const acceptSwap = async (req: Request, res: Response, next: NextFunction) => {
   try {
     const workspaceId = res.locals.workspaceId;
+    const environment = res.locals.environment;
     const provider = req.query.provider as string;
     const { userId, swapId } = req.params;
-    const data = await SwapsController.acceptSwap(workspaceId, provider, swapId);
+    const data = await SwapsController.acceptSwap(workspaceId, provider, swapId, environment);
     return errResponse(res, data, 200);
   } catch (error) {
     next(error);
@@ -102,8 +110,9 @@ export const acceptSwap = async (req: Request, res: Response, next: NextFunction
 export const initializeSwap = async (req: Request, res: Response, next: NextFunction) => {
   try {
     const workspaceId = res.locals.workspaceId;
+    const environment = res.locals.environment;
     const provider = req.query.provider as string;
-    const data = await SwapsController.initializeSwap(workspaceId, provider, req.body);
+    const data = await SwapsController.initializeSwap(workspaceId, provider, req.body, environment);
     return errResponse(res, data, 201);
   } catch (error) {
     next(error);
@@ -113,8 +122,9 @@ export const initializeSwap = async (req: Request, res: Response, next: NextFunc
 export const finalizeSwap = async (req: Request, res: Response, next: NextFunction) => {
   try {
     const workspaceId = res.locals.workspaceId;
+    const environment = res.locals.environment;
     const provider = req.query.provider as string;
-    const data = await SwapsController.finalizeSwap(workspaceId, provider, req.body);
+    const data = await SwapsController.finalizeSwap(workspaceId, provider, req.body, environment);
     return errResponse(res, data, 200);
   } catch (error) {
     next(error);

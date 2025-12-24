@@ -74,6 +74,7 @@ export interface IntegrationConversionAttributes extends Document {
 
   // Raw provider response
   raw?: any; // Stores the complete raw response from provider
+  environment: 'sandbox' | 'production';
 
   // Timestamps
   initiatedAt?: Date;
@@ -179,6 +180,13 @@ const integrationConversionSchema = new Schema<IntegrationConversionAttributes>(
     raw: {
       type: Schema.Types.Mixed,
       default: {}
+    },
+    environment: {
+      type: String,
+      enum: ['sandbox', 'production'],
+      required: true,
+      default: 'production',
+      index: true
     },
     initiatedAt: Date,
     completedAt: Date,

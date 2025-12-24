@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { verifyApiKey } from '../../middlewares/verify-api-key';
 import * as virtualAccountsHandler from '../request-handlers/virtual-accounts';
 import { assignVirtualAccountProvider } from '../../middlewares/assign-provider';
-import routingRouter from 'src/api/v1/routes/routing';
+
 const router = Router();
 
 router.use(verifyApiKey());

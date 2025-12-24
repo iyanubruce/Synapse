@@ -13,6 +13,7 @@ export const getAllIntegrationExchangeRates = async (
   filter: Partial<Record<keyof IntegrationExchangeRateAttributes, any>> = {},
   options: { limit?: number; skip?: number; sort?: any; session?: ClientSession } = {}
 ) => {
+  filter.environment = 'production';
   const { limit = 100, skip = 0, sort = { validFrom: -1 }, session } = options;
   return await IntegrationExchangeRate.find(filter)
     .limit(limit)
@@ -25,11 +26,12 @@ export const getOneIntegrationExchangeRate = async (
   filter: Partial<Record<keyof IntegrationExchangeRateAttributes, any>>,
   session?: ClientSession
 ) => {
+  filter.environment = 'production';
   return await IntegrationExchangeRate.findOne(filter).session(session || null);
 };
 
 export const getIntegrationExchangeRateById = async (id: string | Types.ObjectId, session?: ClientSession) => {
-  return await IntegrationExchangeRate.findById(id).session(session || null);
+  return await IntegrationExchangeRate.findOne({ _id: id, environment: 'production' }).session(session || null);
 };
 
 export const getCurrentExchangeRate = async (
@@ -47,6 +49,7 @@ export const getCurrentExchangeRate = async (
     destinationCurrency: destinationCurrency.toUpperCase(),
     isActive: true,
     validFrom: { $lte: now },
+    environment: 'production',
     $or: [{ validUntil: { $exists: false } }, { validUntil: { $gte: now } }]
   })
     .sort({ validFrom: -1 })
@@ -65,6 +68,7 @@ export const getExchangeRateHistory = async (
     workspaceId,
     provider,
     sourceCurrency: sourceCurrency.toUpperCase(),
+    environment: 'production',
     destinationCurrency: destinationCurrency.toUpperCase()
   })
     .limit(limit)
@@ -93,5 +97,6 @@ export const countIntegrationExchangeRates = async (
   filter: Partial<Record<keyof IntegrationExchangeRateAttributes, any>> = {},
   session?: ClientSession
 ) => {
+  filter.environment = 'production';
   return await IntegrationExchangeRate.countDocuments(filter).session(session || null);
 };

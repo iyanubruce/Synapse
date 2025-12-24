@@ -1,6 +1,7 @@
 import * as UnifiedTypes from '../../../interfaces/unified';
 import * as HifiBridgeInterfaces from '../../../interfaces/hifi-bridge';
 import { getProviderAdapter } from '../../../helpers/adapters/providerAdapter';
+import { getSandboxProviderAdapter } from '../../../helpers/adapters/sandbox/providerAdapter';
 
 // export const listOnramps = async (workspaceId: string, provider: string, filters?: UnifiedTypes.ListPayoutsRequestData) => {
 //   const adapter = getProviderAdapter(provider);
@@ -17,8 +18,13 @@ import { getProviderAdapter } from '../../../helpers/adapters/providerAdapter';
 //   return await adapter.retrieveOnrampRate(data);
 // };
 
-export const createOnramp = async (workspaceId: string, provider: string, data: HifiBridgeInterfaces.CreateOnrampRequestData) => {
-  const adapter = getProviderAdapter(provider);
+export const createOnramp = async (
+  workspaceId: string,
+  provider: string,
+  data: HifiBridgeInterfaces.CreateOnrampRequestData,
+  environment: string
+) => {
+  const adapter = environment === 'sandbox' ? getSandboxProviderAdapter(provider) : getProviderAdapter(provider);
   return await adapter.createOnramp(workspaceId, data);
 };
 

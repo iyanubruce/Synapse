@@ -13,6 +13,7 @@ export const getAllIntegrationWebhookEvents = async (
   filter: Partial<Record<keyof IntegrationWebhookEventAttributes, any>> = {},
   options: { limit?: number; skip?: number; sort?: any; session?: ClientSession } = {}
 ) => {
+  filter.environment = 'production';
   const { limit = 100, skip = 0, sort = { receivedAt: -1 }, session } = options;
   return await IntegrationWebhookEvent.find(filter)
     .limit(limit)
@@ -25,6 +26,7 @@ export const getOneIntegrationWebhookEvent = async (
   filter: Partial<Record<keyof IntegrationWebhookEventAttributes, any>>,
   session?: ClientSession
 ) => {
+  filter.environment = 'production';
   return await IntegrationWebhookEvent.findOne(filter).session(session || null);
 };
 
@@ -35,14 +37,16 @@ export const getIntegrationWebhookEventById = async (id: string | Types.ObjectId
 export const getIntegrationWebhookEventByProvider = async (provider: string, eventId: string, session?: ClientSession) => {
   return await IntegrationWebhookEvent.findOne({
     provider,
-    eventId
+    eventId,
+    environment: 'production'
   }).session(session || null);
 };
 
 export const getUnprocessedWebhookEvents = async (limit: number = 100, session?: ClientSession) => {
   return await IntegrationWebhookEvent.find({
     status: 'pending',
-    processingAttempts: { $lt: 5 }
+    processingAttempts: { $lt: 5 },
+    environment: 'production'
   })
     .limit(limit)
     .sort({ receivedAt: 1 })
@@ -51,7 +55,7 @@ export const getUnprocessedWebhookEvents = async (limit: number = 100, session?:
 
 export const getFailedWebhookEvents = async (options: { limit?: number; skip?: number; session?: ClientSession } = {}) => {
   const { limit = 100, skip = 0, session } = options;
-  return await IntegrationWebhookEvent.find({ status: 'failed' })
+  return await IntegrationWebhookEvent.find({ status: 'failed', environment: 'production' })
     .limit(limit)
     .skip(skip)
     .sort({ receivedAt: -1 })
@@ -74,5 +78,6 @@ export const countIntegrationWebhookEvents = async (
   filter: Partial<Record<keyof IntegrationWebhookEventAttributes, any>> = {},
   session?: ClientSession
 ) => {
+  filter.environment = 'production';
   return await IntegrationWebhookEvent.countDocuments(filter).session(session || null);
 };

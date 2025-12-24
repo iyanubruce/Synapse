@@ -69,6 +69,7 @@ export interface IntegrationKycAttributes extends Document {
 
   // Raw provider KYC response (handles all provider-specific KYC data)
   raw?: any;
+  environment: 'sandbox' | 'production';
 
   // Status flags
   isActive: boolean;
@@ -162,6 +163,13 @@ const integrationKycSchema = new Schema<IntegrationKycAttributes>(
     raw: {
       type: Schema.Types.Mixed,
       default: {}
+    },
+    environment: {
+      type: String,
+      enum: ['sandbox', 'production'],
+      required: true,
+      default: 'production',
+      index: true
     },
     isActive: {
       type: Boolean,

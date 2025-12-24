@@ -81,6 +81,7 @@ export interface IntegrationCardAttributes extends Document {
 
   // Raw provider response
   raw?: any; // Stores the complete raw response from provider
+  environment: 'sandbox' | 'production';
 
   // Card status
   isActive: boolean;
@@ -190,6 +191,13 @@ const integrationCardSchema = new Schema<IntegrationCardAttributes>(
     raw: {
       type: Schema.Types.Mixed,
       default: {}
+    },
+    environment: {
+      type: String,
+      enum: ['sandbox', 'production'],
+      required: true,
+      default: 'production',
+      index: true
     },
     isActive: {
       type: Boolean,

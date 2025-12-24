@@ -10,6 +10,7 @@ export const getAllIntegrationAccounts = async (
   filter: Partial<Record<keyof IntegrationAccountAttributes, any>> = {},
   options: { limit?: number; skip?: number; sort?: any; session?: ClientSession } = {}
 ) => {
+  filter.environment = 'production';
   const { limit = 100, skip = 0, sort = { createdAt: -1 }, session } = options;
   return await IntegrationAccount.find({ ...filter, isDeleted: false })
     .limit(limit)
@@ -22,11 +23,12 @@ export const getOneIntegrationAccount = async (
   filter: Partial<Record<keyof IntegrationAccountAttributes, any>>,
   session?: ClientSession
 ) => {
+  filter.environment = 'production';
   return await IntegrationAccount.findOne({ ...filter, isDeleted: false }).session(session || null);
 };
 
 export const getIntegrationAccountById = async (id: string | Types.ObjectId, session?: ClientSession) => {
-  return await IntegrationAccount.findOne({ _id: id, isDeleted: false }).session(session || null);
+  return await IntegrationAccount.findOne({ _id: id, isDeleted: false, environment: 'production' }).session(session || null);
 };
 
 export const getIntegrationAccountByProvider = async (
@@ -39,13 +41,15 @@ export const getIntegrationAccountByProvider = async (
     workspaceId,
     provider,
     providerAccountId,
-    isDeleted: false
+    isDeleted: false,
+    environment: 'production'
   }).session(session || null);
 };
 export const getIntegrationAccountByProviderId = async (providerAccountId: string, session?: ClientSession) => {
   return await IntegrationAccount.findOne({
     providerAccountId,
-    isDeleted: false
+    isDeleted: false,
+    environment: 'production'
   }).session(session || null);
 };
 export const getIntegrationAccountsByUser = async (
@@ -53,7 +57,7 @@ export const getIntegrationAccountsByUser = async (
   accountType?: string,
   session?: ClientSession
 ) => {
-  const filter: any = { integrationUserId, isDeleted: false };
+  const filter: any = { integrationUserId, isDeleted: false, environment: 'production' };
   if (accountType) filter.accountType = accountType;
   return await IntegrationAccount.find(filter)
     .sort({ createdAt: -1 })
@@ -83,5 +87,6 @@ export const countIntegrationAccounts = async (
   filter: Partial<Record<keyof IntegrationAccountAttributes, any>> = {},
   session?: ClientSession
 ) => {
+  filter.environment = 'production';
   return await IntegrationAccount.countDocuments({ ...filter, isDeleted: false }).session(session || null);
 };

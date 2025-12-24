@@ -15,6 +15,7 @@ export const getAllIntegrationPayoutDestinations = async (
   filter: Partial<Record<keyof IntegrationPayoutDestinationAttributes, any>> = {},
   options: { limit?: number; skip?: number; sort?: any; session?: ClientSession } = {}
 ) => {
+  filter.environment = 'production';
   const { limit = 100, skip = 0, sort = { createdAt: -1 }, session } = options;
   return await IntegrationPayoutDestination.find({ ...filter, isDeleted: false })
     .limit(limit)
@@ -27,11 +28,14 @@ export const getOneIntegrationPayoutDestination = async (
   filter: Partial<Record<keyof IntegrationPayoutDestinationAttributes, any>>,
   session?: ClientSession
 ) => {
+  filter.environment = 'production';
   return await IntegrationPayoutDestination.findOne({ ...filter, isDeleted: false }).session(session || null);
 };
 
 export const getIntegrationPayoutDestinationById = async (id: string | Types.ObjectId, session?: ClientSession) => {
-  return await IntegrationPayoutDestination.findOne({ _id: id, isDeleted: false }).session(session || null);
+  return await IntegrationPayoutDestination.findOne({ _id: id, isDeleted: false, environment: 'production' }).session(
+    session || null
+  );
 };
 
 export const getIntegrationPayoutDestinationByProvider = async (
@@ -44,7 +48,8 @@ export const getIntegrationPayoutDestinationByProvider = async (
     workspaceId,
     provider,
     providerDestinationId,
-    isDeleted: false
+    isDeleted: false,
+    environment: 'production'
   }).session(session || null);
 };
 
@@ -53,7 +58,7 @@ export const getIntegrationPayoutDestinationsByUser = async (
   destinationType?: string,
   session?: ClientSession
 ) => {
-  const filter: any = { integrationUserId, isDeleted: false };
+  const filter: any = { integrationUserId, isDeleted: false, environment: 'production' };
   if (destinationType) filter.destinationType = destinationType;
   return await IntegrationPayoutDestination.find(filter)
     .sort({ createdAt: -1 })
@@ -64,7 +69,8 @@ export const getFavoritePayoutDestinations = async (integrationUserId: string | 
   return await IntegrationPayoutDestination.find({
     integrationUserId,
     isFavorite: true,
-    isDeleted: false
+    isDeleted: false,
+    environment: 'production'
   })
     .sort({ lastUsedAt: -1 })
     .session(session || null);
@@ -93,5 +99,6 @@ export const countIntegrationPayoutDestinations = async (
   filter: Partial<Record<keyof IntegrationPayoutDestinationAttributes, any>> = {},
   session?: ClientSession
 ) => {
+  filter.environment = 'production';
   return await IntegrationPayoutDestination.countDocuments({ ...filter, isDeleted: false }).session(session || null);
 };

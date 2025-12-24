@@ -1,5 +1,6 @@
 import { Types, ClientSession } from 'mongoose';
 import IntegrationConversion, { IntegrationConversionAttributes } from '../../models/integrations/conversion';
+import { filter } from 'compression';
 
 export const createIntegrationConversion = async (data: Partial<IntegrationConversionAttributes>, session?: ClientSession) => {
   const conversion = new IntegrationConversion(data);
@@ -10,6 +11,7 @@ export const getAllIntegrationConversions = async (
   filter: Partial<Record<keyof IntegrationConversionAttributes, any>> = {},
   options: { limit?: number; skip?: number; sort?: any; session?: ClientSession } = {}
 ) => {
+  filter.environment = 'production';
   const { limit = 100, skip = 0, sort = { createdAt: -1 }, session } = options;
   return await IntegrationConversion.find(filter)
     .limit(limit)
@@ -22,11 +24,12 @@ export const getOneIntegrationConversion = async (
   filter: Partial<Record<keyof IntegrationConversionAttributes, any>>,
   session?: ClientSession
 ) => {
+  filter.environment = 'production';
   return await IntegrationConversion.findOne(filter).session(session || null);
 };
 
 export const getIntegrationConversionById = async (id: string | Types.ObjectId, session?: ClientSession) => {
-  return await IntegrationConversion.findById(id).session(session || null);
+  return await IntegrationConversion.findOne({ _id: id, environment: 'production' }).session(session || null);
 };
 
 export const getIntegrationConversionByProvider = async (
@@ -38,7 +41,8 @@ export const getIntegrationConversionByProvider = async (
   return await IntegrationConversion.findOne({
     workspaceId,
     provider,
-    providerConversionId
+    providerConversionId,
+    environment: 'production'
   }).session(session || null);
 };
 
@@ -48,7 +52,7 @@ export const getIntegrationConversionsByUser = async (
   options: { limit?: number; skip?: number; session?: ClientSession } = {}
 ) => {
   const { limit = 100, skip = 0, session } = options;
-  const filter: any = { integrationUserId };
+  const filter: any = { integrationUserId, environment: 'production' };
   if (status) filter.status = status;
   return await IntegrationConversion.find(filter)
     .limit(limit)
@@ -67,7 +71,8 @@ export const getIntegrationConversionsByCurrencyPair = async (
   return await IntegrationConversion.find({
     workspaceId,
     sourceCurrency: sourceCurrency.toUpperCase(),
-    destinationCurrency: destinationCurrency.toUpperCase()
+    destinationCurrency: destinationCurrency.toUpperCase(),
+    environment: 'production'
   })
     .limit(limit)
     .skip(skip)
@@ -80,7 +85,8 @@ export const getExpiredQuotes = async (options: { limit?: number; session?: Clie
   const now = new Date();
   return await IntegrationConversion.find({
     status: 'quoted',
-    quoteExpiresAt: { $lte: now }
+    quoteExpiresAt: { $lte: now },
+    environment: 'production'
   })
     .limit(limit)
     .sort({ quoteExpiresAt: 1 })
@@ -103,5 +109,6 @@ export const countIntegrationConversions = async (
   filter: Partial<Record<keyof IntegrationConversionAttributes, any>> = {},
   session?: ClientSession
 ) => {
+  filter.environment = 'production';
   return await IntegrationConversion.countDocuments(filter).session(session || null);
 };

@@ -24,7 +24,6 @@ import { IntegrationCardAttributes } from '../../database/models/integrations/ca
 import { IntegrationTransactionAttributes } from '../../database/models/integrations/transaction';
 import { IntegrationPayoutDestinationAttributes } from '../../database/models/integrations/payout-destination';
 import { BadGatewayError, BadRequestError, MissingInputError } from '../../errors';
-import { status } from 'src/constants/compliance-profile';
 
 export function mapToGraphIndividualUser(data: UnifiedTypes.CreateIndividualUserInput): GraphInterfaces.CreatePersonRequestData {
   // Validate required fields

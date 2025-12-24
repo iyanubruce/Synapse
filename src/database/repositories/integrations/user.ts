@@ -11,6 +11,7 @@ export const getAllIntegrationUsers = async (
   options: { limit?: number; skip?: number; sort?: any; session?: ClientSession } = {}
 ) => {
   console.log('filter:', filter);
+  filter.environment = 'production';
   const { limit = 100, skip = 0, sort = { createdAt: -1 }, session } = options;
   return await IntegrationUser.find({ ...filter, isDeleted: false })
     .limit(limit)
@@ -23,11 +24,12 @@ export const getOneIntegrationUser = async (
   filter: Partial<Record<keyof IntegrationUserAttributes, any>>,
   session?: ClientSession
 ) => {
+  filter.environment = 'production';
   return await IntegrationUser.findOne({ ...filter, isDeleted: false }).session(session || null);
 };
 
 export const getIntegrationUserById = async (id: string | Types.ObjectId, session?: ClientSession) => {
-  return await IntegrationUser.findOne({ _id: id, isDeleted: false }).session(session || null);
+  return await IntegrationUser.findOne({ _id: id, isDeleted: false, environment: 'production' }).session(session || null);
 };
 
 export const getIntegrationUserByProvider = async (
@@ -40,7 +42,8 @@ export const getIntegrationUserByProvider = async (
     workspaceId,
     provider,
     providerUserId,
-    isDeleted: false
+    isDeleted: false,
+    environment: 'production'
   }).session(session || null);
 };
 
@@ -67,5 +70,6 @@ export const countIntegrationUsers = async (
   filter: Partial<Record<keyof IntegrationUserAttributes, any>> = {},
   session?: ClientSession
 ) => {
+  filter.environment = 'production';
   return await IntegrationUser.countDocuments({ ...filter, isDeleted: false }).session(session || null);
 };

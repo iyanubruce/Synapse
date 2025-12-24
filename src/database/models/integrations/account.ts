@@ -94,7 +94,7 @@ export interface IntegrationAccountAttributes extends Document {
   isActive: boolean;
   isDeleted: boolean;
   isPrimary?: boolean; // Mark if this is the primary account
-
+  environment: 'sandbox' | 'production';
   createdAt?: Date;
   updatedAt?: Date;
 }
@@ -217,6 +217,13 @@ const integrationAccountSchema = new Schema<IntegrationAccountAttributes>(
     isPrimary: {
       type: Boolean,
       default: false
+    },
+    environment: {
+      type: String,
+      enum: ['sandbox', 'production'],
+      required: true,
+      default: 'production',
+      index: true
     }
   },
   {

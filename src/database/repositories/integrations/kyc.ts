@@ -34,7 +34,8 @@ export const getIntegrationKycByUserAndProvider = async (
   return await IntegrationKyc.findOne({
     userId,
     provider,
-    isDeleted: false
+    isDeleted: false,
+    environment: 'production'
   }).session(session || null);
 };
 
@@ -51,7 +52,8 @@ export const getIntegrationKycByProvider = async (
     workspaceId,
     provider,
     providerUserId,
-    isDeleted: false
+    isDeleted: false,
+    environment: 'production'
   }).session(session || null);
 };
 
@@ -74,7 +76,8 @@ export const getAllIntegrationKyc = async (
 ): Promise<IntegrationKycAttributes[]> => {
   const query: any = {
     workspaceId: filters.workspaceId,
-    isDeleted: false
+    isDeleted: false,
+    environment: 'production'
   };
 
   if (filters.provider) {
@@ -141,7 +144,8 @@ export const countIntegrationKycByStatus = async (
 ): Promise<Record<string, number>> => {
   const matchStage: any = {
     workspaceId: new Types.ObjectId(workspaceId.toString()),
-    isDeleted: false
+    isDeleted: false,
+    environment: 'production'
   };
 
   if (provider) {
@@ -176,6 +180,7 @@ export const getKycRecordsNeedingReview = async (
     workspaceId,
     kycStatus: { $in: ['PENDING', 'INCOMPLETE', 'RFI_PENDING', 'UNDER_REVIEW'] },
     isDeleted: false,
+    environment: 'production',
     isActive: true
   };
 

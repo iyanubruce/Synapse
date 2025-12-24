@@ -3,5 +3,4 @@ logs
 .env
 .vscode
 /dist/
-scripts
 build

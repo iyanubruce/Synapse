@@ -13,7 +13,7 @@ export const verifyApiKey = () => {
         throw new NotAuthenticatedError('API key is required');
       }
 
-      const hashedKey = await encrypt(apiKey, config.crypto.credential_encryption_secret);
+      const hashedKey = encrypt(apiKey, config.crypto.credential_encryption_secret);
       const apiKeyDoc = await ApiKey.findOne({
         hashedKey,
         isActive: true
@@ -27,7 +27,7 @@ export const verifyApiKey = () => {
       // Update last used timestamp
       apiKeyDoc.lastUsedAt = new Date();
       await apiKeyDoc.save();
-
+      res.locals.environment = apiKeyDoc.type === 'sandbox' ? 'sandbox' : 'production';
       // Attach workspace ID to request for use in unified API
       res.locals.workspaceId = apiKeyDoc.workspaceId.toString();
       const routes = await WorkspaceFunctionRouting.find({ workspaceId: apiKeyDoc.workspaceId }).lean();

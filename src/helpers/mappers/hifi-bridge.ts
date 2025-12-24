@@ -24,7 +24,7 @@ import {
   IntegrationAccountType
 } from '../../constants/integrations';
 import { Types } from 'mongoose';
-import { IntegrationKycAttributes } from 'src/database/models/integrations/kyc';
+import { IntegrationKycAttributes } from '../../database/models/integrations/kyc';
 import { BadRequestError } from '../../errors';
 
 export function mapToHifiBridgeIndividualUser(

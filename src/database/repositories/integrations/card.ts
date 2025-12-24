@@ -10,6 +10,7 @@ export const getAllIntegrationCards = async (
   filter: Partial<Record<keyof IntegrationCardAttributes, any>> = {},
   options: { limit?: number; skip?: number; sort?: any; session?: ClientSession } = {}
 ) => {
+  filter.environment = 'production';
   const { limit = 100, skip = 0, sort = { createdAt: -1 }, session } = options;
   return await IntegrationCard.find({ ...filter, isDeleted: false })
     .limit(limit)
@@ -22,11 +23,12 @@ export const getOneIntegrationCard = async (
   filter: Partial<Record<keyof IntegrationCardAttributes, any>>,
   session?: ClientSession
 ) => {
+  filter.environment = 'production';
   return await IntegrationCard.findOne({ ...filter, isDeleted: false }).session(session || null);
 };
 
 export const getIntegrationCardById = async (id: string | Types.ObjectId, session?: ClientSession) => {
-  return await IntegrationCard.findOne({ _id: id, isDeleted: false }).session(session || null);
+  return await IntegrationCard.findOne({ _id: id, isDeleted: false, environment: 'production' }).session(session || null);
 };
 
 export const getIntegrationCardByProvider = async (
@@ -39,19 +41,22 @@ export const getIntegrationCardByProvider = async (
     workspaceId,
     provider,
     providerCardId,
-    isDeleted: false
+    isDeleted: false,
+    environment: 'production'
   }).session(session || null);
 };
 
 export const getIntegrationCardByProviderId = async (providerId: string, session?: ClientSession) => {
-  return await IntegrationCard.findOne({ providerCardId: providerId, isDeleted: false }).session(session || null);
+  return await IntegrationCard.findOne({ providerCardId: providerId, isDeleted: false, environment: 'production' }).session(
+    session || null
+  );
 };
 export const getIntegrationCardsByUser = async (
   integrationUserId: string | Types.ObjectId,
   cardType?: string,
   session?: ClientSession
 ) => {
-  const filter: any = { integrationUserId, isDeleted: false };
+  const filter: any = { integrationUserId, isDeleted: false, environment: 'production' };
   if (cardType) filter.cardType = cardType;
   return await IntegrationCard.find(filter)
     .sort({ createdAt: -1 })
@@ -81,5 +86,6 @@ export const countIntegrationCards = async (
   filter: Partial<Record<keyof IntegrationCardAttributes, any>> = {},
   session?: ClientSession
 ) => {
+  filter.environment = 'production';
   return await IntegrationCard.countDocuments({ ...filter, isDeleted: false }).session(session || null);
 };

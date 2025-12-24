@@ -2,8 +2,6 @@ import * as UnifiedTypes from '../../interfaces/unified';
 import * as HifiBridgeInterfaces from '../../interfaces/hifi-bridge';
 import * as GraphInterfaces from '../../interfaces/graph';
 import * as BrailInterfaces from '../../interfaces/brails';
-import { Types } from 'mongoose';
-import workspace from 'src/api/v1/routes/workspace';
 
 export interface IProviderAdapter {
   // ==================== USER MANAGEMENT ====================

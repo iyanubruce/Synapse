@@ -4,31 +4,22 @@ import { BrailsAdapter } from '../../../helpers/adapters/BrailsAdapter';
 import { IProviderAdapter } from '../../../helpers/adapters/IProviderAdapter';
 import { BadRequestError } from '../../../errors';
 import * as UnifiedTypes from '../../../interfaces/unified';
-
-const getProviderAdapter = (provider: string): IProviderAdapter => {
-  switch (provider) {
-    case 'hifi-bridge':
-      return new HifiBridgeAdapter();
-    case 'graph':
-      return new GraphAdapter();
-    case 'brails':
-      return new BrailsAdapter();
-    default:
-      throw new BadRequestError('Invalid provider');
-  }
-};
+import { getProviderAdapter } from '../../../helpers/adapters/providerAdapter';
+import { getSandboxProviderAdapter } from '../../../helpers/adapters/sandbox/providerAdapter';
+import { en } from 'zod/v4/locales';
 
 export const getAllVirtualAccounts = async (
   workspaceId: string,
   provider: string,
+  environment: string,
   filters?: UnifiedTypes.ListVirtualAccountsRequestData
 ) => {
-  const adapter = getProviderAdapter(provider);
+  const adapter = environment === 'sandbox' ? getSandboxProviderAdapter(provider) : getProviderAdapter(provider);
   return await adapter.getAllVirtualAccounts(workspaceId, filters);
 };
 
-export const getVirtualAccount = async (workspaceId: string, provider: string, accountId: string) => {
-  const adapter = getProviderAdapter(provider);
+export const getVirtualAccount = async (workspaceId: string, provider: string, accountId: string, environment: string) => {
+  const adapter = environment === 'sandbox' ? getSandboxProviderAdapter(provider) : getProviderAdapter(provider);
   return await adapter.getVirtualAccount(workspaceId, accountId);
 };
 
@@ -36,37 +27,40 @@ export const createVirtualAccount = async (
   workspaceId: string,
   provider: string,
   userId: string,
-  data: UnifiedTypes.CreateVirtualAccountInput
+  data: UnifiedTypes.CreateVirtualAccountInput,
+  environment: string
 ) => {
-  const adapter = getProviderAdapter(provider);
+  const adapter = environment === 'sandbox' ? getSandboxProviderAdapter(provider) : getProviderAdapter(provider);
   return await adapter.createVirtualAccount(workspaceId, userId, data);
 };
 
 export const createUserAndVirtualAccount = async (
   workspaceId: string,
   provider: string,
-  data: UnifiedTypes.CreateVirtualAccountInput
+  data: UnifiedTypes.CreateVirtualAccountInput,
+  environment: string
 ) => {
-  const adapter = getProviderAdapter(provider);
+  const adapter = environment === 'sandbox' ? getSandboxProviderAdapter(provider) : getProviderAdapter(provider);
   return await adapter.createUserAndVirtualAccount(workspaceId, data);
 };
 export const updateVirtualAccount = async (
   workspaceId: string,
   provider: string,
   accountId: string,
-  data: Partial<UnifiedTypes.UnifiedVirtualAccount>
+  data: Partial<UnifiedTypes.UnifiedVirtualAccount>,
+  environment: string
 ) => {
-  const adapter = getProviderAdapter(provider);
+  const adapter = environment === 'sandbox' ? getSandboxProviderAdapter(provider) : getProviderAdapter(provider);
   return await adapter.updateVirtualAccount(workspaceId, accountId, data);
 };
 
-export const deactivateVirtualAccount = async (workspaceId: string, provider: string, accountId: string) => {
-  const adapter = getProviderAdapter(provider);
+export const deactivateVirtualAccount = async (workspaceId: string, provider: string, accountId: string, environment: string) => {
+  const adapter = environment === 'sandbox' ? getSandboxProviderAdapter(provider) : getProviderAdapter(provider);
   return await adapter.deactivateVirtualAccount(workspaceId, accountId);
 };
 
-export const reactivateVirtualAccount = async (workspaceId: string, provider: string, accountId: string) => {
-  const adapter = getProviderAdapter(provider);
+export const reactivateVirtualAccount = async (workspaceId: string, provider: string, accountId: string, environment: string) => {
+  const adapter = environment === 'sandbox' ? getSandboxProviderAdapter(provider) : getProviderAdapter(provider);
   return await adapter.reactivateVirtualAccount(workspaceId, accountId);
 };
 
@@ -75,17 +69,22 @@ export const simulateDepositToVirtualAccount = async (
   workspaceId: string,
   provider: string,
   accountId: string,
-  amount: number
+  amount: number,
+  environment: string
 ) => {
-  const adapter = getProviderAdapter(provider);
+  if (environment !== 'sandbox') {
+    throw new BadRequestError('Simulate deposit is only available in sandbox environment');
+  }
+  const adapter = environment === 'sandbox' ? getSandboxProviderAdapter(provider) : getProviderAdapter(provider);
   return await adapter.simulateDepositToVirtualAccount(workspaceId, accountId, amount);
 };
 
 export const getAllVirtualAccountTransactions = async (
   workspaceId: string,
   provider: string,
-  data: UnifiedTypes.ListVirtualAccountTransactionsRequestData
+  data: UnifiedTypes.ListVirtualAccountTransactionsRequestData,
+  environment: string
 ) => {
-  const adapter = getProviderAdapter(provider);
+  const adapter = environment === 'sandbox' ? getSandboxProviderAdapter(provider) : getProviderAdapter(provider);
   return await adapter.getAllVirtualAccountTransactions(workspaceId, data);
 };

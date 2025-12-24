@@ -39,6 +39,7 @@ export interface IntegrationExchangeRateAttributes extends Document {
     spread?: number;
     [key: string]: any;
   };
+  environment: 'sandbox' | 'production';
 
   // Raw provider response
   raw?: any; // Stores the complete raw response from provider
@@ -114,6 +115,13 @@ const integrationExchangeRateSchema = new Schema<IntegrationExchangeRateAttribut
     raw: {
       type: Schema.Types.Mixed,
       default: {}
+    },
+    environment: {
+      type: String,
+      enum: ['sandbox', 'production'],
+      required: true,
+      default: 'production',
+      index: true
     }
   },
   {

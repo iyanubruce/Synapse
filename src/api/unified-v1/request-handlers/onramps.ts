@@ -42,8 +42,9 @@ import { errResponse } from '../../../utils/response';
 export const createOfframp = async (req: Request, res: Response, next: NextFunction) => {
   try {
     const workspaceId = res.locals.workspaceId;
+    const environment = res.locals.environment;
     const provider = req.query.provider as string;
-    const data = await OnrampController.createOnramp(workspaceId, provider, req.body);
+    const data = await OnrampController.createOnramp(workspaceId, provider, req.body, environment);
     return errResponse(res, data, 201);
   } catch (error) {
     next(error);

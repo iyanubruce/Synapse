@@ -70,6 +70,7 @@ export interface IntegrationKycDocumentAttributes extends Document {
   // Document status
   isActive: boolean;
   isDeleted: boolean;
+  environment: 'sandbox' | 'production';
 
   // Timestamps
   uploadedAt?: Date;
@@ -149,6 +150,13 @@ const integrationKycDocumentSchema = new Schema<IntegrationKycDocumentAttributes
     raw: {
       type: Schema.Types.Mixed,
       default: {}
+    },
+    environment: {
+      type: String,
+      enum: ['sandbox', 'production'],
+      required: true,
+      default: 'production',
+      index: true
     },
     isActive: {
       type: Boolean,

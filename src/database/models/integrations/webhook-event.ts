@@ -56,6 +56,7 @@ export interface IntegrationWebhookEventAttributes extends Document {
   responseStatus?: number; // HTTP status code sent in response
   responseBody?: any;
   responseSentAt?: Date;
+  environment: 'sandbox' | 'production';
 
   // Timestamps
   receivedAt: Date; // When the webhook was received
@@ -156,6 +157,13 @@ const integrationWebhookEventSchema = new Schema<IntegrationWebhookEventAttribut
     responseStatus: Number,
     responseBody: Schema.Types.Mixed,
     responseSentAt: Date,
+    environment: {
+      type: String,
+      enum: ['sandbox', 'production'],
+      required: true,
+      default: 'production',
+      index: true
+    },
     receivedAt: {
       type: Date,
       required: true,

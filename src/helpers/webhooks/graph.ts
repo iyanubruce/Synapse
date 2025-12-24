@@ -3,7 +3,7 @@ import * as IntegrationCardRepo from '../../database/repositories/integrations/c
 import * as GraphMappers from '../mappers/graph';
 import * as DatabaseMappers from '../mappers/database';
 import logger from '../../utils/logger';
-import { IntegrationCardStatus } from 'src/constants/integrations';
+import { IntegrationCardStatus } from '../../constants/integrations';
 import mongoose from 'mongoose';
 import * as IntegrationTransactionRepo from '../../database/repositories/integrations/transaction';
 

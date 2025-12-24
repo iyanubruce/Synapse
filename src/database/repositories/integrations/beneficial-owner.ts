@@ -13,6 +13,7 @@ export const getAllIntegrationBeneficialOwners = async (
   filter: Partial<Record<keyof IntegrationBeneficialOwnerAttributes, any>> = {},
   options: { limit?: number; skip?: number; sort?: any; session?: ClientSession } = {}
 ) => {
+  filter.environment = 'production';
   const { limit = 100, skip = 0, sort = { createdAt: -1 }, session } = options;
   return await IntegrationBeneficialOwner.find({ ...filter, isDeleted: false })
     .limit(limit)
@@ -25,11 +26,14 @@ export const getOneIntegrationBeneficialOwner = async (
   filter: Partial<Record<keyof IntegrationBeneficialOwnerAttributes, any>>,
   session?: ClientSession
 ) => {
+  filter.environment = 'production';
   return await IntegrationBeneficialOwner.findOne({ ...filter, isDeleted: false }).session(session || null);
 };
 
 export const getIntegrationBeneficialOwnerById = async (id: string | Types.ObjectId, session?: ClientSession) => {
-  return await IntegrationBeneficialOwner.findOne({ _id: id, isDeleted: false }).session(session || null);
+  return await IntegrationBeneficialOwner.findOne({ _id: id, isDeleted: false, environment: 'production' }).session(
+    session || null
+  );
 };
 
 export const getIntegrationBeneficialOwnerByProvider = async (
@@ -42,7 +46,8 @@ export const getIntegrationBeneficialOwnerByProvider = async (
     workspaceId,
     provider,
     providerUboId,
-    isDeleted: false
+    isDeleted: false,
+    environment: 'production'
   }).session(session || null);
 };
 
@@ -52,7 +57,8 @@ export const getIntegrationBeneficialOwnersByUser = async (
 ) => {
   return await IntegrationBeneficialOwner.find({
     integrationUserId,
-    isDeleted: false
+    isDeleted: false,
+    environment: 'production'
   })
     .sort({ createdAt: -1 })
     .session(session || null);
@@ -66,7 +72,8 @@ export const getIntegrationBeneficialOwnersByBusiness = async (
   return await IntegrationBeneficialOwner.find({
     providerBusinessId,
     provider,
-    isDeleted: false
+    isDeleted: false,
+    environment: 'production'
   })
     .sort({ createdAt: -1 })
     .session(session || null);
@@ -94,5 +101,6 @@ export const deleteIntegrationBeneficialOwner = async (
 export const countIntegrationBeneficialOwners = async (
   filter: Partial<Record<keyof IntegrationBeneficialOwnerAttributes, any>> = {}
 ) => {
+  filter.environment = 'production';
   return await IntegrationBeneficialOwner.countDocuments({ ...filter, isDeleted: false });
 };
