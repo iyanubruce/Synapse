@@ -10,3 +10,12 @@ export const overview: RequestHandler = async (req, res, next) => {
     next(error);
   }
 };
+
+export const handleWebhookSubmission: RequestHandler = async (req, res, next) => {
+  try {
+    await workspaceController.handleWebhookSubmission(res.locals.user.workspaceId, req.body);
+    res.send(utilities.itemResponse(null, 200, 'Webhook submission processed successfully'));
+  } catch (error) {
+    next(error);
+  }
+};

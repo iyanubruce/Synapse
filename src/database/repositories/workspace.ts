@@ -6,6 +6,15 @@ export async function createWorkspace(data: WorkspaceAttributesInterface, sessio
   const newWorkspace = new Workspace(data);
   return session ? await newWorkspace.save({ session }) : await newWorkspace.save();
 }
+export async function updateWorkspace(
+  id: string,
+  data: Partial<WorkspaceAttributes>,
+  session?: ClientSession
+): Promise<WorkspaceAttributes | null> {
+  const options = session ? { session, new: true } : { new: true };
+  return await Workspace.findByIdAndUpdate(id, data, options);
+}
+
 export async function getAllWorkspaces(
   filters: Partial<WorkspaceAttributesInterface> = {},
   opts: { session?: ClientSession; page?: number; limit?: number } = {}

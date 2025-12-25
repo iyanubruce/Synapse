@@ -2,6 +2,9 @@ import ProviderLink from '../database/models/provider-link';
 import { Types } from 'mongoose';
 import ApiLog from '../database/models/api-log';
 import { calculateUptime } from '../helpers/workspace';
+import { updateWorkspace } from '../database/repositories/workspace';
+import { BadGatewayError } from '../errors';
+
 export const overview = async (workspaceId: Types.ObjectId) => {
   const twentyFourHoursAgo = new Date(Date.now() - 24 * 60 * 60 * 1000);
 
@@ -12,4 +15,37 @@ export const overview = async (workspaceId: Types.ObjectId) => {
   ]);
 
   return { linkedProviders, apiCalls24h, uptime: Math.round(uptime) };
+};
+
+export const handleWebhookSubmission = async (workspaceId: Types.ObjectId, payload: { webhookUrl: string }) => {
+  const { webhookUrl } = payload;
+
+  // Validate webhook URL
+  if (!webhookUrl || typeof webhookUrl !== 'string') {
+    throw new Error('Webhook URL is required');
+  }
+
+  // Check if URL is valid
+  let url: URL;
+  try {
+    url = new URL(webhookUrl);
+  } catch (error) {
+    throw new Error('Invalid webhook URL format');
+  }
+
+  // Ensure URL uses HTTPS
+  if (url.protocol !== 'https:') {
+    throw new Error('Webhook URL must use HTTPS protocol');
+  }
+
+  // Check if hostname is valid (not localhost or IP)
+  if (url.hostname === 'localhost' || url.hostname === '127.0.0.1' || url.hostname === '::1') {
+    throw new Error('Webhook URL cannot be localhost');
+  }
+
+  const result = await updateWorkspace(workspaceId.toString(), { webhookUrl: webhookUrl.trim() });
+  if (!result || result.webhookUrl !== webhookUrl.trim()) {
+    throw new BadGatewayError('Failed to update webhook URL');
+  }
+  return;
 };
