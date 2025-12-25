@@ -2,7 +2,7 @@ import stripeService from '../helpers/stripe';
 import logger from '../utils/logger';
 import * as financialAccountRepo from '../database/repositories/financial-account';
 import { Types } from 'mongoose';
-import { findUserByWorkspaceId } from '../database/repositories/user';
+import { findUserByWorkspaceId, updateUser } from '../database/repositories/user';
 import { ResourceNotFoundError } from '../errors';
 
 export const initiateFundingPayment = async (data: any, workspaceId: Types.ObjectId) => {
@@ -11,7 +11,24 @@ export const initiateFundingPayment = async (data: any, workspaceId: Types.Objec
     throw new ResourceNotFoundError('User not found for the specified workspace');
   }
   if (!user.stripeCustomerId) {
-    throw new ResourceNotFoundError('Stripe customer ID not found for the user');
+    stripeService
+      .createCustomer({
+        email: user.email,
+        name: `${user.firstName} ${user.lastName}`,
+        metadata: {
+          userId: user._id.toString(),
+          workspaceId: user.workspaceId.toString()
+        }
+      })
+      .then(async (customer) => {
+        if (customer) {
+          await updateUser(user._id.toString(), { stripeCustomerId: customer.id });
+          logger.info(`Created Stripe customer for user ${user._id} with customer ID ${customer.id}`);
+        }
+      })
+      .catch((error) => {
+        logger.error(`Failed to create Stripe customer for user ${user._id}: ${error.message}`);
+      });
   }
   logger.info('STRIPE CUSTOMER ID', { customerId: user.stripeCustomerId });
   let account = await financialAccountRepo.getFinancialAccountByWorkspaceId(workspaceId);
