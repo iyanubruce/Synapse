@@ -10,6 +10,9 @@ export const initiateFundingPayment = async (data: any, workspaceId: Types.Objec
   if (!user) {
     throw new ResourceNotFoundError('User not found for the specified workspace');
   }
+  if (!user.stripeCustomerId) {
+    throw new ResourceNotFoundError('Stripe customer ID not found for the user');
+  }
   let account = await financialAccountRepo.getFinancialAccountByWorkspaceId(workspaceId);
   if (!account) {
     account = await financialAccountRepo.createFinancialAccount({
