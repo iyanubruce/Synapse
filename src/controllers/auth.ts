@@ -10,6 +10,9 @@ import * as redis from '../utils/redis';
 import { NotificationConsumerType, QUEUES, publishMessage } from '../utils/amqp-client';
 import config from '../config/env';
 import { Types } from 'mongoose';
+import stripeService from '../helpers/stripe';
+import logger from '../utils/logger';
+import mongoose from 'mongoose';
 
 export async function signup(data: SignUpInput) {
   const { companyName, companyRegNo, region, email, password, firstName, lastName } = data;
@@ -19,30 +22,64 @@ export async function signup(data: SignUpInput) {
     throw new ConflictError('User already exists');
   }
 
-  const workspace = await createWorkspace({
-    name: companyName,
-    companyRegNo,
-    region
-  });
+  const session = await mongoose.startSession();
+  session.startTransaction();
 
-  const user = await createUser({
-    email,
-    password: password,
-    firstName,
-    lastName,
-    workspaceId: workspace.id,
-    role: Role.Admin
-  });
+  try {
+    const workspace = await createWorkspace(
+      {
+        name: companyName,
+        companyRegNo,
+        region
+      },
+      session
+    );
 
-  const token = JWT.encode({ user: user.id, workspace: workspace.id });
-  const safeUser = {
-    id: user._id,
-    email: user.email,
-    firstName: user.firstName,
-    lastName: user.lastName,
-    workspaceId: user.workspaceId
-  };
-  return { safeUser, token };
+    const user = await createUser(
+      {
+        email,
+        password: password,
+        firstName,
+        lastName,
+        workspaceId: workspace.id,
+        role: Role.Admin
+      },
+      session
+    );
+
+    const customer = await stripeService.createCustomer({
+      email: user.email,
+      name: `${user.firstName} ${user.lastName}`,
+      metadata: {
+        userId: user._id.toString(),
+        workspaceId: user.workspaceId.toString()
+      }
+    });
+
+    if (customer) {
+      await updateUser(user._id.toString(), { stripeCustomerId: customer.id }, session);
+      logger.info(`Created Stripe customer for user ${user._id} with customer ID ${customer.id}`);
+    } else {
+      logger.error(`Failed to create Stripe customer for user ${user._id}`);
+    }
+
+    await session.commitTransaction();
+
+    const token = JWT.encode({ user: user.id, workspace: workspace.id });
+    const safeUser = {
+      id: user._id,
+      email: user.email,
+      firstName: user.firstName,
+      lastName: user.lastName,
+      workspaceId: user.workspaceId
+    };
+    return { safeUser, token };
+  } catch (error) {
+    await session.abortTransaction();
+    throw error;
+  } finally {
+    session.endSession();
+  }
 }
 
 export async function login(data: LoginInput) {
