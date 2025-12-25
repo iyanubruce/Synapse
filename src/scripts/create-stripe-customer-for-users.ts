@@ -5,7 +5,6 @@ import stripeService from '../helpers/stripe';
 import { UserAttributes } from '../database/models/user';
 import connectDB from '../config/database';
 
-connectDB();
 dotenv.config();
 const BATCH_SIZE = 50;
 
@@ -22,7 +21,6 @@ const fetchNextBatch = async (page: number): Promise<UserAttributes[]> => {
   const skip = (page - 1) * BATCH_SIZE;
   console.log(`Fetching users without Stripe customers (Page ${page})...`);
   const { users } = await findAndCountUsers({
-    filter: { stripeCustomerId: { $exists: false } },
     limit: BATCH_SIZE,
     skip
   });
@@ -52,6 +50,8 @@ const processUserStripeUpdate = async (user: UserAttributes) => {
 };
 
 const handler = async () => {
+  await connectDB();
+
   try {
     let page = 1;
     let totalUsersProcessed = 0;

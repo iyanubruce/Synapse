@@ -41,6 +41,14 @@ export const initiateFundingPayment = async (data: any, workspaceId: Types.Objec
     });
     logger.info('Created new financial account for workspace', { workspaceId });
   }
+  if (!account.stripeCustomerId) {
+    account.stripeCustomerId = user.stripeCustomerId!;
+    await account.save();
+    logger.info('Updated financial account with Stripe customer ID', {
+      workspaceId,
+      customerId: user.stripeCustomerId
+    });
+  }
   console.log('account', account);
   console.log('customer id', account?.stripeCustomerId, user.stripeCustomerId, user);
   const paymentIntent = await stripeService.createPaymentIntent({
