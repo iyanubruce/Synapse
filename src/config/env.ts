@@ -94,7 +94,8 @@ export default {
   google: {
     private_key: process.env.GOOGLE_PRIVATE_KEY || 'google-private-key',
     client_email: process.env.GOOGLE_CLIENT_EMAIL || 'google-client-email',
-    project_id: process.env.GOOGLE_PROJECT_ID || 'google-project-id'
+    project_id: process.env.GOOGLE_PROJECT_ID || 'google-project-id',
+    bucket_name: process.env.GOOGLE_BUCKET_NAME || 'levi-uploads'
   },
   gcs: {
     bucketName: process.env.GCS_BUCKET_NAME || 'levi-uploads',

@@ -27,6 +27,17 @@ export async function createFinancialAccount(
   return await query.exec();
 }
 
+export async function updateFinancialAccount(
+  accountId: string | Types.ObjectId,
+  data: Partial<FinancialAccountAttributes>,
+  session?: ClientSession
+): Promise<FinancialAccountAttributes | null> {
+  const query = FinancialAccount.findByIdAndUpdate(accountId, data, { new: true });
+  if (session) {
+    query.session(session);
+  }
+  return await query.exec();
+}
 export async function getFinancialAccountByStripeCustomerId(
   stripeCustomerId: string,
   session?: ClientSession

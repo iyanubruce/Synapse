@@ -71,7 +71,7 @@ export const handleBrailWebhookEvent = async (eventData: any) => {
       }
 
       const currentBalance = localAccount.balance?.current ?? 0;
-      await IntegrationBankAccountRepo.updateIntegrationAccount(
+      const updatedAccount = await IntegrationBankAccountRepo.updateIntegrationAccount(
         localAccount._id,
         { balance: { ...localAccount.balance, current: currentBalance + parseInt(data.amount) } },
         session

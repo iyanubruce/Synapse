@@ -7,11 +7,11 @@ const storage = new Storage({
   projectId: config.google.project_id,
   credentials: {
     client_email: config.google.client_email,
-    private_key: config.google.private_key?.replace(/\\n/g, '\n')
+    private_key: config.google.private_key?.replace(/\\n/gm, '\n')
   }
 });
 
-export const bucketName = process.env.GCS_BUCKET_NAME || 'levi-uploads';
+export const bucketName = config.google.bucket_name || 'levi-finance ';
 export const bucket = storage.bucket(bucketName);
 
 export default storage;

@@ -1,6 +1,11 @@
 import dotenv from 'dotenv';
 import logger from '../utils/logger';
 import { findAndCountUsers, updateUser } from '../database/repositories/user';
+import {
+  createFinancialAccount,
+  getFinancialAccountByWorkspaceId,
+  updateFinancialAccount
+} from '../database/repositories/financial-account';
 import stripeService from '../helpers/stripe';
 import { UserAttributes } from '../database/models/user';
 import connectDB from '../config/database';
@@ -40,6 +45,21 @@ const processUserStripeUpdate = async (user: UserAttributes) => {
     });
     if (customer) {
       await updateUser(user._id.toString(), { stripeCustomerId: customer.id });
+      const account = await getFinancialAccountByWorkspaceId(user.workspaceId);
+      if (!account) {
+        await createFinancialAccount({
+          workspaceId: user.workspaceId,
+          currency: 'USD',
+          stripeCustomerId: customer.id,
+          balance: 0
+        });
+        logger.info(`Created financial account for workspace ${user.workspaceId} with Stripe customer ID ${customer.id}`);
+      } else if (!account.stripeCustomerId || account.stripeCustomerId !== customer.id) {
+        const updatedAccount = await updateFinancialAccount(account!._id, { stripeCustomerId: customer.id });
+        if (!updatedAccount?.stripeCustomerId || updatedAccount.stripeCustomerId !== customer.id) {
+          logger.error(`Failed to Update financial  for workspace ${user.workspaceId} with Stripe customer ID ${customer.id}`);
+        }
+      }
       logger.info(`Created Stripe customer for user ${user._id} with customer ID ${customer.id}`);
     } else {
       logger.error(`Failed to create Stripe customer for user ${user._id}`);
