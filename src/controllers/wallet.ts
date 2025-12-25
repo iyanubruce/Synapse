@@ -21,7 +21,7 @@ export const initiateFundingPayment = async (data: any, workspaceId: Types.Objec
     logger.info('Created new financial account for workspace', { workspaceId });
   }
   console.log('account', account);
-  console.log('customer id', account?.stripeCustomerId);
+  console.log('customer id', account?.stripeCustomerId, user.stripeCustomerId, user);
   const paymentIntent = await stripeService.createPaymentIntent({
     amount: data.amount,
     customerId: account?.stripeCustomerId!,
