@@ -4,6 +4,7 @@ import * as financialAccountRepo from '../database/repositories/financial-accoun
 import { Types } from 'mongoose';
 import { findUserByWorkspaceId, updateUser } from '../database/repositories/user';
 import { ResourceNotFoundError } from '../errors';
+import { StripePaymentIntentType } from '../constants/stripe';
 
 export const initiateFundingPayment = async (data: any, workspaceId: Types.ObjectId) => {
   const user = await findUserByWorkspaceId(workspaceId);
@@ -52,11 +53,11 @@ export const initiateFundingPayment = async (data: any, workspaceId: Types.Objec
   console.log('account', account);
   console.log('customer id', account?.stripeCustomerId, user.stripeCustomerId, user);
   const paymentIntent = await stripeService.createPaymentIntent({
-    amount: data.amount,
+    amount: Math.round(data.amount * 100),
     customerId: account?.stripeCustomerId!,
     description: 'Account funding payment',
     metadata: {
-      fundingPurpose: 'account_credit',
+      type: StripePaymentIntentType.WalletDeposit,
       workspaceId: workspaceId.toString()
     }
   });

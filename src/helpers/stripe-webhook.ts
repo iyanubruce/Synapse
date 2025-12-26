@@ -2,7 +2,7 @@ import Stripe from 'stripe';
 import logger from '../utils/logger';
 import * as financialAccountRepo from '../database/repositories/financial-account';
 import * as transactionRepo from '../database/repositories/transaction';
-import { Types } from 'mongoose';
+import { StripePaymentIntentType } from '../constants/stripe';
 
 interface WebhookHandler {
   (event: Stripe.Event): Promise<void>;
@@ -35,17 +35,17 @@ export async function handleWebhookEvent(event: Stripe.Event): Promise<void> {
  */
 async function handlePaymentIntentSucceeded(event: Stripe.Event): Promise<void> {
   const paymentIntent = event.data.object as Stripe.PaymentIntent;
-  logger.info('Payment intent succeeded', { paymentIntentId: paymentIntent.id });
+  logger.info(`Payment intent succeeded: ${paymentIntent.id}`);
 
   try {
-    // We expect metadata from the createPaymentIntent call (see previous code snippet)
-    if (paymentIntent.customer && paymentIntent.metadata?.type === 'wallet_deposit') {
+    console.log(paymentIntent.customer, paymentIntent.metadata?.type);
+    if (paymentIntent.customer && paymentIntent.metadata?.type === StripePaymentIntentType.WalletDeposit) {
+      console.log('Processing wallet deposit for payment intent:', paymentIntent.id);
       const customerId = paymentIntent.customer as string;
       const amountInDollars = paymentIntent.amount / 100;
 
-      // Find the associated MongoDB account using the stripeCustomerId
       let account = await financialAccountRepo.getFinancialAccountByStripeCustomerId(customerId);
-
+      console.log('Fetched account for customer:', account);
       if (!account) {
         // Handle scenario where the account doesn't exist internally yet (unlikely with good flow)
         logger.error(`Financial account not found for customer ${customerId}. Cannot fund wallet.`);
@@ -54,7 +54,7 @@ async function handlePaymentIntentSucceeded(event: Stripe.Event): Promise<void> 
 
       // Use an atomic update to safely add funds to the balance
       account = (await financialAccountRepo.updateBalance(account.workspaceId, amountInDollars)) || account;
-
+      console.log('Updated account balance:', account.balance);
       // Create internal transaction record for auditing
       await transactionRepo.createTransaction({
         workspaceId: account.workspaceId,

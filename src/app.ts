@@ -11,6 +11,7 @@ import env from './config/env';
 import unifiedV1Router from './api/unified-v1/routes';
 import unifiedWebhooksRouter from './api/unified-v1/routes/webhooks';
 import adminRouter from './api/admin-routes';
+import { handleStripeWebhook } from './controllers/stripe-webhook-controller';
 initializeRedis(new Redis(env.redis));
 const app: Application = express();
 
@@ -31,6 +32,11 @@ app.use(compression());
 
 // Stripe webhook needs raw body for signature verification
 app.use('/api/v1/stripe/webhooks/stripe', express.raw({ type: 'application/json' }));
+
+// Unified webhook handler
+
+app.post('/api/v1/stripe/webhooks/stripe', handleStripeWebhook);
+
 app.use('/api/unified/v1/webhooks', unifiedWebhooksRouter);
 app.use(express.json());
 app.use(morgan('dev'));

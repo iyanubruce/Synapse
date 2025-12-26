@@ -3,11 +3,19 @@ import mongoose, { Schema, Document, Types } from 'mongoose';
 export interface TransactionAttributes extends Document {
   _id: Types.ObjectId;
   workspaceId: Types.ObjectId;
-  financialAccountId: Types.ObjectId;
   type: 'credit' | 'debit' | 'refund';
   amount: number; // in dollars
   balanceAfter: number;
-  operationType: 'card_payment' | 'payout' | 'card_creation' | 'api_call' | 'subscription' | 'refund' | 'adjustment' | 'other';
+  operationType:
+    | 'card_payment'
+    | 'payout'
+    | 'card_creation'
+    | 'api_call'
+    | 'subscription'
+    | 'refund'
+    | 'adjustment'
+    | 'fund_wallet'
+    | 'other';
   description: string;
   stripePaymentIntentId?: string;
   stripeChargeId?: string;
@@ -20,11 +28,6 @@ export interface TransactionAttributes extends Document {
 const transactionSchema = new Schema<TransactionAttributes>(
   {
     workspaceId: { type: Schema.Types.ObjectId, ref: 'Workspace', required: true },
-    financialAccountId: {
-      type: Schema.Types.ObjectId,
-      ref: 'FinancialAccount',
-      required: true
-    },
     type: {
       type: String,
       enum: ['credit', 'debit', 'refund'],

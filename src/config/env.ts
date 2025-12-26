@@ -55,7 +55,8 @@ export default {
       secretKey: process.env.STRIPE_SECRET_KEY || '',
       webhookSecret: process.env.STRIPE_WEBHOOK_SECRET || '',
       sandboxSecretKey: process.env.STRIPE_SANDBOX_SECRET_KEY || '',
-      sandBoxWebhookSecret: process.env.STRIPE_SANDBOX_WEBHOOK_SECRET || ''
+      sandBoxWebhookSecret:
+        process.env.STRIPE_SANDBOX_WEBHOOK_SECRET || 'whsec_048123e741578d328a3c6bf46d5b5d518825145d7ca23f6c9da6e3e127ca113f'
     },
     youverify: {
       baseUrl: process.env.YOUVERIFY_BASE_URL || 'https://api.youverify.co/v1',

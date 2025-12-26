@@ -42,7 +42,7 @@ export async function getFinancialAccountByStripeCustomerId(
   stripeCustomerId: string,
   session?: ClientSession
 ): Promise<FinancialAccountAttributes | null> {
-  const query = FinancialAccount.findOne({ stripeCustomerId });
+  const query = FinancialAccount.findOne({ stripeCustomerId, currency: 'USD' });
   if (session) {
     query.session(session);
   }
@@ -85,13 +85,15 @@ export async function getFinancialAccountByStripeCustomerIdAndCurrency(
 
 export async function updateBalance(
   workspaceId: string | Types.ObjectId,
-  newBalance: number,
+  amount: number, // Rename to reflect increment
   session?: ClientSession
 ): Promise<FinancialAccountAttributes | null> {
-  const query = FinancialAccount.findOneAndUpdate({ workspaceId }, { balance: newBalance }, { new: true });
+  const query = FinancialAccount.findOneAndUpdate({ workspaceId }, { $inc: { balance: amount } }, { new: true });
+
   if (session) {
     query.session(session);
   }
+
   return await query.exec();
 }
 
