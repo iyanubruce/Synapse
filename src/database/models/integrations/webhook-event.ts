@@ -15,18 +15,6 @@ export interface IntegrationWebhookEventAttributes extends Document {
   eventType: string; // Event type/name from provider
   eventCategory?: IntegrationWebhookEventCategory;
 
-  // Related entities
-  integrationUserId?: Types.ObjectId; // Reference to IntegrationUser model
-  integrationAccountId?: Types.ObjectId; // Reference to IntegrationAccount model
-  integrationCardId?: Types.ObjectId; // Reference to IntegrationCard model
-  integrationTransactionId?: Types.ObjectId; // Reference to IntegrationTransaction model
-
-  // Provider entity IDs
-  providerUserId?: string;
-  providerAccountId?: string;
-  providerCardId?: string;
-  providerTransactionId?: string;
-
   // Webhook details
   webhookUrl?: string; // The URL that received the webhook
   httpMethod?: string; // HTTP method used (usually POST)
@@ -93,30 +81,7 @@ const integrationWebhookEventSchema = new Schema<IntegrationWebhookEventAttribut
       type: String,
       index: true
     },
-    integrationUserId: {
-      type: Schema.Types.ObjectId,
-      ref: 'IntegrationUser',
-      index: true
-    },
-    integrationAccountId: {
-      type: Schema.Types.ObjectId,
-      ref: 'IntegrationAccount',
-      index: true
-    },
-    integrationCardId: {
-      type: Schema.Types.ObjectId,
-      ref: 'IntegrationCard',
-      index: true
-    },
-    integrationTransactionId: {
-      type: Schema.Types.ObjectId,
-      ref: 'IntegrationTransaction',
-      index: true
-    },
-    providerUserId: String,
-    providerAccountId: String,
-    providerCardId: String,
-    providerTransactionId: String,
+
     webhookUrl: String,
     httpMethod: String,
     headers: {

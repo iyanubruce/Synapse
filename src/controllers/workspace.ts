@@ -4,7 +4,7 @@ import ApiLog from '../database/models/api-log';
 import { calculateUptime } from '../helpers/workspace';
 import { updateWorkspace } from '../database/repositories/workspace';
 import { BadGatewayError } from '../errors';
-
+import Wallet from '../database/models/financial-account';
 export const overview = async (workspaceId: Types.ObjectId) => {
   const twentyFourHoursAgo = new Date(Date.now() - 24 * 60 * 60 * 1000);
 
@@ -14,7 +14,8 @@ export const overview = async (workspaceId: Types.ObjectId) => {
     calculateUptime(workspaceId) // as above
   ]);
 
-  return { linkedProviders, apiCalls24h, uptime: Math.round(uptime) };
+  const wallet = await Wallet.findOne({ workspaceId, currency: 'USD' });
+  return { linkedProviders, apiCalls24h, uptime: Math.round(uptime), walletBalance: wallet ? wallet.balance : 0 };
 };
 
 export const handleWebhookSubmission = async (workspaceId: Types.ObjectId, payload: { webhookUrl: string }) => {

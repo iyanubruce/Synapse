@@ -44,7 +44,7 @@ export const findUsers = async (options: {
 };
 
 export const findUser = async (options: {
-  filter: Record<string, any>;
+  filter: Partial<Record<string, any>>;
   select?: string;
   populate?: string | string[];
 }): Promise<UserAttributes | null> => {
@@ -77,13 +77,17 @@ export const countUsers = async (options: { filter?: Record<string, any> }): Pro
   return User.countDocuments(filter);
 };
 
-export const updateUser = async (id: string, data: Partial<UserAttributes>, session?: ClientSession): Promise<UserAttributes | null> => {
+export const updateUser = async (
+  id: string,
+  data: Partial<UserAttributes>,
+  session?: ClientSession
+): Promise<UserAttributes | null> => {
   const updateData: Partial<UserAttributes> = { ...data };
   if (data.password) {
     const bcrypt = await import('bcryptjs');
     updateData.password = await bcrypt.hash(data.password, 12);
   }
-  return session 
-    ? User.findByIdAndUpdate(id, updateData, { new: true, session }) 
+  return session
+    ? User.findByIdAndUpdate(id, updateData, { new: true, session })
     : User.findByIdAndUpdate(id, updateData, { new: true });
 };

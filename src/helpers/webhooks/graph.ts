@@ -7,7 +7,7 @@ import { IntegrationCardStatus } from '../../constants/integrations';
 import mongoose from 'mongoose';
 import * as IntegrationTransactionRepo from '../../database/repositories/integrations/transaction';
 
-export const handleGraphWebhookEvent = async (eventData: any) => {
+export const handleGraphWebhookEvent = async (eventData: any): Promise<any> => {
   const { event_type, data } = eventData;
 
   // Handle all account-related events in one block
@@ -36,7 +36,7 @@ export const handleGraphWebhookEvent = async (eventData: any) => {
 
       logger.info(`Graph account synced [${event_type}]: ${updatedAccount.providerAccountId}`);
 
-      return DatabaseMappers.mapDatabaseAccountToUnified(updatedAccount);
+      return { workspace: updatedAccount.workspaceId, account: DatabaseMappers.mapDatabaseAccountToUnified(updatedAccount) };
     } catch (error) {
       logger.error(`Error handling Graph webhook [${event_type}] for account ${data.id}:`, error);
     }
@@ -67,7 +67,7 @@ export const handleGraphWebhookEvent = async (eventData: any) => {
 
       logger.info(`Graph card synced [${event_type}]: ${updatedCard.providerCardId}`);
 
-      return DatabaseMappers.mapDatabaseCardToUnified(updatedCard);
+      return { workspace: updatedCard.workspaceId, card: DatabaseMappers.mapDatabaseCardToUnified(updatedCard) };
     } catch (error) {
       logger.error(`Error handling Graph webhook [${event_type}] for card ${data.id}:`, error);
     }
@@ -98,6 +98,7 @@ export const handleGraphWebhookEvent = async (eventData: any) => {
       logger.info(`Graph deposit transaction created [${event_type}]: ${createdTransaction._id}`);
 
       return {
+        workspace: updatedAccount.workspaceId,
         transaction: DatabaseMappers.mapDatabaseTransactionToUnified(createdTransaction),
         account: DatabaseMappers.mapDatabaseAccountToUnified(updatedAccount)
       };
@@ -144,6 +145,7 @@ export const handleGraphWebhookEvent = async (eventData: any) => {
       logger.info(`Graph payout transaction updated [${event_type}]: ${updatedTransaction._id}`);
 
       return {
+        workspace: updatedAccount.workspaceId,
         transaction: DatabaseMappers.mapDatabaseTransactionToUnified(updatedTransaction),
         account: DatabaseMappers.mapDatabaseAccountToUnified(updatedAccount)
       };

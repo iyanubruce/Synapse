@@ -12,6 +12,7 @@ import unifiedV1Router from './api/unified-v1/routes';
 import unifiedWebhooksRouter from './api/unified-v1/routes/webhooks';
 import adminRouter from './api/admin-routes';
 import { handleStripeWebhook } from './controllers/stripe-webhook-controller';
+import unifiedSandboxWebhooksRouter from './api/unified-v1/routes/webhooksSandbox';
 initializeRedis(new Redis(env.redis));
 const app: Application = express();
 
@@ -38,6 +39,7 @@ app.use('/api/v1/stripe/webhooks/stripe', express.raw({ type: 'application/json'
 app.post('/api/v1/stripe/webhooks/stripe', handleStripeWebhook);
 
 app.use('/api/unified/v1/webhooks', unifiedWebhooksRouter);
+app.use('/api/unified/v1/webhooks/sandbox', unifiedSandboxWebhooksRouter);
 app.use(express.json());
 app.use(morgan('dev'));
 

@@ -47,6 +47,12 @@ export const getIntegrationUserByProvider = async (
   }).session(session || null);
 };
 
+export const getIntegrationUserByProviderId = async (providerId: string, session?: ClientSession) => {
+  return await IntegrationUser.findOne({ providerUserId: providerId, isDeleted: false, environment: 'production' }).session(
+    session || null
+  );
+};
+
 export const updateIntegrationUser = async (
   id: string | Types.ObjectId,
   data: Partial<IntegrationUserAttributes>,

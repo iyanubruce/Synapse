@@ -56,6 +56,12 @@ export const updateIntegrationUser = async (
   return await IntegrationUser.findByIdAndUpdate(id, data, { new: true, session });
 };
 
+export const getIntegrationUserByProviderId = async (providerId: string, session?: ClientSession) => {
+  return await IntegrationUser.findOne({ providerUserId: providerId, isDeleted: false, environment: 'sandbox' }).session(
+    session || null
+  );
+};
+
 export const deleteIntegrationUser = async (
   id: string | Types.ObjectId,
   hardDelete: boolean = false,

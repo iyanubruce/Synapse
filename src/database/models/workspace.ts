@@ -7,6 +7,7 @@ export interface WorkspaceAttributes extends Document {
   companyRegNo: string;
   region: string;
   webhookUrl?: string;
+  sandboxWebhookUrl?: string;
   createdAt?: Date;
   updatedAt?: Date;
   complianceProfile?: any;
