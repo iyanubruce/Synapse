@@ -19,7 +19,8 @@ export const verifyApiKey = () => {
         isActive: true
       });
 
-      console.log('API Key Doc:', hashedKey);
+      console.log('API Key Doc:', apiKeyDoc);
+
       if (!apiKeyDoc) {
         throw new NotAuthenticatedError('Invalid or inactive API key');
       }

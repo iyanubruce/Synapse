@@ -77,7 +77,7 @@ export const handleGraphWebhook = async (req: Request, res: Response) => {
 export const handleBrailWebhook = async (req: Request, res: Response) => {
   try {
     const eventData = req.body;
-
+    console.log('Received Brail webhook event data:', eventData);
     if (!eventData.event || !eventData.data) {
       console.warn('Invalid Brail webhook payload:', eventData);
       return res.status(400).send('Bad Request');
