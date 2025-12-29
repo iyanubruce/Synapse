@@ -71,7 +71,9 @@ export default {
       sandboxBaseUrl: process.env.BRAIL_SANDBOX_BASE_URL || 'https://sandboxapi.onbrails.com/api/v1/',
       baseUrl: process.env.BRAIL_BASE_URL || 'https://api.onbrails.com/api/v1/',
       secretKey: process.env.BRAIL_SECRET_KEY || '==secret',
-      sandboxSecretKey: process.env.BRAIL_SANDBOX_SECRET_KEY || '==sandboxSecret'
+      sandboxSecretKey: process.env.BRAIL_SANDBOX_SECRET_KEY || '==sandboxSecret',
+      sandboxWebhookSecret: process.env.BRAIL_SANDBOX_WEBHOOK_SECRET || 'a8d312a30d01a08a214a',
+      webhookSecret: process.env.BRAIL_WEBHOOK_SECRET || ''
     },
     bridge: {
       baseUrl: process.env.BRIDGE_BASE_URL || 'http://BRIDGE',

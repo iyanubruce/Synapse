@@ -6,6 +6,8 @@ import { getWorkspaceById } from '../../../database/repositories/workspace';
 import * as WebhookRepository from '../../../database/repositories/integrations/sandbox/webhook-event';
 import { IntegrationProvider } from '../../../constants/integrations';
 import { IntegrationWebhookEventStatus, IntegrationWebhookEventCategory } from '../../../constants/integrations';
+import crypto from 'crypto';
+import config from '../../../config/env';
 export const handleGraphWebhook = async (req: Request, res: Response) => {
   try {
     const eventData = req.body;
@@ -74,8 +76,17 @@ export const handleGraphWebhook = async (req: Request, res: Response) => {
   }
 };
 
-export const handleBrailWebhook = async (req: Request, res: Response) => {
+export const handleBrailsWebhook = async (req: Request, res: Response) => {
   try {
+    const hash = crypto
+      .createHmac('sha512', config.integrations.brails.webhookSecret)
+      .update(JSON.stringify(req.body))
+      .digest('hex');
+    if (hash == req.headers['x-brails-signature']) {
+      // Retrieve the request's body
+      const event = req.body;
+      // Do something with event
+    }
     const eventData = req.body;
     console.log('Received Brail webhook event data:', eventData);
     if (!eventData.event || !eventData.data) {

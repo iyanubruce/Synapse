@@ -12,7 +12,7 @@ export const getAllWorkspaces = async (query: {
   hasNextPage: boolean;
 }> => {
   const page = query.page ? Math.max(1, parseInt(query.page) || 1) : 1;
-  const limit = query.limit ? Math.max(1, parseInt(query.limit) || 10) : 10;
+  const limit = query.limit ? Math.max(1, parseInt(query.limit) || 100) : 100;
 
   const skip = (page - 1) * limit;
   const status = query.status;
