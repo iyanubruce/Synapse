@@ -6,6 +6,7 @@ export const getAllWorkspaces = async (query: {
   page?: string;
   limit?: string;
   status?: string;
+  name?: string;
 }): Promise<{
   data: (WorkspaceAttributes & { complianceStatus?: string })[];
   page: number;
@@ -16,7 +17,17 @@ export const getAllWorkspaces = async (query: {
 
   const skip = (page - 1) * limit;
   const status = query.status;
+  const search = query.name;
   const pipeline: any[] = [];
+
+  // Add search filter before lookup if search query is provided
+  if (search) {
+    pipeline.push({
+      $match: {
+        name: { $regex: search, $options: 'i' }
+      }
+    });
+  }
 
   pipeline.push({
     $lookup: {
