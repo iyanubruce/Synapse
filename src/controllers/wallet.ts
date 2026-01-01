@@ -53,7 +53,7 @@ export const initiateFundingPayment = async (data: any, workspaceId: Types.Objec
   console.log('account', account);
   console.log('customer id', account?.stripeCustomerId, user.stripeCustomerId, user);
   const paymentIntent = await stripeService.createPaymentIntent({
-    amount: Math.round(data.amount * 100),
+    amount: Number(data.amount),
     customerId: account?.stripeCustomerId!,
     description: 'Account funding payment',
     metadata: {

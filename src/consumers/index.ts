@@ -4,7 +4,7 @@ import logger from '../utils/logger';
 import { emailConsumer } from './email';
 // import { auditLogConsumer } from './audit-log';
 import env from '../config/env';
-// import { initialize as initializeCron } from '../cron';
+import { initialize as initializeCron } from '../cron';
 import { init as initializeRedis } from '../utils/redis';
 
 initializeRedis(new Redis(env.redis));
@@ -23,7 +23,7 @@ export const startConsumers = async () => {
   }
 };
 
-// if (env.application.nodeEnv === 'production') {
-//   logger.info('🚀 Initializing Cron Jobs...');
-//   initializeCron();
-// }
+if (env.application.nodeEnv === 'production' || env.application.nodeEnv === 'development') {
+  logger.info('🚀 Initializing Cron Jobs...');
+  initializeCron();
+}

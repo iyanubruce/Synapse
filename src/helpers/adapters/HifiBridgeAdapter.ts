@@ -23,14 +23,11 @@ import * as GraphInterfaces from '../../interfaces/graph';
 import { Types } from 'mongoose';
 import mongoose from 'mongoose';
 import * as IntegrationKycDocumentRepo from '../../database/repositories/integrations/kyc-document';
-import { IntegrationKycAttributes } from '../../database/models/integrations/kyc';
 import { IntegrationUserAttributes } from '../../database/models/integrations/user';
 import * as BrailInterfaces from '../../interfaces/brails';
 import * as UboRepo from '../../database/repositories/integrations/beneficial-owner';
 import * as IntegrationAccountRepo from '../../database/repositories/integrations/account';
 import * as IntegrationTransactionRepo from '../../database/repositories/integrations/transaction';
-import * as IntegrationCardRepo from '../../database/repositories/integrations/card';
-import * as IntegrationPayoutDestinationRepo from '../../database/repositories/integrations/payout-destination';
 import {
   IntegrationPayoutDestinationStatus,
   IntegrationPayoutDestinationType,
@@ -41,12 +38,146 @@ import * as IntegrationExchangeRateRepo from '../../database/repositories/integr
 import { BadGatewayError, BadRequestError, NotImplementedError, NotSupportedError, ResourceNotFoundError } from '../../errors';
 import { IProviderAdapter } from './IProviderAdapter';
 import { IntegrationTransactionAttributes } from '../../database/models/integrations/transaction';
+import * as FinancialAccountRepo from '../../database/repositories/financial-account';
+import { CurrencyEnum } from '../../database/models/financial-account';
+import config from '../../config/env';
+import { calculateBalanceAfterDeduction } from '../utilities';
+import { convertCurrency } from '../../cron/tasks/update-exchange-rates';
 
 export class HifiBridgeAdapter implements IProviderAdapter {
   private hifiBridge: HifiBridgeIntegration;
 
   constructor() {
     this.hifiBridge = new HifiBridgeIntegration();
+  }
+
+  private calculatePayoutFee(currency: string, amount: number, paymentMethod?: string): number {
+    const currencyUpper = currency.toUpperCase();
+    const charges = config.integrations.hifiBridge.charges;
+
+    const parseFee = (feeValue: number): { percentage: number; fixedUSD: number } => {
+      const feeString = feeValue.toString();
+      if (feeString.includes('.')) {
+        // It's a percentage
+        return { percentage: feeValue, fixedUSD: 0 };
+      } else {
+        // It's in cents, convert to USD
+        return { percentage: 0, fixedUSD: feeValue / 100 };
+      }
+    };
+
+    let feeConfig: { percentage: number; fixedUSD: number } | null = null;
+
+    switch (currencyUpper) {
+      case 'USD':
+        feeConfig = parseFee(charges.usdPayoutCharge);
+        break;
+      case 'EUR':
+        feeConfig = parseFee(charges.eurPayoutCharge);
+        break;
+      case 'COP':
+        feeConfig = parseFee(charges.copPayoutCharge);
+        break;
+      case 'BRL':
+        feeConfig = parseFee(charges.brlPayoutCharge);
+        break;
+      case 'MXN':
+        feeConfig = parseFee(charges.mxnPayoutCharge);
+        break;
+      case 'ARS':
+        feeConfig = parseFee(charges.arsPayoutCharge);
+        break;
+      case 'BWP':
+        if (paymentMethod === 'mobile_money') {
+          feeConfig = parseFee(charges.bwpPayoutCharge.mobileMoney);
+        } else {
+          feeConfig = parseFee(charges.bwpPayoutCharge.bankTransfer);
+        }
+        break;
+      case 'KES':
+        if (paymentMethod === 'mobile_money') {
+          feeConfig = parseFee(charges.kesPayoutCharge.mobileMoney);
+        } else {
+          feeConfig = parseFee(charges.kesPayoutCharge.bankTransfer);
+        }
+        break;
+      case 'MWK':
+        feeConfig = parseFee(charges.mwkPayoutCharge);
+        break;
+      case 'NGN':
+        feeConfig = parseFee(charges.ngnPayoutCharge);
+        break;
+      case 'RWF':
+        feeConfig = parseFee(charges.rwfPayoutCharge);
+        break;
+      case 'ZAR':
+        feeConfig = parseFee(charges.zarPayoutCharge);
+        break;
+      case 'TZS':
+        if (paymentMethod === 'mobile_money') {
+          feeConfig = parseFee(charges.tzsPayoutCharge.mobileMoney);
+        } else {
+          feeConfig = parseFee(charges.tzsPayoutCharge.bankTransfer);
+        }
+        break;
+      case 'ZMW':
+        if (paymentMethod === 'mobile_money') {
+          feeConfig = parseFee(charges.zmwPayoutCharge.mobileMoney);
+        } else {
+          feeConfig = parseFee(charges.zmwPayoutCharge.bankTransfer);
+        }
+        break;
+      case 'XOF':
+        feeConfig = parseFee(charges.xofPayoutCharge.other);
+        break;
+      case 'XAF':
+        feeConfig = parseFee(charges.xafPayoutCharge);
+        break;
+      case 'CDF':
+        feeConfig = parseFee(charges.cdfPayoutCharge);
+        break;
+      case 'UGX':
+        feeConfig = parseFee(charges.ugxPayoutCharge);
+        break;
+      default:
+        throw new BadRequestError(
+          `No fee configuration found for currency ${currencyUpper}` +
+            (paymentMethod ? ` with payment method ${paymentMethod}` : '')
+        );
+    }
+
+    if (!feeConfig) {
+      throw new BadRequestError(
+        `Failed to parse fee configuration for currency ${currencyUpper}` +
+          (paymentMethod ? ` with payment method ${paymentMethod}` : '')
+      );
+    }
+
+    let fee = 0;
+
+    // Calculate percentage-based fee (applied to the amount)
+    if (feeConfig.percentage > 0) {
+      if (currencyUpper !== 'USD') {
+        const amountInUSD = convertCurrency(amount, currencyUpper, 'USD');
+        if (amountInUSD) {
+          fee = Number(amountInUSD) * (feeConfig.percentage / 100);
+        } else {
+          throw new BadGatewayError(`Failed to convert ${currencyUpper} to USD for fee calculation`);
+        }
+      } else {
+        fee = amount * (feeConfig.percentage / 100);
+      }
+    }
+
+    // Add fixed fee (already in USD)
+    if (feeConfig.fixedUSD > 0) {
+      fee += feeConfig.fixedUSD;
+    }
+
+    // Add base payout charge from config
+    fee += config.charges.payoutCharge / 100;
+
+    return fee;
   }
 
   async createUser(data: UnifiedTypes.CreateIndividualUserInput, workspaceId: string): Promise<UnifiedTypes.CreateUserResponse> {
@@ -587,6 +718,8 @@ export class HifiBridgeAdapter implements IProviderAdapter {
     data: UnifiedTypes.ListBankAccountsRequestData,
     userId?: string
   ): Promise<UnifiedTypes.UnifiedBankAccount[]> {
+    console.log('listing hifi bridge accounts with data:', data, 'and userId:', userId);
+    let existingUserId;
     if (userId) {
       const existingUser = await IntegrationUserRepo.getIntegrationUserByProvider(
         new Types.ObjectId(workspaceId),
@@ -596,9 +729,16 @@ export class HifiBridgeAdapter implements IProviderAdapter {
       if (!existingUser) {
         throw new ResourceNotFoundError(`User ${userId} not found`);
       }
+      existingUserId = existingUser._id;
     }
+    console.log('building filter');
 
-    const filter = DatabaseMappers.buildBankAccountFilter(workspaceId, IntegrationProvider.HifiBridge, data, userId);
+    const filter = DatabaseMappers.buildBankAccountFilter(
+      workspaceId,
+      IntegrationProvider.HifiBridge,
+      data,
+      existingUserId?.toString()
+    );
 
     const accounts = await IntegrationAccountRepo.getAllIntegrationAccounts(filter, {
       limit: data.limit || 100,
@@ -765,11 +905,31 @@ export class HifiBridgeAdapter implements IProviderAdapter {
     if (!existingUser) {
       throw new ResourceNotFoundError(`User ${userId} not found`);
     }
-
-    const createResponse = await this.hifiBridge.HifiBridgeRequests.createVirtualAccount(
-      existingUser.providerUserId,
-      data as unknown as HifiBridgeInterfaces.CreateVirtualAccountRequestData
-    );
+    const account = await FinancialAccountRepo.getFinancialAccountByWorkspaceId(existingUser.workspaceId);
+    if (!account) {
+      throw new BadRequestError(`Financial account for workspace ${workspaceId} not found`);
+    }
+    const session = await mongoose.startSession();
+    session.startTransaction();
+    let createResponse;
+    try {
+      const charge = config.integrations.hifiBridge.charges.virtualAccountsCreationFee / 100;
+      // Deduct creation fee from financial account
+      const deduction = await FinancialAccountRepo.deductFromFinancialAccount(account._id, charge, session);
+      createResponse = await this.hifiBridge.HifiBridgeRequests.createVirtualAccount(
+        existingUser.providerUserId,
+        data as unknown as HifiBridgeInterfaces.CreateVirtualAccountRequestData
+      );
+      await session.commitTransaction();
+    } catch (error) {
+      await session.abortTransaction();
+      throw error;
+    } finally {
+      await session.endSession();
+    }
+    if (!createResponse) {
+      throw new BadGatewayError('No Provider response');
+    }
     console.log(createResponse, 'create response');
     const databaseAccountData = HifiBridgeMappers.mapHifiBridgeVirtualAccountToDatabaseAccount(
       createResponse.accountInfo,
@@ -1578,13 +1738,56 @@ export class HifiBridgeAdapter implements IProviderAdapter {
       }
     }
 
+    const account = await FinancialAccountRepo.getFinancialAccountByWorkspaceIdAndCurrency(
+      new Types.ObjectId(workspaceId),
+      CurrencyEnum.USD
+    );
+
+    if (!account) {
+      throw new BadRequestError(`Financial account not found for workspace ${workspaceId} and currency USD`);
+    }
     const hifiData = HifiBridgeMappers.mapToHifiBridgeOfframp(data);
-    const response = await this.hifiBridge.HifiBridgeRequests.createOfframp(hifiData);
-    const unifiedResponse = HifiBridgeMappers.mapHifiBridgeOfframpToUnified(response);
+    let response;
+    const session = await mongoose.startSession();
+    session.startTransaction();
+
+    try {
+      const sourceAmount = data.source.amount;
+      const destinationAmount = data.destination!.amount;
+      const amount = sourceAmount || destinationAmount;
+      const currency = sourceAmount ? 'USD' : data.destination!.currency?.toUpperCase();
+      if (!amount) {
+        throw new BadRequestError('Either source amount or destination amount must be provided');
+      }
+
+      const paymentMethod =
+        currency === 'BWP' || currency === 'KES' || currency === 'TZS' || currency === 'ZMW' ? 'mobile_money' : undefined;
+
+      const charge = this.calculatePayoutFee(currency!, amount, paymentMethod);
+
+      if (account.balance < charge) {
+        throw new BadRequestError('Insufficient funds in financial account to create payout including charges');
+      }
+
+      await session.withTransaction(async () => {
+        const newBalance = calculateBalanceAfterDeduction(account.balance, data.amount, charge);
+        await FinancialAccountRepo.setBalance(workspaceId, newBalance, session);
+        response = await this.hifiBridge.HifiBridgeRequests.createOfframp(hifiData);
+      });
+    } catch (error) {
+      await session.abortTransaction();
+      session.endSession();
+      throw error;
+    } finally {
+      await session.commitTransaction();
+      session.endSession();
+    }
+
+    const unifiedResponse = HifiBridgeMappers.mapHifiBridgeOfframpToUnified(response!);
 
     // Save to database
     const databaseData = HifiBridgeMappers.mapHifiBridgeOfframpToDatabaseTransaction(
-      response,
+      response!,
       new Types.ObjectId(workspaceId),
       new Types.ObjectId(integrationUserId)
     );

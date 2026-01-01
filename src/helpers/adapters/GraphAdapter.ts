@@ -42,7 +42,9 @@ import { BadGatewayError, BadRequestError, NotImplementedError, NotSupportedErro
 import { IProviderAdapter } from './IProviderAdapter';
 import * as FinancialAccountRepo from '../../database/repositories/financial-account';
 import { CurrencyEnum } from '../../database/models/financial-account';
-import { fork } from 'child_process';
+import config from '../../config/env';
+import { calculateBalanceAfterDeduction } from '../utilities';
+import { convertCurrency } from '../../cron/tasks/update-exchange-rates';
 
 export class GraphAdapter implements IProviderAdapter {
   private graph: GraphIntegration;
@@ -455,9 +457,10 @@ export class GraphAdapter implements IProviderAdapter {
     const createdUbo = await UboRepo.createIntegrationBeneficialOwner(databaseUboData);
     return DatabaseMappers.mapDatabaseUboToUnifiedUbo(createdUbo);
   }
+
   //Onramps
   createOnramp(
-    workpsaceId: string,
+    workspaceId: string,
     data: HifiBridgeInterfaces.CreateOnrampRequestData
   ): Promise<HifiBridgeInterfaces.OnrampResponseData> {
     throw new BadGatewayError('Graph provider does not support on-ramps');
@@ -1473,8 +1476,6 @@ export class GraphAdapter implements IProviderAdapter {
     integrationUserId: string,
     data: UnifiedTypes.CreatePayoutInput
   ): Promise<{ unifiedPayout: UnifiedTypes.UnifiedPayout; transaction: UnifiedTypes.UnifiedTransaction }> {
-    const charge = 10;
-    console.log('Creating Graph payout with data:', data);
     const existingDestination = await IntegrationPayoutDestinationRepo.getIntegrationPayoutDestinationById(
       new Types.ObjectId(data.destinationId)
     );
@@ -1490,36 +1491,56 @@ export class GraphAdapter implements IProviderAdapter {
       new Types.ObjectId(workspaceId),
       CurrencyEnum.USD
     );
+
     if (!account) {
       throw new BadRequestError(`Financial account not found for workspace ${workspaceId} and currency USD`);
     }
+
     console.log('Destination Currency', existingDestination.currency);
-    if (account.balance < (data.amount + charge) / 100) {
-      throw new BadRequestError('Insufficient funds in financial account to create payout including charges');
-    }
 
     data.destinationId = existingDestination.providerDestinationId;
     const graphData = GraphMappers.mapToGraphPayout(data);
     const session = await mongoose.startSession();
-    let response;
+    let response: GraphInterfaces.CreatePayoutResponseData | undefined;
 
     try {
-      await session.withTransaction(async () => {
-        console.log('Starting transaction for payout creation');
+      if (account.balance < (data.amount + config.charges.payoutCharge) / 100) {
+        throw new BadRequestError('Insufficient funds in financial account to create payout including charges');
+      }
 
-        const amountInDollars = (data.amount + charge) / 100;
-        const newBalance = Math.round((account.balance - amountInDollars) * 100) / 100;
+      if (existingDestination.currency !== 'USD') {
+        const charge = await convertCurrency(config.integrations.graph.charges.ngnPayoutCharge, 'NGN', 'USD');
+        if (!charge) {
+          throw new BadGatewayError('Failed to convert currency for payout charge');
+        }
+        console.log('Converted charge for non-USD payout destination:', charge);
+        await session.withTransaction(async () => {
+          const newBalance = calculateBalanceAfterDeduction(account.balance, data.amount, charge);
+          console.log('New Balance after payout:', newBalance);
+          await FinancialAccountRepo.setBalance(workspaceId, newBalance, session);
 
-        await FinancialAccountRepo.updateBalance(workspaceId, newBalance, session);
+          response = await this.graph.GraphRequests.createPayout(graphData);
+        });
+      } else {
+        await session.withTransaction(async () => {
+          console.log(account.balance, data.amount, config.charges.payoutCharge);
+          const newBalance = calculateBalanceAfterDeduction(account.balance, data.amount, config.charges.payoutCharge);
+          console.log('New Balance after payout:', newBalance);
+          await FinancialAccountRepo.setBalance(workspaceId, newBalance, session);
 
-        response = await this.graph.GraphRequests.createPayout(graphData);
-      });
+          response = await this.graph.GraphRequests.createPayout(graphData);
+        });
+      }
     } catch (error) {
       throw new BadGatewayError(`Failed to create payout: ${(error as Error).message}`);
     } finally {
       await session.endSession();
     }
-    const payout = response!.data.payout;
+    if (!response) {
+      throw new BadGatewayError('Failed to create payout: No response from Graph');
+    }
+
+    const payout = response.data.payout;
     const unifiedPayout = GraphMappers.mapGraphPayoutToUnified(payout);
 
     // Save transaction to database

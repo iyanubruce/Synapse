@@ -6,6 +6,9 @@ import { getWorkspaceById } from '../../../database/repositories/workspace';
 import * as WebhookRepository from '../../../database/repositories/integrations/webhook-event';
 import { IntegrationProvider } from '../../../constants/integrations';
 import { IntegrationWebhookEventStatus, IntegrationWebhookEventCategory } from '../../../constants/integrations';
+import config from '../../../config/env';
+import jwt from 'jsonwebtoken';
+
 export const handleGraphWebhook = async (req: Request, res: Response) => {
   try {
     const eventData = req.body;
@@ -75,8 +78,31 @@ export const handleGraphWebhook = async (req: Request, res: Response) => {
 };
 
 export const handleBrailWebhook = async (req: Request, res: Response) => {
+  const authHeader = req.headers.authorization;
+
+  // Step 1: Check for Authorization header
+  if (!authHeader || !authHeader.startsWith('Bearer ')) {
+    console.error('Missing or invalid Authorization header');
+    return res.status(401).send('Authorization header is missing');
+  }
+
+  const token = authHeader.split(' ')[1];
+
   try {
-    const eventData = req.body;
+    console.log(
+      'secret key:',
+      config.application.isProd ? config.integrations.brails.webhookSecret : config.integrations.brails.sandboxWebhookSecret
+    );
+    // Step 2: Verify JWT signature
+    const decoded = jwt.verify(
+      token,
+      config.application.isProd ? config.integrations.brails.webhookSecret : config.integrations.brails.sandboxWebhookSecret,
+      { algorithms: ['RS256'] }
+    );
+
+    res.status(200).send('');
+
+    const eventData = decoded as any;
 
     if (!eventData.event || !eventData.data) {
       console.warn('Invalid Brail webhook payload:', eventData);
@@ -143,11 +169,37 @@ export const handleBrailWebhook = async (req: Request, res: Response) => {
 };
 
 export const handleHifiBridgeWebhook = async (req: Request, res: Response) => {
+  const authHeader = req.headers.authorization;
+
+  // Step 1: Check for Authorization header
+  if (!authHeader || !authHeader.startsWith('Bearer ')) {
+    console.error('Missing or invalid Authorization header');
+    return res.status(401).send('Authorization header is missing');
+  }
+
+  const token = authHeader.split(' ')[1];
+
   try {
-    const eventData = req.body;
+    console.log(
+      'secret key:',
+      config.application.isProd
+        ? config.integrations.hifiBridge.webhookSecret
+        : config.integrations.hifiBridge.sandboxWebhookSecret
+    );
+    // Step 2: Verify JWT signature
+    const decoded = jwt.verify(
+      token,
+      config.application.isProd
+        ? config.integrations.hifiBridge.webhookSecret
+        : config.integrations.hifiBridge.sandboxWebhookSecret,
+      { algorithms: ['RS256'] }
+    );
+
+    res.status(200).send('');
+
+    const eventData = decoded as any;
 
     if (!eventData.eventCategory || !eventData.eventType || !eventData.eventAction || !eventData.data) {
-      console.warn('Invalid Hifi Bridge webhook payload:', eventData);
       return res.status(400).send('Bad Request');
     }
 
@@ -170,9 +222,10 @@ export const handleHifiBridgeWebhook = async (req: Request, res: Response) => {
       webhookUrl: workspace.webhookUrl,
       payload: eventData,
       status: IntegrationWebhookEventStatus.Pending,
-      environment: 'production',
+      environment: 'sandbox',
       receivedAt: new Date()
     });
+    console.log('Forwarding Hifi Bridge webhook to workspace URL:', workspace.webhookUrl, rest, decoded);
 
     if (workspace?.webhookUrl) {
       try {
@@ -203,7 +256,7 @@ export const handleHifiBridgeWebhook = async (req: Request, res: Response) => {
       }
     }
 
-    return res.status(200).send('OK');
+    return;
   } catch (error) {
     console.error('Error handling Hifi Bridge webhook:', error);
     return res.status(500).send('Internal Server Error');

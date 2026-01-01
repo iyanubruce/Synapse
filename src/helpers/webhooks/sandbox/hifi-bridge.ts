@@ -35,7 +35,7 @@ const eventHandlers: Record<string, WebhookHandler> = {
 
 export async function handleHifiBridgeWebhookEvent(eventData: HifiBridgeWebhookEvent): Promise<any> {
   const { eventId, eventType, eventCategory, data, createdAt, timestamp, version } = eventData;
-  const handler = eventHandlers[eventCategory];
+  const handler = eventHandlers[eventType];
   data.createdAt = createdAt;
   data.timestamp = timestamp;
   data.version = version;

@@ -8,6 +8,7 @@ import { IntegrationProvider } from '../../../constants/integrations';
 import { IntegrationWebhookEventStatus, IntegrationWebhookEventCategory } from '../../../constants/integrations';
 import crypto from 'crypto';
 import config from '../../../config/env';
+import jwt from 'jsonwebtoken';
 export const handleGraphWebhook = async (req: Request, res: Response) => {
   try {
     const eventData = req.body;
@@ -154,8 +155,29 @@ export const handleBrailsWebhook = async (req: Request, res: Response) => {
 };
 
 export const handleHifiBridgeWebhook = async (req: Request, res: Response) => {
+  const authHeader = req.headers.authorization;
+
+  // Step 1: Check for Authorization header
+  if (!authHeader || !authHeader.startsWith('Bearer ')) {
+    console.error('Missing or invalid Authorization header');
+    return res.status(401).send('Authorization header is missing');
+  }
+
+  const token = authHeader.split(' ')[1];
+
   try {
-    const eventData = req.body;
+    console.log('Verifying Hifi Bridge webhook with token:', token);
+    console.log('secret key:', config.integrations.hifiBridge.sandboxWebhookSecret);
+    // Step 2: Verify JWT signature
+    const decoded = jwt.verify(token, config.integrations.hifiBridge.sandboxWebhookSecret, { algorithms: ['RS256'] });
+
+    // Step 3: The decoded JWT *is* the event payload
+    console.log('Verified Hifi Bridge webhook payload:', JSON.stringify(decoded, null, 2));
+
+    // Acknowledge immediately to Hifi (prevents retries)
+    res.status(200).send('');
+
+    const eventData = decoded as any;
 
     if (!eventData.eventCategory || !eventData.eventType || !eventData.eventAction || !eventData.data) {
       console.warn('Invalid Hifi Bridge webhook payload:', eventData);

@@ -144,3 +144,61 @@ export const mapYouVerifyToComplianceProfile = (
     status: status.Verified // Assuming success if this function runs after a successful API call
   };
 };
+
+/**
+ * Calculate new balance after deducting amounts in subunits from balance in dollars.
+ * Ensures consistent unit conversions: subunits → dollars → balance calculation.
+ *
+ * @param currentBalanceInDollars - Current account balance in dollars (e.g., 100.00)
+ * @param amountInSubunits - Transaction amount in subunits (e.g., 10000 = $100.00)
+ * @param chargesInSubunits - Additional charges in subunits (e.g., 100 = $1.00)
+ * @returns New balance in dollars, rounded to 2 decimal places
+ *
+ * @example
+ * // Balance: $1000.00, Amount: 10000 subunits ($100.00), Charges: 100 subunits ($1.00)
+ * const newBalance = calculateBalanceAfterDeduction(1000.00, 10000, 100);
+ * // Returns: 899.00
+ */
+export const calculateBalanceAfterDeduction = (
+  currentBalanceInDollars: number,
+  amountInSubunits: number,
+  chargesInSubunits: number = 0
+): number => {
+  // Add amounts in subunits first
+  const totalAmountInSubunits = amountInSubunits + chargesInSubunits;
+
+  // Convert total to dollars
+  const totalAmountInDollars = totalAmountInSubunits / 100;
+
+  // Calculate new balance
+  const newBalance = currentBalanceInDollars - totalAmountInDollars;
+
+  // Round to 2 decimal places to avoid floating point precision issues
+  return Math.round(newBalance * 100) / 100;
+};
+
+/**
+ * Convert subunits to dollars.
+ *
+ * @param amountInSubunits - Amount in subunits (e.g., 10000 = $100.00)
+ * @returns Amount in dollars, rounded to 2 decimal places
+ *
+ * @example
+ * const dollars = subunitsToDollars(10000); // Returns: 100.00
+ */
+export const subunitsToDollars = (amountInSubunits: number): number => {
+  return Math.round((amountInSubunits / 100) * 100) / 100;
+};
+
+/**
+ * Convert dollars to subunits.
+ *
+ * @param amountInDollars - Amount in dollars (e.g., 100.00)
+ * @returns Amount in subunits (e.g., 10000)
+ *
+ * @example
+ * const subunits = dollarsToSubunits(100.00); // Returns: 10000
+ */
+export const dollarsToSubunits = (amountInDollars: number): number => {
+  return Math.round(amountInDollars * 100);
+};

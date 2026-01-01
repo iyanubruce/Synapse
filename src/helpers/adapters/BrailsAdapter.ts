@@ -37,7 +37,11 @@ import * as IntegrationBeneficiaryRepo from '../../database/repositories/integra
 import { BadGatewayError, BadRequestError, NotImplementedError, NotSupportedError, ResourceNotFoundError } from '../../errors';
 import { IProviderAdapter } from './IProviderAdapter';
 import { IntegrationTransactionAttributes } from '../../database/models/integrations/transaction';
-import { get } from 'http';
+import * as FinancialAccountRepo from '../../database/repositories/financial-account';
+import { CurrencyEnum } from '../../database/models/financial-account';
+import config from '../../config/env';
+import { calculateBalanceAfterDeduction } from '../utilities';
+import { convertCurrency } from '../../cron/tasks/update-exchange-rates';
 
 export class BrailsAdapter implements IProviderAdapter {
   private brails: BrailIntegration;
@@ -426,11 +430,31 @@ export class BrailsAdapter implements IProviderAdapter {
       throw new Error(`User ${userId} not found`);
     }
     const requestData = BrailMappers.mapToBrailCard(data);
-    const response = await this.brails.BrailRequests.createCard(requestData);
-    console.log('Brails Create Card Response:', response);
-    // Fetch full card details after creation
-    // const cardDetails = await this.brails.BrailRequests.fetchCard(response.data.id);
+    const account = await FinancialAccountRepo.getFinancialAccountByWorkspaceIdAndCurrency(
+      new Types.ObjectId(workspaceId),
+      CurrencyEnum.USD
+    );
+    if (!account) {
+      throw new BadRequestError('No financial account found for workspace to fund card creation');
+    }
+    let response;
+    const session = await mongoose.startSession();
+    session.startTransaction();
+    try {
+      const charge = config.integrations.brails.charges.virtualCard.creation + config.charges.virtualAccountCreationCharge / 100;
+      await FinancialAccountRepo.deductFromFinancialAccount(account._id, charge, session);
+      response = await this.brails.BrailRequests.createCard(requestData);
+      await session.commitTransaction();
+    } catch (error) {
+      await session.abortTransaction();
+      throw error;
+    } finally {
+      session.endSession();
+    }
 
+    if (!response) {
+      throw new BadGatewayError('Failed to create card with Brails');
+    }
     const databaseCardData = BrailMappers.mapBrailToDatabaseCard(response, existingUser.workspaceId, existingUser._id);
     const createdCard = await IntegrationCardRepo.createIntegrationCard(databaseCardData);
     return DatabaseMappers.mapDatabaseCardToUnified(createdCard);
@@ -469,13 +493,40 @@ export class BrailsAdapter implements IProviderAdapter {
     ) {
       throw new BadRequestError(`Card ${data.cardId} not found`);
     }
-
+    const account = await FinancialAccountRepo.getFinancialAccountByWorkspaceIdAndCurrency(
+      new Types.ObjectId(workspaceId),
+      CurrencyEnum.USD
+    );
+    if (!account) {
+      throw new BadRequestError('No financial Account for workspace Id');
+    }
     const session = await mongoose.startSession();
     session.startTransaction();
     try {
       const requestData = BrailMappers.mapToBrailFundCard(data, existingCard.providerCardId);
+      const accountSession = await mongoose.startSession();
+      accountSession.startTransaction();
+      let response;
+      try {
+        const brailTopUpCardCharge =
+          data.amount < 100
+            ? config.integrations.brails.charges.virtualCard.topUpBelow100
+            : config.integrations.brails.charges.virtualCard.topUpAbove100;
+        const charge = brailTopUpCardCharge + requestData.amount;
+        await FinancialAccountRepo.deductFromFinancialAccount(account?._id, charge, accountSession);
+        response = await this.brails.BrailRequests.topUpCard(requestData);
+        accountSession.commitTransaction();
+      } catch (error) {
+        accountSession.abortTransaction();
+        throw error;
+      } finally {
+        accountSession.endSession();
+      }
 
-      const response = await this.brails.BrailRequests.topUpCard(requestData);
+      if (!response) {
+        throw new BadGatewayError('Failed to fund card');
+      }
+
       const cardData = await this.brails.BrailRequests.fetchCard(existingCard.providerCardId);
       const existingTxn = await IntegrationTransactionRepo.getIntegrationTransactionByProvider(
         existingCard.workspaceId,
@@ -1069,8 +1120,7 @@ export class BrailsAdapter implements IProviderAdapter {
   // ==================== PAYOUT METHODS ====================
 
   async addBeneficiary(workspaceId: string, data: UnifiedTypes.CreateBeneficiaryInput): Promise<UnifiedTypes.UnifiedBeneficiary> {
-    const brailsData = BrailMappers.mapToBrailBeneficiary(data);
-    const response = await this.brails.BrailRequests.addBeneficiary(brailsData);
+    const response = await this.brails.BrailRequests.addBeneficiary(data as unknown as BrailInterfaces.AddBeneficiaryRequestData);
     const databaseData = BrailMappers.mapBrailBeneficiaryToDatabase(response, new Types.ObjectId(workspaceId));
     const databaseBeneficiary = await IntegrationPayoutDestinationRepo.createIntegrationPayoutDestination(databaseData);
     return DatabaseMappers.mapDatabaseBeneficiaryToUnified(databaseBeneficiary);

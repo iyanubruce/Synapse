@@ -74,6 +74,7 @@
     "mongoose": "^8.19.1",
     "morgan": "^1.10.1",
     "multer": "^2.0.2",
+    "node-cron": "^4.2.1",
     "resend": "^6.2.0-canary.3",
     "sharp": "^0.34.4",
     "stripe": "^20.0.0",

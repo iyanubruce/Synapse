@@ -1012,7 +1012,8 @@ export function mapBrailBeneficiaryToDatabase(
     isActive: beneficiary.status === 'active',
     isDeleted: false,
     providerData: {
-      ...(beneficiary.destination?.network ? { network: beneficiary.destination?.network } : {})
+      ...(beneficiary.destination?.network ? { network: beneficiary.destination?.network } : {}),
+      destinationType: beneficiary.destination?.type
     },
     bankCode: beneficiary.destination?.bankCode,
     bankName: beneficiary.destination?.bankName,

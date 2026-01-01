@@ -1,0 +1,26 @@
+// test-hifi-webhook.js
+import jwt from 'jsonwebtoken';
+
+const token = `eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCJ9.eyJldmVudElkIjoiZXZ0XzE5Yjc5MTdhNDM0MjUyZWZmNSIsImV2ZW50Q2F0ZWdvcnkiOiJVU0VSIiwiZXZlbnRUeXBlIjoiVVNFUi5TVEFUVVMuQ1JFQVRFIiwiZXZlbnRBY3Rpb24iOiJDUkVBVEUiLCJkYXRhIjp7ImlkIjoiODgzZmZhMWQtZmY0NS01YzE3LWE1ZjEtYTMwZGNkYzhiMDFmIiwibmFtZSI6IkpvaG4gRG9lIiwidHlwZSI6ImluZGl2aWR1YWwiLCJlbWFpbCI6ImpvaG4uZG9lQGV4YW1wbGUuY29tIiwid2FsbGV0cyI6eyJJTkRJVklEVUFMIjp7IlBPTFlHT04iOnsiYWRkcmVzcyI6IjB4YjE2Y2IzNzZBMTRjMzUwOEU3YTEzMDU0MWRCMDkyQTdiZEMxQjQ5NSJ9LCJFVEhFUkVVTSI6eyJhZGRyZXNzIjoiMHgwOTkwMWFlODllOTkyNjhkZUQ5M2U2NTEwZDFCNzY4NTY4QmIwMzc4In19fSwiY3JlYXRlZEF0IjoiMjAyNi0wMS0wMVQxMDoyNTo0Ny41ODZaIn0sImNyZWF0ZWRBdCI6IjIwMjYtMDEtMDFUMTA6MjU6NTEuMjA1WiIsInRpbWVzdGFtcCI6IjIwMjYtMDEtMDFUMTA6MjU6NTcuMTQyWiIsInZlcnNpb24iOiJ2MiIsImlhdCI6MTc2NzI2MzE1NywiZXhwIjoxNzY3MjY2NzU3fQ.D2qB5tusLN7O0SQGm1K2-9ncCZxOBwf1Jzi7BKRyj1-cD53sm6m4LCAqw0bpZuQbdaSOamA84RFKWw3eU10tKCeD34JQRJrn-3s5rX8wRjxq7KDMUq6cWU0yDDCG5sqkOOK2-UAwDKiX2Fzy7TfeVDFb2Y698FsgDCBYhB_sWJwJ8kcQuvrFFU9fW_ie_2qr3Ri5rkaICwyX3J9ayndwuF9ipG25gsWCFvSPFxmGJv8HPwc8YYjeQ0woHcfobIggItuUMUTEgxjf7-h6CqTraBetcKLygThRli-fkoMTpw8ielcNQuIKsuBJ224W-W0IHCX-DmU07UB0jrpCiRJXTQ`;
+
+const publicKey = `-----BEGIN PUBLIC KEY-----\nMIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEApLWltBbXB8WXLbjAZ4VU\nnqhGLcLH5U0x4knHT9yBOhLoUOGmOUtIIMCrifrp+HPe3RqSLMYJa6XiwHTDomGF\n+SpawMmDIUhxVsIL5+XYAQVfBVLiWW2tHASIBRuGAXX9qbzoVM06uJKbJxsCLQoT\nvHwtOZcqxp4Woqies4Z7XmVFrsJzApdsrxkppIjhoGxSPXYeYc8ap+fg2QhBvSeg\n4bx4XM/seoY1f3BXMottJkwbHwvvFMVd9Dhty4Lxe9QHqFwpeumB+iy20iRFuGLh\nUFmCeMlqxu/LCE3Yzys0Ni/nUAsu/13kWDr3D2jNqBhmW/+0qNAeO9g24cipu6YK\nZQIDAQAB\n-----END PUBLIC KEY-----`;
+
+`-----BEGIN PUBLIC KEY-----
+MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAnt9+r01YMvyY2Fqu9ZHI
+i0su8jbtd+7BnonTXTob0gI2n6kIfmvQz5zbY8NLgV3SDIlnEhGuBZo7U5YVBeKc
+HmVxxWaOgE01fTrr2gekGomcZ+yncJpI5he+1OvPzr0i/uVKumTg+iTJxwR+6Znm
+Q2q+vw5rytIa4KqtNQD/IaB+EZDU8Ms331s2j85oFEj1flY+hhid4NAb/X2arM4m
+n6uG0kyAQW9qKqtUYeanLxwXnXGqYrpKwdMNUKwRiQ4pD9LVCDoMdZfJJDmbjlSE
+so8qVrnhw3iuYqirQ5d5PYAsjboSyIgsx/3TxwICHRgZ5Xj2Ko3VgY0zvf1cW0uS
+RQIDAQAB
+-----END PUBLIC KEY-----
+`;
+try {
+  const decoded = jwt.verify(token, publicKey, { algorithms: ['RS256'] });
+  console.log('✅ SUCCESS: Signature verified!');
+  console.log('User ID:', decoded);
+} catch (err) {
+  console.error('❌ FAILED:');
+  console.log(err);
+  // Expected: "Invalid signature"
+}
