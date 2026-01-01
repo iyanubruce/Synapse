@@ -11,6 +11,7 @@ import jwt from 'jsonwebtoken';
 
 export const handleGraphWebhook = async (req: Request, res: Response) => {
   try {
+    console.log('Received Graph webhook:', req.body);
     const eventData = req.body;
 
     if (!eventData.event_type || !eventData.entity || !eventData.data) {
@@ -29,7 +30,7 @@ export const handleGraphWebhook = async (req: Request, res: Response) => {
     }
 
     rest.provider = IntegrationProvider.Graph;
-
+    console.log('Graph webhook - forwarding data:', rest);
     const webhookEvent = await WebhookRepository.createIntegrationWebhookEvent({
       workspaceId: workspace._id,
       provider: IntegrationProvider.Graph,

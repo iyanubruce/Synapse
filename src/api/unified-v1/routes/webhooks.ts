@@ -1,10 +1,11 @@
 // routes/webhookRoutes.ts
 import { Router } from 'express';
+import express from 'express';
 import * as WebhookController from '../controllers/webhookController';
 
 const router = Router();
 
-router.post('/graph', WebhookController.handleGraphWebhook);
+router.post('/graph', express.json(), WebhookController.handleGraphWebhook);
 router.post('/brails', WebhookController.handleBrailWebhook);
 router.post('/hifi-bridge', WebhookController.handleHifiBridgeWebhook);
 
