@@ -1,6 +1,7 @@
 import logger from '../../utils/logger';
 import config from '../../config/env';
 import * as Redis from '../../utils/redis';
+import BadGatewayError from '../../errors/badGatewayError';
 
 const EXCHANGE_RATES_CACHE_KEY = 'exchange_rates:latest';
 const CACHE_EXPIRY_SECONDS = 3600; // 1 hour
@@ -161,6 +162,9 @@ export async function convertCurrency(amount: number, fromCurrency: string, toCu
     }
 
     const convertedAmount = amountInBase * toRate;
+    if (typeof convertedAmount !== 'number' || isNaN(convertedAmount)) {
+      throw new BadGatewayError('Currency conversion returned invalid value');
+    }
     return convertedAmount;
   } catch (error) {
     logger.error('[Currency Conversion] => Error:', error);

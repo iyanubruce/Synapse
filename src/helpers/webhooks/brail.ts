@@ -19,7 +19,8 @@ import BrailIntegration from '../../integrations/brails';
 import BrailSandBoxIntegration from '../../integrations/sandbox/brails';
 import * as IntegrationUserRepo from '../../database/repositories/integrations/user';
 import * as IntegrationPayoutDestinationRepo from '../../database/repositories/integrations/payout-destination';
-import { call } from '@google-cloud/vision/build/src/helpers';
+import * as FinancialAccountRepo from '../../database/repositories/financial-account';
+import config from '../../config/env';
 
 const brailIntegration = new BrailIntegration();
 
@@ -190,6 +191,14 @@ async function handleVirtualCardCreatedFailed(data: VirtualCardCreatedFailedData
       );
       return;
     }
+
+    const account = await FinancialAccountRepo.getFinancialAccountByWorkspaceId(localCard.workspaceId);
+    if (!account) {
+      throw new Error(`Financial account for workspace ID ${localCard.workspaceId} not found.`);
+    }
+    const initialAmount = localCard.providerData?.initialAmount / 100;
+
+    await FinancialAccountRepo.incrementBalance(account.id, initialAmount);
 
     const { data: providerCardData } = await brailIntegration.BrailRequests.fetchCard(cardId);
     if (!providerCardData) {
@@ -436,6 +445,17 @@ async function handleVirtualCardTopupFailed(data: VirtualCardTopupFailedData): P
       return;
     }
 
+    const account = await FinancialAccountRepo.getFinancialAccountByWorkspaceId(localCard.workspaceId);
+    if (!account) {
+      throw new Error(`Financial account for workspace ID ${localCard.workspaceId} not found.`);
+    }
+
+    const charge =
+      Number(data.amount) > 100
+        ? config.integrations.brails.charges.virtualCard.topUpAbove100
+        : config.integrations.brails.charges.virtualCard.topUpBelow100;
+
+    await FinancialAccountRepo.incrementBalance(account.id, data.amount);
     session = await mongoose.startSession();
     session.startTransaction();
 
@@ -989,6 +1009,15 @@ async function handleVirtualCardTransactionDeclined(data: VirtualCardTransaction
       return;
     }
 
+    const account = await FinancialAccountRepo.getFinancialAccountByWorkspaceId(localCard.workspaceId);
+    if (!account) {
+      throw new Error(`Financial account for workspace ID ${localCard.workspaceId} not found.`);
+    }
+
+    const charge = config.integrations.brails.charges.virtualCard.declineFee;
+
+    await FinancialAccountRepo.deductFromFinancialAccount(account.id, charge);
+
     const transaction = await IntegrationTransactionRepo.getIntegrationTransactionByProvider(
       localCard.workspaceId,
       IntegrationProvider.Brails,
@@ -1325,7 +1354,14 @@ async function handleVirtualCardTransactionCrossborder(data: VirtualCardTransact
       );
       return;
     }
+    const account = await FinancialAccountRepo.getFinancialAccountByWorkspaceId(localCard.workspaceId);
+    if (!account) {
+      throw new Error(`Financial account for workspace ID ${localCard.workspaceId} not found.`);
+    }
 
+    const charge = Number((data.amount / 100) * (2.5 / 100)) + 0.5;
+
+    await FinancialAccountRepo.deductFromFinancialAccount(account.id, charge);
     const providerCardData = await brailIntegration.BrailRequests.fetchCard(cardId);
     const updatedCard = await IntegrationCardRepo.updateIntegrationCard(localCard._id, {
       balance: { available: providerCardData.data.balance, current: providerCardData.data.balance },

@@ -206,12 +206,22 @@ export interface Beneficiary {
   country: string;
   currency: string;
   destination: {
+    city?: string;
     type: string;
+    state?: string;
+    sender?: any;
+    country?: string;
     network?: string;
     bankCode?: string;
     bankName?: string;
     accountName: string;
     accountNumber: string;
+    postCode?: string;
+    accountType?: string;
+    bankAddress?: string;
+    beneficiary?: any;
+    routingNumber?: string;
+    remittancePurpose?: string;
   };
 }
 

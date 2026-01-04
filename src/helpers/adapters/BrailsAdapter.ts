@@ -42,12 +42,258 @@ import { CurrencyEnum } from '../../database/models/financial-account';
 import config from '../../config/env';
 import { calculateBalanceAfterDeduction } from '../utilities';
 import { convertCurrency } from '../../cron/tasks/update-exchange-rates';
+import e from 'cors';
 
 export class BrailsAdapter implements IProviderAdapter {
   private brails: BrailIntegration;
 
   constructor() {
     this.brails = new BrailIntegration();
+  }
+
+  private async calculatePayoutFee(
+    amountInSubunits: number,
+    currency?: string,
+    destinationType?: 'INDIVIDUAL' | 'BUSINESS',
+    sourceType?: 'CUSTOMER' | 'BUSINESS',
+    channel?: string
+  ): Promise<{ fee: number; usdAmount: number }> {
+    const currencyUpper = currency ? currency.toUpperCase() : 'USD';
+    const charges = config.integrations.brails.charges;
+    const amount = amountInSubunits / 100;
+
+    let fee = 0;
+    const getRoutingType = (): string => {
+      if (!destinationType || !sourceType) return 'c2c';
+
+      const dest = destinationType.toUpperCase();
+      const src = sourceType.toUpperCase();
+
+      if (dest === 'BUSINESS' && src === 'BUSINESS') return 'b2b';
+      if (dest === 'INDIVIDUAL' && src === 'CUSTOMER') return 'c2c';
+      if (dest === 'INDIVIDUAL' && src === 'BUSINESS') return 'b2c';
+      if (dest === 'BUSINESS' && src === 'CUSTOMER') return 'c2b';
+
+      // Default fallback
+      return 'c2c';
+    };
+
+    // Fiat Payout - Local currency payouts (UGX, KES, NGN)
+    if (currencyUpper === 'UGX') {
+      // Uganda Shilling - fixed fee in UGX
+      const feeInUGX = charges.fiatPayout.uganda;
+      const feeInUSD = await convertCurrency(feeInUGX, 'UGX', 'USD');
+
+      if (feeInUSD) {
+        fee = Number(feeInUSD);
+      } else {
+        throw new BadGatewayError('Failed to convert UGX fee to USD for fee calculation');
+      }
+    } else if (currencyUpper === 'KES') {
+      // Kenya Shilling - fixed fee in KES
+      const feeInKES = charges.fiatPayout.kenya;
+      const feeInUSD = await convertCurrency(feeInKES, 'KES', 'USD');
+      if (feeInUSD) {
+        fee = Number(feeInUSD);
+      } else {
+        throw new BadGatewayError('Failed to convert KES fee to USD for fee calculation');
+      }
+    } else if (currencyUpper === 'NGN') {
+      // Nigeria Naira - tiered pricing
+      const amountInNGN = amount;
+      console.log('Amount in NGN for fee calculation:', amountInNGN);
+      if (amountInNGN) {
+        const feeInNGN =
+          Number(amountInNGN) < 1000000 ? charges.fiatPayout.nigeria.lessThan1M : charges.fiatPayout.nigeria.above1M;
+
+        const feeInUSD = await convertCurrency(feeInNGN, 'NGN', 'USD');
+        if (feeInUSD) {
+          fee = Number(feeInUSD);
+        } else {
+          throw new BadGatewayError('Failed to convert NGN fee to USD for fee calculation');
+        }
+      } else {
+        throw new BadGatewayError('Failed to convert amount to NGN for fee calculation');
+      }
+    }
+    // USD to Fiat Payout
+    else if (currencyUpper === 'USD') {
+      const routing = getRoutingType();
+
+      if (channel === 'swift') {
+        const { swift } = charges.usdPayout;
+        if (amount < 15000) {
+          fee = swift.lessThan15k;
+        } else {
+          fee = amount * (swift.above15k / 100);
+        }
+      } else if (channel === 'china') {
+        fee = amount * (charges.usdPayout.china / 100);
+      } else if (channel === 'hongKong') {
+        fee = amount * (charges.usdPayout.hongKong / 100);
+      } else if (channel === 'unitedStates') {
+        fee = amount * (charges.usdPayout.unitedStates / 100);
+      } else {
+        // Default USD payout, no specific fee
+        fee = amount * (charges.usdPayout.swift.above15k / 100);
+      }
+    }
+    // USD to Fiat payouts by country
+    else {
+      const routing = getRoutingType();
+
+      // Australia - AUD
+      if (currencyUpper === 'AUD') {
+        const { australia } = charges.usdFiatPayout;
+        if (routing === 'b2b') {
+          fee = australia.b2b;
+        } else if (routing === 'b2c') {
+          fee = australia.b2c;
+        } else {
+          fee = australia.c2c;
+        }
+      }
+      // China - CNY (sourceType here indicates payment method for China)
+      else if (currencyUpper === 'CNY') {
+        const { china } = charges.usdFiatPayout;
+        // For China, sourceType can indicate payment method (wechatPay, aliPay, or bank)
+        if (channel === 'wechatPay') {
+          fee = china.wechatPay;
+        } else if (channel === 'aliPay') {
+          fee = china.aliPay;
+        } else {
+          fee = china.bankAccount;
+        }
+      }
+      // Hong Kong - CNY (uses routing type)
+      else if (currencyUpper === 'HKD' && sourceType === ('CNY' as any)) {
+        const { hongKongCNY } = charges.usdFiatPayout;
+        if (routing === 'b2b') {
+          fee = hongKongCNY.b2b;
+        } else if (routing === 'b2c') {
+          fee = hongKongCNY.b2c;
+        } else {
+          fee = hongKongCNY.c2c;
+        }
+      }
+      // Hong Kong - HKD
+      else if (currencyUpper === 'HKD') {
+        const { hongKongHKD } = charges.usdFiatPayout;
+        if (routing === 'b2b') {
+          fee = hongKongHKD.b2b;
+        } else if (routing === 'b2c') {
+          fee = hongKongHKD.b2c;
+        } else {
+          fee = hongKongHKD.c2c;
+        }
+      }
+      // South Africa - ZAR
+      else if (currencyUpper === 'ZAR') {
+        const { southAfrica } = charges.usdFiatPayout;
+        if (routing === 'b2b') {
+          fee = southAfrica.b2b;
+        } else if (routing === 'b2c') {
+          fee = southAfrica.b2c;
+        } else {
+          fee = southAfrica.c2c;
+        }
+      }
+      // South Korea - KRW
+      else if (currencyUpper === 'KRW') {
+        const { southKorea } = charges.usdFiatPayout;
+        if (routing === 'b2b') {
+          fee = southKorea.b2b;
+        } else if (routing === 'b2c') {
+          fee = southKorea.b2c;
+        } else {
+          fee = southKorea.c2c;
+        }
+      }
+      // UK - GBP
+      else if (currencyUpper === 'GBP') {
+        const { ukGBP } = charges.usdFiatPayout;
+        if (routing === 'b2b') {
+          fee = ukGBP.b2b;
+        } else if (routing === 'b2c') {
+          fee = ukGBP.b2c;
+        } else {
+          fee = ukGBP.c2c;
+        }
+      }
+      // SEPA - EUR
+      else if (currencyUpper === 'EUR') {
+        const { sepaEUR } = charges.usdFiatPayout;
+        if (routing === 'b2b') {
+          fee = sepaEUR.b2b;
+        } else if (routing === 'b2c') {
+          fee = sepaEUR.b2c;
+        } else {
+          fee = sepaEUR.c2c;
+        }
+
+        console.log('SEPA EUR Payout Fee:', fee);
+      }
+      // Singapore - SGD
+      else if (currencyUpper === 'SGD') {
+        const { singapore } = charges.usdFiatPayout;
+        if (routing === 'b2b') {
+          fee = singapore.b2b;
+        } else if (routing === 'b2c') {
+          fee = singapore.b2c;
+        } else if (routing === 'c2b') {
+          fee = singapore.c2b;
+        } else {
+          fee = singapore.c2c;
+        }
+      }
+      // India - INR
+      else if (currencyUpper === 'INR') {
+        const { india } = charges.usdFiatPayout;
+        if (routing === 'b2b') {
+          fee = india.b2b;
+        } else if (routing === 'b2c') {
+          fee = india.b2c;
+        } else if (routing === 'c2b') {
+          fee = india.c2b;
+        } else {
+          fee = india.c2c;
+        }
+      }
+      // UAE - AED
+      else if (currencyUpper === 'AED') {
+        const { uae } = charges.usdFiatPayout;
+        if (routing === 'b2b') {
+          fee = uae.b2b;
+        } else if (routing === 'b2c') {
+          fee = uae.b2c;
+        } else if (routing === 'c2b') {
+          fee = uae.c2b;
+        } else {
+          fee = uae.c2c;
+        }
+      }
+      // Uganda - USD to UGX (fixed fee for Uganda)
+      else if (sourceType === ('uganda' as any) || (currencyUpper === 'UGX' && destinationType)) {
+        fee = charges.usdFiatPayout.uganda;
+      }
+      // Free countries check - return 0 fee
+      else if (charges.usdFiatPayout.freeCountries.includes(currencyUpper)) {
+        fee = 0;
+      } else {
+        throw new BadRequestError(
+          `No fee configuration found for currency ${currencyUpper}` +
+            (destinationType ? ` with destination type ${destinationType}` : '')
+        );
+      }
+    }
+    const usdAmount = await convertCurrency(amount, currencyUpper, 'USD');
+    if (usdAmount === null) {
+      throw new BadGatewayError('Failed to convert amount to USD for payout fee calculation');
+    }
+    console.log('Amount in USD for payout fee calculation:', usdAmount.toFixed(2));
+    fee += config.charges.payoutCharge / 100;
+    console.log('Calculated Payout Fee:', fee);
+    return { fee, usdAmount: Number(usdAmount.toFixed(2)) };
   }
   async createUser(data: UnifiedTypes.CreateIndividualUserInput, workspaceId: string): Promise<UnifiedTypes.CreateUserResponse> {
     const requestData = BrailMappers.mapToBrailIndividualUser(data);
@@ -267,7 +513,7 @@ export class BrailsAdapter implements IProviderAdapter {
 
   //Onramps
   createOnramp(
-    workpsaceId: string,
+    workspaceId: string,
     data: HifiBridgeInterfaces.CreateOnrampRequestData
   ): Promise<HifiBridgeInterfaces.OnrampResponseData> {
     throw new BadGatewayError('Brails provider does not support on-ramps');
@@ -352,29 +598,50 @@ export class BrailsAdapter implements IProviderAdapter {
     workspaceId: string,
     data: UnifiedTypes.CreateVirtualAccountInput
   ): Promise<{ user: UnifiedTypes.UnifiedUser; virtualAccount: UnifiedTypes.UnifiedVirtualAccount }> {
+    const account = await FinancialAccountRepo.getFinancialAccountByWorkspaceIdAndCurrency(
+      new Types.ObjectId(workspaceId),
+      CurrencyEnum.USD
+    );
+    if (!account) {
+      throw new BadRequestError('No financial account found for workspace');
+    }
+
     const requestData = BrailMappers.mapToBrailVirtualAccount(data);
     const session = await mongoose.startSession();
     session.startTransaction();
-    const response = await this.brails.BrailRequests.createVirtualAccount(requestData);
+    console.log('account balance before deduction:', account.balance);
+    try {
+      const charge = config.charges.virtualAccountCreationCharge / 100;
+      await FinancialAccountRepo.deductFromFinancialAccount(account._id, charge, session);
 
-    const virtualAccountUser = await this.brails.BrailRequests.getCustomer(response.data.customerId);
-    const databaseUserData = BrailMappers.mapBrailsGetCustomerToDatabaseUser(workspaceId, virtualAccountUser);
-    const databaseUser = await IntegrationUserRepo.createIntegrationUser(databaseUserData, session);
-    if (!databaseUser) {
-      throw new Error('Failed to create individual user in database');
+      const response = await this.brails.BrailRequests.createVirtualAccount(requestData);
+      const virtualAccountUser = await this.brails.BrailRequests.getCustomer(response.data.customerId);
+      const databaseUserData = BrailMappers.mapBrailsGetCustomerToDatabaseUser(workspaceId, virtualAccountUser);
+      console.log('Database User Data for Virtual Account:', databaseUserData);
+      const databaseUser = await IntegrationUserRepo.createIntegrationUser(databaseUserData, session);
+      console.log('Database User created for Virtual Account:', databaseUser);
+      if (!databaseUser) {
+        throw new Error('Failed to create individual user in database');
+      }
+      const databaseAccountData = BrailMappers.mapBrailToDatabaseVirtualAccount(
+        response,
+        new Types.ObjectId(workspaceId),
+        databaseUser._id
+      );
+      const createdAccount = await IntegrationAccountRepo.createIntegrationAccount(databaseAccountData, session);
+
+      await session.commitTransaction();
+
+      return {
+        user: DatabaseMappers.mapDatabaseUserToUnified(databaseUser),
+        virtualAccount: DatabaseMappers.mapDatabaseAccountToUnifiedVirtualAccount(createdAccount)
+      };
+    } catch (error) {
+      await session.abortTransaction();
+      throw error;
+    } finally {
+      session.endSession();
     }
-    const databaseAccountData = BrailMappers.mapBrailToDatabaseVirtualAccount(
-      response,
-      new Types.ObjectId(workspaceId),
-      databaseUser._id
-    );
-    const createdAccount = await IntegrationAccountRepo.createIntegrationAccount(databaseAccountData, session);
-    await session.commitTransaction();
-    session.endSession();
-    return {
-      user: DatabaseMappers.mapDatabaseUserToUnified(databaseUser),
-      virtualAccount: DatabaseMappers.mapDatabaseAccountToUnifiedVirtualAccount(createdAccount)
-    };
   }
 
   async updateVirtualAccount(
@@ -440,9 +707,12 @@ export class BrailsAdapter implements IProviderAdapter {
     let response;
     const session = await mongoose.startSession();
     session.startTransaction();
+    if (!data.amount || Number(data.amount) < 200) {
+      throw new BadRequestError('Minimum amount to fund card is $2.00');
+    }
     try {
       const charge = config.integrations.brails.charges.virtualCard.creation + config.charges.virtualAccountCreationCharge / 100;
-      await FinancialAccountRepo.deductFromFinancialAccount(account._id, charge, session);
+      await FinancialAccountRepo.deductFromFinancialAccount(account._id, charge + Number(data.amount / 100), session);
       response = await this.brails.BrailRequests.createCard(requestData);
       await session.commitTransaction();
     } catch (error) {
@@ -455,8 +725,14 @@ export class BrailsAdapter implements IProviderAdapter {
     if (!response) {
       throw new BadGatewayError('Failed to create card with Brails');
     }
-    const databaseCardData = BrailMappers.mapBrailToDatabaseCard(response, existingUser.workspaceId, existingUser._id);
+    const databaseCardData = BrailMappers.mapBrailToDatabaseCard(
+      response,
+      existingUser.workspaceId,
+      existingUser._id,
+      Number(data.amount)
+    );
     const createdCard = await IntegrationCardRepo.createIntegrationCard(databaseCardData);
+    console.log('Created Card in Database:', createdCard);
     return DatabaseMappers.mapDatabaseCardToUnified(createdCard);
   }
 
@@ -1121,7 +1397,14 @@ export class BrailsAdapter implements IProviderAdapter {
 
   async addBeneficiary(workspaceId: string, data: UnifiedTypes.CreateBeneficiaryInput): Promise<UnifiedTypes.UnifiedBeneficiary> {
     const response = await this.brails.BrailRequests.addBeneficiary(data as unknown as BrailInterfaces.AddBeneficiaryRequestData);
+    console.log(
+      'Brails add beneficiary response:',
+      response,
+      response.data.destination.sender,
+      response.data.destination.beneficiary
+    );
     const databaseData = BrailMappers.mapBrailBeneficiaryToDatabase(response, new Types.ObjectId(workspaceId));
+    console.log('Mapped database beneficiary data:', databaseData);
     const databaseBeneficiary = await IntegrationPayoutDestinationRepo.createIntegrationPayoutDestination(databaseData);
     return DatabaseMappers.mapDatabaseBeneficiaryToUnified(databaseBeneficiary);
   }
@@ -1183,14 +1466,64 @@ export class BrailsAdapter implements IProviderAdapter {
       throw new ResourceNotFoundError(`Beneficiary ${data.beneficiaryId} not found`);
     }
     console.log('Using beneficiary for payout:', existingDestination);
+
+    // Get financial account for fee deduction
+    const account = await FinancialAccountRepo.getFinancialAccountByWorkspaceIdAndCurrency(
+      new Types.ObjectId(workspaceId),
+      CurrencyEnum.USD
+    );
+
+    if (!account) {
+      throw new BadRequestError(`Financial account not found for workspace ${workspaceId} and currency USD`);
+    }
+
     data.beneficiaryId = existingDestination.providerDestinationId;
     const brailsData = BrailMappers.mapToBrailPayout(data);
-    const response = await this.brails.BrailRequests.initiatePayout(brailsData);
-    const unifiedResponse = BrailMappers.mapBrailInitiatePayoutToUnified(response);
+
+    let response;
+    const session = await mongoose.startSession();
+    try {
+      const currency = existingDestination.currency;
+      const amount = data.amount;
+
+      let destinationType: 'INDIVIDUAL' | 'BUSINESS' | undefined;
+      let sourceType: 'CUSTOMER' | 'BUSINESS' | undefined;
+
+      const beneficiaryType = existingDestination.raw?.destination?.type;
+      if (beneficiaryType) {
+      }
+
+      // For now, default to CUSTOMER to INDIVIDUAL (c2c) unless specified
+      if (!existingDestination.providerData) {
+        existingDestination.providerData = {};
+      }
+      console.log('Existing destination provider data:', existingDestination.providerData);
+      destinationType = existingDestination.providerData.destinationType || 'INDIVIDUAL'; // Most payouts are to individuals
+      sourceType = existingDestination.providerData.senderType || 'BUSINESS';
+      const channel = existingDestination.providerData.channel || undefined;
+
+      // Most payouts are from customers
+      const { fee, usdAmount } = await this.calculatePayoutFee(amount, currency, destinationType, sourceType, channel);
+
+      if (account.balance < fee + usdAmount) {
+        throw new BadRequestError('Insufficient funds in financial account to create payout including charges');
+      }
+
+      await session.withTransaction(async () => {
+        await FinancialAccountRepo.deductFromFinancialAccount(account._id, fee + usdAmount, session);
+        response = await this.brails.BrailRequests.initiatePayout(brailsData);
+      });
+    } catch (error) {
+      throw new BadGatewayError(`Failed to create payout: ${(error as Error).message}`);
+    } finally {
+      await session.endSession();
+    }
+
+    const unifiedResponse = BrailMappers.mapBrailInitiatePayoutToUnified(response!);
 
     // Save to database
     const databaseData = BrailMappers.mapBrailPayoutToDatabaseTransaction(
-      response,
+      response!,
       new Types.ObjectId(workspaceId)
       // new Types.ObjectId(integrationUserId)
     );

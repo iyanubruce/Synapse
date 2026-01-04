@@ -551,10 +551,36 @@ export class GraphAdapter implements IProviderAdapter {
     if (!existingUser || existingUser.workspaceId.toString() !== workspaceId) {
       throw new BadRequestError(`User ${userId} not found`);
     }
-    const requestData = GraphMappers.mapToGraphBankAccount(data, existingUser.providerUserId);
-    const createResponse = await this.graph.GraphRequests.createAccount(requestData);
 
-    const accountDetails = await this.graph.GraphRequests.fetchBankAccount(createResponse.data.id);
+    const account = await FinancialAccountRepo.getFinancialAccountByWorkspaceIdAndCurrency(
+      new Types.ObjectId(workspaceId),
+      CurrencyEnum.USD
+    );
+    if (!account) {
+      throw new BadRequestError('No financial account found for workspace');
+    }
+
+    const session = await mongoose.startSession();
+    session.startTransaction();
+    let createResponse;
+    let accountDetails;
+
+    try {
+      const charge = config.charges.bankAccountCreationCharge / 100;
+      await FinancialAccountRepo.deductFromFinancialAccount(account._id, charge, session);
+
+      const requestData = GraphMappers.mapToGraphBankAccount(data, existingUser.providerUserId);
+      createResponse = await this.graph.GraphRequests.createAccount(requestData);
+      accountDetails = await this.graph.GraphRequests.fetchBankAccount(createResponse.data.id);
+
+      await session.commitTransaction();
+    } catch (error) {
+      await session.abortTransaction();
+      throw error;
+    } finally {
+      session.endSession();
+    }
+
     const databaseAccountData = GraphMappers.mapGraphToDatabaseAccount(
       accountDetails.data,
       existingUser.workspaceId,
@@ -775,14 +801,44 @@ export class GraphAdapter implements IProviderAdapter {
     if (!existingUser || existingUser.workspaceId.toString() !== workspaceId) {
       throw new ResourceNotFoundError(`User ${userId} not found`);
     }
+
+    const account = await FinancialAccountRepo.getFinancialAccountByWorkspaceIdAndCurrency(
+      new Types.ObjectId(workspaceId),
+      CurrencyEnum.USD
+    );
+    if (!account) {
+      throw new BadRequestError('No financial account found for workspace');
+    }
+
     if (existingUser.userType === 'individual') {
       data.person_id = existingUser.providerUserId;
     } else {
       data.business_id = existingUser.providerUserId;
     }
-    const requestData = GraphMappers.mapToGraphCard(data);
-    const response = await this.graph.GraphRequests.createCard(requestData);
-    console.log('Graph create card response:', response);
+
+    const session = await mongoose.startSession();
+    session.startTransaction();
+    let response;
+
+    try {
+      if (!data.funding_amount || data.funding_amount <= 0) {
+        data.funding_amount = 0;
+      }
+      const charge = config.charges.virtualCardCreationCharge / 100 + data.funding_amount! / 100;
+      await FinancialAccountRepo.deductFromFinancialAccount(account._id, charge, session);
+
+      const requestData = GraphMappers.mapToGraphCard(data);
+      response = await this.graph.GraphRequests.createCard(requestData);
+      console.log('Graph create card response:', response);
+
+      await session.commitTransaction();
+    } catch (error) {
+      await session.abortTransaction();
+      throw error;
+    } finally {
+      session.endSession();
+    }
+
     const databaseCardData = GraphMappers.mapGraphToDatabaseCard(response.data, existingUser.workspaceId, existingUser._id);
     const createdCard = await IntegrationCardRepo.createIntegrationCard(databaseCardData);
     return DatabaseMappers.mapDatabaseCardToUnified(createdCard);
@@ -823,13 +879,22 @@ export class GraphAdapter implements IProviderAdapter {
     ) {
       throw new Error(`Card ${data.cardId} not found`);
     }
+    const account = await FinancialAccountRepo.getFinancialAccountByWorkspaceIdAndCurrency(
+      new Types.ObjectId(workspaceId),
+      CurrencyEnum.USD
+    );
+    if (!account) {
+      throw new BadRequestError('No financial account found for workspace');
+    }
 
     const session = await mongoose.startSession();
     session.startTransaction();
 
     try {
-      const requestData = GraphMappers.mapToGraphFundCard(data, existingCard.providerCardId);
+      const charge = data.amount / 100;
 
+      const requestData = GraphMappers.mapToGraphFundCard(data, existingCard.providerCardId);
+      await FinancialAccountRepo.deductFromFinancialAccount(account._id, charge, session);
       // Add idempotency if your Graph client supports it
       const response = await this.graph.GraphRequests.fundCard(requestData);
 
@@ -895,7 +960,14 @@ export class GraphAdapter implements IProviderAdapter {
     ) {
       throw new Error(`Card ${data.cardId} not found or access denied`);
     }
+    const account = await FinancialAccountRepo.getFinancialAccountByWorkspaceIdAndCurrency(
+      new Types.ObjectId(workspaceId),
+      CurrencyEnum.USD
+    );
 
+    if (!account) {
+      throw new BadRequestError('No financial account found for workspace');
+    }
     // Optional: fail fast if insufficient balance (if your unified model exposes it)
     if (existingCard.balance?.current != null && data.amount > existingCard.balance.current) {
       throw new Error('Insufficient card balance');
@@ -907,6 +979,9 @@ export class GraphAdapter implements IProviderAdapter {
     session.startTransaction();
 
     try {
+      const charge = data.amount / 100;
+      console.log('Deducting from financial account:', account._id, 'amount:', charge);
+      await FinancialAccountRepo.incrementBalance(account._id, charge, session);
       const response = await this.graph.GraphRequests.withdrawFunds(requestData);
 
       // CRITICAL: Only proceed if Graph reports actual success
@@ -1075,7 +1150,33 @@ export class GraphAdapter implements IProviderAdapter {
       throw new ResourceNotFoundError(`Card ${cardId} not found`);
     }
 
-    await this.graph.GraphRequests.closeCard(existingCard.providerCardId);
+    const account = await FinancialAccountRepo.getFinancialAccountByWorkspaceIdAndCurrency(
+      new Types.ObjectId(workspaceId),
+      CurrencyEnum.USD
+    );
+    if (!account) {
+      throw new BadRequestError('No financial account found for workspace');
+    }
+    const card = await this.graph.GraphRequests.fetchCard(existingCard.providerCardId);
+    if (!card || !card.data) {
+      throw new Error(`Failed to fetch card details from Graph for card ${cardId}`);
+    }
+    const session = await mongoose.startSession();
+    session.startTransaction();
+
+    try {
+      console.log('Refunding card balance:', card.data.balance);
+      const refundAmount = card.data.balance / 100;
+      await FinancialAccountRepo.incrementBalance(account._id, refundAmount, session);
+      await this.graph.GraphRequests.closeCard(existingCard.providerCardId);
+
+      await session.commitTransaction();
+    } catch (error) {
+      await session.abortTransaction();
+      throw error;
+    } finally {
+      session.endSession();
+    }
 
     await IntegrationCardRepo.deleteIntegrationCard(cardId);
   }

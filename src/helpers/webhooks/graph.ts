@@ -6,6 +6,8 @@ import logger from '../../utils/logger';
 import { IntegrationCardStatus } from '../../constants/integrations';
 import mongoose from 'mongoose';
 import * as IntegrationTransactionRepo from '../../database/repositories/integrations/transaction';
+import * as FinancialAccountRepo from '../../database/repositories/financial-account';
+import config from '../../config/env';
 
 export const handleGraphWebhookEvent = async (eventData: any): Promise<any> => {
   const { event_type, data } = eventData;
@@ -53,7 +55,16 @@ export const handleGraphWebhookEvent = async (eventData: any): Promise<any> => {
         console.warn(`Graph webhook: No local card found for provider ID ${data.id}. Event: ${event_type}. Skipping sync.`);
         return;
       }
+      if (event_type === 'card.issuance.failed') {
+        const account = await FinancialAccountRepo.getFinancialAccountByWorkspaceId(localCard.workspaceId);
+        if (!account) {
+          throw new Error(`Financial account for workspace ID ${localCard.workspaceId} not found.`);
+        }
 
+        const refundAmount = data.balance ? data.balance : 0;
+
+        await FinancialAccountRepo.incrementBalance(account.id, refundAmount);
+      }
       const databaseData = GraphMappers.mapGraphToDatabaseCard(data, localCard.workspaceId, localCard.integrationUserId);
 
       const updatedCard = await IntegrationCardRepo.updateIntegrationCard(localCard._id, {
@@ -118,6 +129,16 @@ export const handleGraphWebhookEvent = async (eventData: any): Promise<any> => {
           `Graph webhook: No local account found for provider ID ${data.account_id}. Event: ${event_type}. Skipping sync.`
         );
         return;
+      }
+      if (event_type === 'payout.failed') {
+        const account = await FinancialAccountRepo.getFinancialAccountByWorkspaceId(localAccount.workspaceId);
+        if (!account) {
+          throw new Error(`Financial account for workspace ID ${localAccount.workspaceId} not found.`);
+        }
+
+        const refundAmount = data.amount ? Math.floor(data.amount / 100) : 0;
+
+        await FinancialAccountRepo.incrementBalance(account.id, refundAmount);
       }
       const localTransaction = await IntegrationTransactionRepo.getIntegrationTransactionByProviderId(data.id);
       if (!localTransaction) {

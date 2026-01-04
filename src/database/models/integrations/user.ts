@@ -139,7 +139,6 @@ const integrationUserSchema = new Schema<IntegrationUserAttributes>(
 
 // Compound indexes for efficient queries
 integrationUserSchema.index({ workspaceId: 1, provider: 1, providerUserId: 1 }, { unique: true });
-integrationUserSchema.index({ workspaceId: 1, email: 1 });
 
 // Instance methods
 integrationUserSchema.methods.toJSON = function () {

@@ -2,7 +2,9 @@ import logger from '../../utils/logger';
 import * as HifiBridgeInterfaces from '../../interfaces/hifi-bridge';
 import * as IntegrationUserRepo from '../../database/repositories/integrations/user';
 import { BadRequestError } from '../../errors';
-
+import * as FinancialAccountRepo from '../../database/repositories/financial-account';
+import { IntegrationUserType } from '../../constants/integrations';
+import config from '../../config/env';
 interface HifiBridgeWebhookEvent {
   eventId: string;
   eventCategory: string;
@@ -189,6 +191,17 @@ async function handleKycDataCreate(data: any) {
   if (!user) {
     throw new BadRequestError(`User with provider ID ${data.userId} not found.`);
   }
+  const account = await FinancialAccountRepo.getFinancialAccountByWorkspaceId(user.workspaceId);
+  if (!account) {
+    throw new BadRequestError(`Financial account for workspace ID ${user.workspaceId} not found.`);
+  }
+  const charge =
+    user.userType === IntegrationUserType.Individual
+      ? config.integrations.hifiBridge.charges.kycVerificationCharge / 100
+      : config.integrations.hifiBridge.charges.kybBusinessVerificationCharge / 100;
+
+  await FinancialAccountRepo.deductFromFinancialAccount(account.id, charge);
+
   const { eventId, eventType, eventCategory, createdAt, timestamp, version, eventAction, ...rest } = data;
   return {
     workspace: user.workspaceId,
@@ -220,26 +233,6 @@ interface KycLinkCreateData {
   version?: string;
   eventAction?: string;
 }
-
-// async function handleKycLinkCreate(data: KycLinkCreateData) {
-//   logger.info(`Handling KYC_LINK.CREATE event for user ID: ${data.userId}`);
-//   const user = await IntegrationUserRepo.getIntegrationUserByProviderId(data.userId);
-
-//   if (!user) {
-//     throw new BadRequestError(`User with provider ID ${data.userId} not found.`);
-//   }
-//   const { eventId, eventType, eventCategory, createdAt, timestamp, version, eventAction, ...rest } = data;
-//   return {
-//     workspace: user.workspaceId,
-//     eventId: data.eventId,
-//     eventType: data.eventType,
-//     eventCategory: data.eventCategory,
-//     data: rest,
-//     createdAt: data.createdAt,
-//     timestamp: data.timestamp,
-//     version: data.version
-//   };
-// }
 
 async function handleKycLinkUpdate(data: KycLinkCreateData) {
   logger.info(`Handling KYC_LINK.UPDATE event for user ID: ${data.userId}`);

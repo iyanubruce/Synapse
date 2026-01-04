@@ -88,7 +88,11 @@ export async function updateBalance(
   amount: number, // Rename to reflect increment
   session?: ClientSession
 ): Promise<FinancialAccountAttributes | null> {
-  const query = FinancialAccount.findOneAndUpdate({ workspaceId, currency: 'USD' }, { $inc: { balance: amount } }, { new: true });
+  const query = FinancialAccount.findOneAndUpdate(
+    { workspaceId, currency: 'USD' },
+    { $inc: { balance: +amount } },
+    { new: true }
+  );
 
   if (session) {
     query.session(session);
@@ -107,6 +111,20 @@ export async function deductFromFinancialAccount(
     { $inc: { balance: -amount } },
     { new: true }
   );
+
+  if (session) {
+    query.session(session);
+  }
+
+  return await query.exec();
+}
+
+export async function incrementBalance(
+  accountId: string | Types.ObjectId,
+  amount: number,
+  session?: ClientSession
+): Promise<FinancialAccountAttributes | null> {
+  const query = FinancialAccount.findOneAndUpdate({ _id: accountId }, { $inc: { balance: +amount } }, { new: true });
 
   if (session) {
     query.session(session);

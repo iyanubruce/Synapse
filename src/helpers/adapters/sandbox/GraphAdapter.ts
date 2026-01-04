@@ -1486,18 +1486,6 @@ export class GraphAdapter implements IProviderAdapter {
       throw new ResourceNotFoundError(`Payout destination ${data.destinationId} not found in workspace ${workspaceId}`);
     }
 
-    const account = await FinancialAccountRepo.getFinancialAccountByWorkspaceIdAndCurrency(
-      new Types.ObjectId(workspaceId),
-      CurrencyEnum.USD
-    );
-    if (!account) {
-      throw new BadRequestError(`Financial account not found for workspace ${workspaceId} and currency USD`);
-    }
-    console.log('Destination Currency', existingDestination.currency);
-    if (account.balance < (data.amount + charge) / 100) {
-      throw new BadRequestError('Insufficient funds in financial account to create payout including charges');
-    }
-
     data.destinationId = existingDestination.providerDestinationId;
     const graphData = GraphMappers.mapToGraphPayout(data);
     const session = await mongoose.startSession();
@@ -1505,13 +1493,6 @@ export class GraphAdapter implements IProviderAdapter {
 
     try {
       await session.withTransaction(async () => {
-        console.log('Starting transaction for payout creation');
-
-        const amountInDollars = (data.amount + charge) / 100;
-        const newBalance = Math.round((account.balance - amountInDollars) * 100) / 100;
-
-        await FinancialAccountRepo.updateBalance(workspaceId, newBalance, session);
-
         response = await this.graph.GraphRequests.createPayout(graphData);
       });
     } catch (error) {

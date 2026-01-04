@@ -423,8 +423,9 @@ export function mapToBrailCard(data: UnifiedTypes.CreateCardInput): BrailInterfa
 export function mapBrailToDatabaseCard(
   card: BrailInterfaces.CreateCardResponseData,
   workspaceId: Types.ObjectId,
-  integrationUserId: Types.ObjectId
-) {
+  integrationUserId: Types.ObjectId,
+  initialAmount?: number
+): Partial<IntegrationCardAttributes> {
   const data = card.data;
   return {
     workspaceId,
@@ -439,7 +440,8 @@ export function mapBrailToDatabaseCard(
       cardBrand: data.cardBrand,
       refrence: data.reference,
       createdAt: data.createdAt,
-      updatedAt: data.updatedAt
+      updatedAt: data.updatedAt,
+      initialAmount
     },
 
     // Raw data
@@ -1013,7 +1015,9 @@ export function mapBrailBeneficiaryToDatabase(
     isDeleted: false,
     providerData: {
       ...(beneficiary.destination?.network ? { network: beneficiary.destination?.network } : {}),
-      destinationType: beneficiary.destination?.type
+      destinationType: beneficiary.destination?.beneficiary?.type ? beneficiary.destination?.beneficiary.type : 'INDIVIDUAL',
+      senderType: beneficiary.destination?.sender?.type ? beneficiary.destination?.sender.type : 'INDIVIDUAL',
+      channel: beneficiary.destination.type
     },
     bankCode: beneficiary.destination?.bankCode,
     bankName: beneficiary.destination?.bankName,

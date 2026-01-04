@@ -913,7 +913,7 @@ export class HifiBridgeAdapter implements IProviderAdapter {
     session.startTransaction();
     let createResponse;
     try {
-      const charge = config.integrations.hifiBridge.charges.virtualAccountsCreationFee / 100;
+      const charge = config.charges.virtualAccountCreationCharge / 100;
       // Deduct creation fee from financial account
       const deduction = await FinancialAccountRepo.deductFromFinancialAccount(account._id, charge, session);
       createResponse = await this.hifiBridge.HifiBridgeRequests.createVirtualAccount(
