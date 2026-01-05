@@ -13,7 +13,6 @@ import { IntegrationTransactionAttributes } from '../../database/models/integrat
 import { IntegrationPayoutDestinationAttributes } from '../../database/models/integrations/payout-destination';
 import * as UnifiedTypes from '../../interfaces/unified';
 import { Types } from 'mongoose';
-import * as HifibridgeInterfaces from '../../interfaces/hifi-bridge';
 
 /**
  * Maps database IntegrationUser to UnifiedUser format

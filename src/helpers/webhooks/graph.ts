@@ -38,7 +38,11 @@ export const handleGraphWebhookEvent = async (eventData: any): Promise<any> => {
 
       logger.info(`Graph account synced [${event_type}]: ${updatedAccount.providerAccountId}`);
 
-      return { workspace: updatedAccount.workspaceId, account: DatabaseMappers.mapDatabaseAccountToUnified(updatedAccount) };
+      return {
+        event_type,
+        workspace: updatedAccount.workspaceId,
+        account: DatabaseMappers.mapDatabaseAccountToUnified(updatedAccount)
+      };
     } catch (error) {
       logger.error(`Error handling Graph webhook [${event_type}] for account ${data.id}:`, error);
     }
@@ -78,7 +82,7 @@ export const handleGraphWebhookEvent = async (eventData: any): Promise<any> => {
 
       logger.info(`Graph card synced [${event_type}]: ${updatedCard.providerCardId}`);
 
-      return { workspace: updatedCard.workspaceId, card: DatabaseMappers.mapDatabaseCardToUnified(updatedCard) };
+      return { event_type, workspace: updatedCard.workspaceId, card: DatabaseMappers.mapDatabaseCardToUnified(updatedCard) };
     } catch (error) {
       logger.error(`Error handling Graph webhook [${event_type}] for card ${data.id}:`, error);
     }
@@ -109,6 +113,7 @@ export const handleGraphWebhookEvent = async (eventData: any): Promise<any> => {
       logger.info(`Graph deposit transaction created [${event_type}]: ${createdTransaction._id}`);
 
       return {
+        event_type,
         workspace: updatedAccount.workspaceId,
         transaction: DatabaseMappers.mapDatabaseTransactionToUnified(createdTransaction),
         account: DatabaseMappers.mapDatabaseAccountToUnified(updatedAccount)
@@ -166,6 +171,7 @@ export const handleGraphWebhookEvent = async (eventData: any): Promise<any> => {
       logger.info(`Graph payout transaction updated [${event_type}]: ${updatedTransaction._id}`);
 
       return {
+        event_type,
         workspace: updatedAccount.workspaceId,
         transaction: DatabaseMappers.mapDatabaseTransactionToUnified(updatedTransaction),
         account: DatabaseMappers.mapDatabaseAccountToUnified(updatedAccount)
@@ -200,6 +206,8 @@ export const handleGraphWebhookEvent = async (eventData: any): Promise<any> => {
       logger.info(`Graph card transaction created [${event_type}]: ${createdTransaction._id}`);
 
       return {
+        event_type,
+        workspace: updatedCard.workspaceId,
         transaction: DatabaseMappers.mapDatabaseTransactionToUnified(createdTransaction),
         card: DatabaseMappers.mapDatabaseCardToUnified(updatedCard)
       };

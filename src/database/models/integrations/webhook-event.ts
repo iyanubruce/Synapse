@@ -7,7 +7,7 @@ import {
 
 export interface IntegrationWebhookEventAttributes extends Document {
   _id: Types.ObjectId;
-  workspaceId: Types.ObjectId;
+  workspaceId?: Types.ObjectId;
   provider: IntegrationProvider;
 
   // Event identification
@@ -21,8 +21,7 @@ export interface IntegrationWebhookEventAttributes extends Document {
   headers?: {
     [key: string]: string;
   };
-
-  // Event payload
+  providerPayload: any;
   payload: any; // The complete webhook payload
 
   // Processing status
@@ -59,7 +58,6 @@ const integrationWebhookEventSchema = new Schema<IntegrationWebhookEventAttribut
     workspaceId: {
       type: Schema.Types.ObjectId,
       ref: 'Workspace',
-      required: true,
       index: true
     },
     provider: {
@@ -88,9 +86,12 @@ const integrationWebhookEventSchema = new Schema<IntegrationWebhookEventAttribut
       type: Schema.Types.Mixed,
       default: {}
     },
-    payload: {
+    providerPayload: {
       type: Schema.Types.Mixed,
       required: true
+    },
+    payload: {
+      type: Schema.Types.Mixed
     },
     status: {
       type: String,

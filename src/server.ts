@@ -6,6 +6,7 @@ import { startConsumers } from './consumers';
 const PORT = env.application.port;
 const server = http.createServer(app);
 const HOST = '0.0.0.0';
+
 const startServer = async () => {
   try {
     await connectDB();

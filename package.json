@@ -4,6 +4,7 @@
   "description": "",
   "main": "index.js",
   "scripts": {
+    "test": "jest",
     "start": "node build/src/database/seeds/run-seeds.js && node build/src/server.js",
     "cron": "node dist/src/cron/index.js",
     "dev": "ts-node-dev --respawn ./src/server.ts",
