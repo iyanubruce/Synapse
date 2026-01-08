@@ -48,6 +48,13 @@ app.get('/health', (_req: Request, res: Response) => {
   res.status(200).json({ status: 'ok' });
 });
 
+app.get('/outbound-ip', async (req, res) => {
+  const response = await fetch('https://api.ipify.org?format=json');
+  const data = await response.json();
+  console.log('Outbound IP:', data.ip);
+  res.json(data);
+});
+
 // API routes
 app.use('/api/v1', v1Router);
 app.use('/admin-routes', adminRouter);

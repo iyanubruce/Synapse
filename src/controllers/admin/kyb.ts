@@ -7,6 +7,7 @@ import logger from '../../utils/logger';
 import { BadRequestError } from '../../errors';
 import { findUserByWorkspaceId } from '../../database/repositories/user';
 import { Types } from 'mongoose';
+import { getSignedUrl } from '../file';
 
 export const verifyBusiness = async (data: { workspaceId: string }, admin: UserAttributes) => {
   const existingProfile = await findExistingComplianceProfile(new ObjectId(data.workspaceId));
@@ -35,5 +36,16 @@ export const getKybComplianceDetails = async (workspaceId: string) => {
   if (!existingProfile) {
     throw new BadRequestError('Compliance profile not found for the specified workspace');
   }
+
+  // Regenerate signed URL for incorporation document if it exists
+  if (existingProfile.incorporationDocument?.fileName) {
+    try {
+      const newSignedUrl = await getSignedUrl(existingProfile.incorporationDocument.fileName);
+      existingProfile.incorporationDocument.fileUrl = newSignedUrl;
+    } catch (error) {
+      logger.warn(`Failed to regenerate signed URL for workspace ${workspaceId}:`, error);
+    }
+  }
+
   return existingProfile;
 };
