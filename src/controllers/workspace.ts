@@ -18,7 +18,10 @@ export const overview = async (workspaceId: Types.ObjectId) => {
   return { linkedProviders, apiCalls24h, uptime: Math.round(uptime), walletBalance: wallet ? wallet.balance : 0 };
 };
 
-export const handleWebhookSubmission = async (workspaceId: Types.ObjectId, payload: { webhookUrl: string }) => {
+export const handleWebhookSubmission = async (
+  workspaceId: Types.ObjectId,
+  payload: { environment: 'sandbox' | 'production'; webhookUrl: string }
+) => {
   const { webhookUrl } = payload;
 
   // Validate webhook URL
@@ -43,9 +46,17 @@ export const handleWebhookSubmission = async (workspaceId: Types.ObjectId, paylo
   if (url.hostname === 'localhost' || url.hostname === '127.0.0.1' || url.hostname === '::1') {
     throw new Error('Webhook URL cannot be localhost');
   }
-
-  const result = await updateWorkspace(workspaceId.toString(), { webhookUrl: webhookUrl.trim() });
-  if (!result || result.webhookUrl !== webhookUrl.trim()) {
+  let result;
+  if (payload.environment === 'sandbox') {
+    result = await updateWorkspace(workspaceId.toString(), { sandboxWebhookUrl: webhookUrl.trim() });
+  } else {
+    result = await updateWorkspace(workspaceId.toString(), { webhookUrl: webhookUrl.trim() });
+  }
+  console.log('result', result);
+  if (
+    !result ||
+    (payload.environment === 'sandbox' ? result.sandboxWebhookUrl !== webhookUrl.trim() : result.webhookUrl !== webhookUrl.trim())
+  ) {
     throw new BadGatewayError('Failed to update webhook URL');
   }
   return;

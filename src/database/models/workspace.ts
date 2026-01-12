@@ -18,7 +18,8 @@ const workspaceSchema = new Schema<WorkspaceAttributes>(
     name: { type: String, required: true },
     companyRegNo: { type: String, required: true },
     region: { type: String, required: true },
-    webhookUrl: { type: String, required: false }
+    webhookUrl: { type: String, required: false },
+    sandboxWebhookUrl: { type: String, required: false }
   },
   {
     timestamps: true,

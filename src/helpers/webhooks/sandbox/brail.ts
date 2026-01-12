@@ -152,7 +152,28 @@ async function handleTransactionDepositSuccess(data: TransactionDepositData): Pr
     logger.info(`Brail transaction synced [transaction.deposit.success]: ${createdTransaction.reference}`);
     await session.commitTransaction();
 
-    return DatabaseMappers.mapDatabaseTransactionToUnified(createdTransaction);
+    return {
+      workspace: localAccount.workspaceId,
+      data: {
+        event: 'transaction.deposit.success',
+        data: {
+          id: createdTransaction._id,
+          amount: createdTransaction.amount,
+          reference: createdTransaction.reference,
+          status: createdTransaction.status,
+          currency: createdTransaction.currency,
+          fees: createdTransaction.fee,
+          action: createdTransaction.description,
+          companyId: createdTransaction.integrationUserId,
+          bankReference: createdTransaction.externalReference,
+          sourceBankName: createdTransaction.sender?.bankName,
+          bankAccountName: createdTransaction.recipient?.name,
+          bankAccountNumber: createdTransaction.recipient?.accountNumber,
+          sourceBankAccountName: createdTransaction.sender?.name,
+          sourceBankAccountNumber: createdTransaction.sender?.accountNumber
+        }
+      }
+    };
   } catch (error) {
     if (session) {
       await session.abortTransaction();
@@ -1574,7 +1595,6 @@ async function handleBeneficiaryStatusChanged(data: BeneficiaryStatusChangedData
 
   return {
     workspace: updatedPayoutDestination?.workspaceId,
-    providerData: data,
     data: {
       event: 'beneficiary.status.changed',
       data: {
@@ -1613,7 +1633,6 @@ async function handleBeneficiaryStatusPending(data: BeneficiaryStatusPendingData
 
   return {
     workspace: updatedPayoutDestination?.workspaceId,
-    providerData: data,
     data: {
       event: 'beneficiary.status.pending',
       data: {
@@ -1660,7 +1679,6 @@ async function handleBeneficiaryStatusSuccess(data: BeneficiaryStatusSuccessData
 
   return {
     workspace: updatedPayoutDestination?.workspaceId,
-    providerData: data,
     data: {
       event: 'beneficiary.status.success',
       data: {
@@ -1688,13 +1706,13 @@ async function handlePayoutTransferSuccess(data: any): Promise<any> {
 
   return {
     workspace: updatedPayout?.workspaceId,
-    providerData: data,
     data: {
       event: 'payout.transfer.success',
       data: {
         fees: data.fees,
         type: data.type,
-        status: data.amount,
+        amount: data.amount,
+        status: data.status,
         channel: data.channel,
         reference: data.reference,
         id: updatedPayout?._id,
@@ -1719,13 +1737,13 @@ async function handlePayoutTransferFailed(data: any): Promise<any> {
 
   return {
     workspace: updatedPayout?.workspaceId,
-    providerData: data,
     data: {
       event: 'payout.transfer.failed',
       data: {
         fees: data.fees,
         type: data.type,
-        status: data.amount,
+        amount: data.amount,
+        status: data.status,
         channel: data.channel,
         reference: data.reference,
         id: updatedPayout?._id,
