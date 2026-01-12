@@ -210,7 +210,6 @@ async function handleVirtualCardCreatedFailed(data: VirtualCardCreatedFailedData
     logger.info(`Brail card updated [virtualcard.created.failed]: ${updatedCard._id}`);
     return {
       workspace: updatedCard.workspaceId,
-      providerData: data,
       data: {
         event: 'virtualcard.created.failed',
         data: {
@@ -264,7 +263,6 @@ async function handleVirtualCardCreatedSuccess(data: VirtualCardCreatedSuccessDa
     logger.info(`Brail card updated [virtualcard.created.success]: ${updatedCard._id}`);
     return {
       workspace: updatedCard.workspaceId,
-      providerData: data,
       data: {
         event: 'virtualcard.created.success',
         data: {
@@ -363,7 +361,6 @@ async function handleVirtualCardTopupSuccess(data: VirtualCardTopupSuccessData):
 
     return {
       workspace: updatedCard.workspaceId,
-      providerData: data,
       data: {
         event: 'virtualcard.topup.success',
         data: {
@@ -474,7 +471,6 @@ async function handleVirtualCardTopupFailed(data: VirtualCardTopupFailedData): P
 
     return {
       workspace: updatedCard.workspaceId,
-      providerData: data,
       data: {
         event: 'virtualcard.topup.failed',
         data: {
@@ -586,7 +582,6 @@ async function handleVirtualCardWithdrawalSuccess(data: VirtualCardWithdrawalSuc
 
     return {
       workspace: updatedCard.workspaceId,
-      providerData: data,
       data: {
         event: 'virtualcard.withdrawal.success',
         data: {
@@ -699,7 +694,6 @@ async function handleVirtualCardWithdrawalFailed(data: VirtualCardWithdrawalFail
 
     return {
       workspace: updatedCard.workspaceId,
-      providerData: data,
       data: {
         event: 'virtualcard.withdrawal.failed',
         data: {
@@ -812,7 +806,6 @@ async function handleVirtualCardTransactionDebit(data: VirtualCardTransactionDeb
 
     return {
       workspace: updatedCard.workspaceId,
-      providerData: data,
       data: {
         event: 'virtualcard.transaction.debit',
         data: {
@@ -927,7 +920,6 @@ async function handleVirtualCardTransactionReversed(data: VirtualCardTransaction
 
     return {
       workspace: updatedCard.workspaceId,
-      providerData: data,
       data: {
         event: 'virtualcard.transaction.reversed',
         data: {
@@ -1042,7 +1034,6 @@ async function handleVirtualCardTransactionDeclined(data: VirtualCardTransaction
 
     return {
       workspace: updatedCard.workspaceId,
-      providerData: data,
       data: {
         event: 'virtualcard.transaction.declined',
         data: {
@@ -1112,7 +1103,6 @@ async function handleVirtualCardTransactionDeclinedFrozen(data: VirtualCardTrans
 
     return {
       workspace: updatedCard.workspaceId,
-      providerData: data,
       data: {
         event: 'virtualcard.transaction.declined.frozen',
         data: {
@@ -1169,7 +1159,6 @@ async function handleVirtualCardTransactionDeclinedTerminated(data: VirtualCardT
 
     return {
       workspace: updatedCard.workspaceId,
-      providerData: data,
       data: {
         event: 'virtualcard.transaction.declined.terminated',
         data: {
@@ -1272,7 +1261,6 @@ async function handleVirtualCardTransactionAuthorizationFailed(
 
     return {
       workspace: updatedCard.workspaceId,
-      providerData: data,
       data: {
         event: 'virtualcard.transaction.authorization.failed',
         data: {
@@ -1338,7 +1326,6 @@ async function handleVirtualCardTransactionCrossborder(data: VirtualCardTransact
 
     return {
       workspace: updatedCard.workspaceId,
-      providerData: data,
       data: {
         event: 'virtualcard.transaction.crossborder',
         data: {
@@ -1390,7 +1377,6 @@ async function handleVirtualCardUserKycSuccess(data: VirtualCardUserKycSuccessDa
 
     return {
       workspace: integrationUser.workspaceId,
-      providerData: data,
       data: {
         event: 'virtualcard.user.kyc.success',
         data: {
@@ -1440,7 +1426,6 @@ async function handleVirtualCardUserKycFailed(data: VirtualCardUserKycFailedData
 
     return {
       workspace: integrationUser.workspaceId,
-      providerData: data,
       data: {
         event: 'virtualcard.user.kyc.failed',
         data: {
@@ -1537,7 +1522,6 @@ async function handleVirtualCardTransactionTerminatedRefund(data: VirtualCardTra
     }
     return {
       workspace: localCard.workspaceId,
-      providerData: data,
       data: {
         event: 'virtualcard.transaction.terminated.refund',
         data: {
