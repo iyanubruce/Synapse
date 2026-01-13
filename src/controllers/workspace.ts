@@ -5,6 +5,8 @@ import { calculateUptime } from '../helpers/workspace';
 import { updateWorkspace } from '../database/repositories/workspace';
 import { BadGatewayError } from '../errors';
 import Wallet from '../database/models/financial-account';
+import { getWorkspaceById } from '../database/repositories/workspace';
+
 export const overview = async (workspaceId: Types.ObjectId) => {
   const twentyFourHoursAgo = new Date(Date.now() - 24 * 60 * 60 * 1000);
 
@@ -60,4 +62,16 @@ export const handleWebhookSubmission = async (
     throw new BadGatewayError('Failed to update webhook URL');
   }
   return;
+};
+
+export const getWebhookUrls = async (workspaceId: Types.ObjectId) => {
+  const workspace = await getWorkspaceById(workspaceId.toString());
+  if (!workspace) {
+    throw new Error('Workspace not found');
+  }
+
+  return {
+    sandboxWebhookUrl: workspace.sandboxWebhookUrl || null,
+    productionWebhookUrl: workspace.webhookUrl || null
+  };
 };

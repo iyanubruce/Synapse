@@ -19,3 +19,12 @@ export const handleWebhookSubmission: RequestHandler = async (req, res, next) =>
     next(error);
   }
 };
+
+export const getWebhookUrls: RequestHandler = async (req, res, next) => {
+  try {
+    const webhookUrls = await workspaceController.getWebhookUrls(res.locals.user.workspaceId);
+    res.send(utilities.itemResponse(webhookUrls, 200, 'Webhook URLs fetched successfully'));
+  } catch (error) {
+    next(error);
+  }
+};

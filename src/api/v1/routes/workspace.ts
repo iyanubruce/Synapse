@@ -9,6 +9,8 @@ workspace.use(authenticate());
 
 workspace.get('/overview', WorkspaceRequestHandler.overview);
 
+workspace.get('/webhook-urls', WorkspaceRequestHandler.getWebhookUrls);
+
 workspace.post('/submit-webhook', validate(submitWebhookUrlSchema), WorkspaceRequestHandler.handleWebhookSubmission);
 
 export default workspace;
