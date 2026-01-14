@@ -99,6 +99,8 @@ export const handleBrailWebhook = async (req: Request, res: Response) => {
 
     if (!decoded.event || !decoded.data) {
       logger.warn('Invalid Brails webhook payload structure:', decoded);
+      res.status(400).send('Bad Request');
+      return;
     }
 
     res.status(200).send('OK');
@@ -172,7 +174,6 @@ export const handleBrailWebhook = async (req: Request, res: Response) => {
   } catch (error) {
     // JWT verification or early validation failed → reject
     logger.error('Failed to verify Brail webhook signature or parse token:', error);
-    return res.status(401).send('Invalid token');
   }
 };
 

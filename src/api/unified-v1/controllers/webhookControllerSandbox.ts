@@ -9,6 +9,7 @@ import { IntegrationWebhookEventStatus, IntegrationWebhookEventCategory } from '
 import crypto from 'crypto';
 import config from '../../../config/env';
 import jwt from 'jsonwebtoken';
+
 export const handleGraphWebhook = async (req: Request, res: Response) => {
   try {
     const eventData = req.body;
@@ -168,14 +169,9 @@ export const handleHifiBridgeWebhook = async (req: Request, res: Response) => {
   try {
     console.log('Verifying Hifi Bridge webhook with token:', token);
     console.log('secret key:', config.integrations.hifiBridge.sandboxWebhookSecret);
-    // Step 2: Verify JWT signature
     const decoded = jwt.verify(token, config.integrations.hifiBridge.sandboxWebhookSecret, { algorithms: ['RS256'] });
 
-    // Step 3: The decoded JWT *is* the event payload
     console.log('Verified Hifi Bridge webhook payload:', JSON.stringify(decoded, null, 2));
-
-    // Acknowledge immediately to Hifi (prevents retries)
-    res.status(200).send('');
 
     const eventData = decoded as any;
 
@@ -183,6 +179,8 @@ export const handleHifiBridgeWebhook = async (req: Request, res: Response) => {
       console.warn('Invalid Hifi Bridge webhook payload:', eventData);
       return res.status(400).send('Bad Request');
     }
+
+    res.status(200).send('');
 
     const { workspace: workspaceId, ...rest } = await handleHifiBridgeWebhookEvent(eventData);
     const workspace = await getWorkspaceById(workspaceId);

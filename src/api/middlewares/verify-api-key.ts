@@ -19,20 +19,15 @@ export const verifyApiKey = () => {
         isActive: true
       });
 
-      console.log('API Key Doc:', apiKeyDoc);
-
       if (!apiKeyDoc) {
         throw new NotAuthenticatedError('Invalid or inactive API key');
       }
 
-      // Update last used timestamp
       apiKeyDoc.lastUsedAt = new Date();
       await apiKeyDoc.save();
       res.locals.environment = apiKeyDoc.type === 'sandbox' ? 'sandbox' : 'production';
-      // Attach workspace ID to request for use in unified API
       res.locals.workspaceId = apiKeyDoc.workspaceId.toString();
       const routes = await WorkspaceFunctionRouting.find({ workspaceId: apiKeyDoc.workspaceId }).lean();
-      console.log('Workspace Routing Routes:', routes);
       const routingMap: Record<string, string> = {};
 
       routes.forEach((route) => {

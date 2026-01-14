@@ -51,7 +51,12 @@ export class HifiBridgeAdapter implements IProviderAdapter {
     this.hifiBridge = new HifiBridgeIntegration();
   }
 
-  private calculatePayoutFee(currency: string, amount: number, paymentMethod?: string): number {
+  private calculatePayoutFee(
+    currency: string,
+    amount: number,
+    paymentMethod?: string,
+    transferType?: string | undefined
+  ): number {
     const currencyUpper = currency.toUpperCase();
     const charges = config.integrations.hifiBridge.charges;
 
@@ -176,6 +181,25 @@ export class HifiBridgeAdapter implements IProviderAdapter {
 
     // Add base payout charge from config
     fee += config.charges.payoutCharge / 100;
+
+    if (transferType) {
+      const tt = transferType.trim().toLowerCase();
+      const starterFees: { [key: string]: number } = {
+        ach: 1.0,
+        fedwire: 20.0,
+        pix: 0.12,
+        spei: 0.55,
+        spi: 1.1,
+        transfers: 0.55,
+        swift: 20.0,
+        sepa: 1.1,
+        'bank transfer': 0.0,
+        'mobile money': 0.0
+      };
+      if (Object.prototype.hasOwnProperty.call(starterFees, tt)) {
+        fee += starterFees[tt];
+      }
+    }
 
     return fee;
   }
@@ -781,10 +805,64 @@ export class HifiBridgeAdapter implements IProviderAdapter {
       createResponse.id
     );
     console.log('account details', accountDetails);
+    const transferType =
+      data.us.transferType ||
+      data.fiat.transferType ||
+      data.recipient.transferType ||
+      data.brazilGlobalNetwork.transferType ||
+      data.nigeriaGlobalNetwork.transferType ||
+      data.mexicoGlobalNetwork.transferType ||
+      data.hongKongGlobalNetwork.transferType ||
+      data.singaporeGlobalNetwork.transferType ||
+      data.italyGlobalNetwork.transferType ||
+      data.spainGlobalNetwork.transferType ||
+      data.germanyGlobalNetwork.transferType ||
+      data.franceGlobalNetwork.transferType ||
+      data.greatBritainGlobalNetwork.transferType ||
+      data.lithuaniaGlobalNetwork.transferType ||
+      data.netherlandsGlobalNetwork.transferType ||
+      data.hungaryGlobalNetwork.transferType ||
+      data.greeceGlobalNetwork.transferType ||
+      data.austriaGlobalNetwork.transferType ||
+      data.irelandGlobalNetwork.transferType ||
+      data.portugalGlobalNetwork.transferType ||
+      data.denmarkGlobalNetwork.transferType ||
+      data.norwayGlobalNetwork.transferType ||
+      data.croatiaGlobalNetwork.transferType ||
+      data.slovakiaGlobalNetwork.transferType ||
+      data.swedenGlobalNetwork.transferType ||
+      data.polandGlobalNetwork.transferType ||
+      data.sloveniaGlobalNetwork.transferType ||
+      data.romaniaGlobalNetwork.transferType ||
+      data.finlandGlobalNetwork.transferType ||
+      data.latviaGlobalNetwork.transferType ||
+      data.czechRepublicGlobalNetwork.transferType ||
+      data.serbiaGlobalNetwork.transferType ||
+      data.estoniaGlobalNetwork.transferType ||
+      data.cyprusGlobalNetwork.transferType ||
+      data.japanGlobalNetwork.transferType ||
+      data.southAfricaGlobalNetwork.transferType ||
+      data.chileGlobalNetwork.transferType ||
+      data.belgiumGlobalNetwork.transferType ||
+      data.thailandGlobalNetwork.transferType ||
+      data.indonesiaGlobalNetwork.transferType ||
+      data.bulgariaGlobalNetwork.transferType ||
+      data.icelandGlobalNetwork.transferType ||
+      data.luxembourgGlobalNetwork.transferType ||
+      data.maltaGlobalNetwork.transferType ||
+      data.liechtensteinGlobalNetwork.transferType ||
+      data.southKoreaGlobalNetwork.transferType ||
+      data.taiwanGlobalNetwork.transferType ||
+      data.colombiaGlobalNetwork.transferType ||
+      data.argentinaGlobalNetwork.transferType ||
+      data.kenyaGlobalNetwork.transferType ||
+      data.unitedArabEmiratesGlobalNetwork.transferType ||
+      undefined;
     const databaseAccountData = HifiBridgeMappers.mapHifiBridgeToDatabaseAccount(
       accountDetails,
       existingUser.workspaceId,
-      existingUser._id
+      existingUser._id,
+      transferType
     );
     const createdAccount = await IntegrationAccountRepo.createIntegrationAccount(databaseAccountData);
     return createdAccount.raw;
@@ -1712,7 +1790,6 @@ export class HifiBridgeAdapter implements IProviderAdapter {
     integrationUserId: string,
     data: UnifiedTypes.CreatePayoutInput
   ): Promise<UnifiedTypes.UnifiedPayout> {
-    console.log('Creating offramp with initial data:', data);
     const existingUser = await IntegrationUserRepo.getIntegrationUserByProvider(
       new Types.ObjectId(workspaceId),
       IntegrationProvider.HifiBridge,
@@ -1723,9 +1800,15 @@ export class HifiBridgeAdapter implements IProviderAdapter {
       IntegrationProvider.HifiBridge,
       data.destination?.userId!
     );
-    console.log('Workspace ID:', existingUser?.providerUserId, existingDestinationUser?.providerUserId);
-    console.log('Existing source user:', existingUser);
-    console.log('Existing destination user:', existingDestinationUser);
+
+    const existingOfframpAccount = await IntegrationAccountRepo.getIntegrationAccountByProvider(
+      new Types.ObjectId(workspaceId),
+      IntegrationProvider.HifiBridge,
+      data.destination?.accountId!
+    );
+    if (!existingOfframpAccount) {
+      throw new ResourceNotFoundError(`Offramp Account ${data.destination?.accountId} not found`);
+    }
     if (!existingDestinationUser) {
       throw new ResourceNotFoundError(`Destination User ${data.destination?.userId} not found`);
     }
@@ -1742,20 +1825,21 @@ export class HifiBridgeAdapter implements IProviderAdapter {
       new Types.ObjectId(workspaceId),
       CurrencyEnum.USD
     );
-
     if (!account) {
       throw new BadRequestError(`Financial account not found for workspace ${workspaceId} and currency USD`);
     }
     const hifiData = HifiBridgeMappers.mapToHifiBridgeOfframp(data);
     let response;
     const session = await mongoose.startSession();
-    session.startTransaction();
 
     try {
       const sourceAmount = data.source.amount;
       const destinationAmount = data.destination!.amount;
       const amount = sourceAmount || destinationAmount;
-      const currency = sourceAmount ? 'USD' : data.destination!.currency?.toUpperCase();
+      if (!data.destination?.currency) {
+        throw new BadRequestError('Destination currency must be provided');
+      }
+      const currency = data.destination!.currency?.toUpperCase();
       if (!amount) {
         throw new BadRequestError('Either source amount or destination amount must be provided');
       }
@@ -1763,26 +1847,24 @@ export class HifiBridgeAdapter implements IProviderAdapter {
       const paymentMethod =
         currency === 'BWP' || currency === 'KES' || currency === 'TZS' || currency === 'ZMW' ? 'mobile_money' : undefined;
 
-      const charge = this.calculatePayoutFee(currency!, amount, paymentMethod);
+      const charge = this.calculatePayoutFee(currency!, amount, paymentMethod, existingOfframpAccount.providerData?.transferType);
+
+      console.log('charge', charge);
 
       if (account.balance < charge) {
         throw new BadRequestError('Insufficient funds in financial account to create payout including charges');
       }
 
       await session.withTransaction(async () => {
-        const newBalance = calculateBalanceAfterDeduction(account.balance, data.amount, charge);
-        await FinancialAccountRepo.setBalance(workspaceId, newBalance, session);
+        await FinancialAccountRepo.deductFromFinancialAccount(account._id, charge, session);
         response = await this.hifiBridge.HifiBridgeRequests.createOfframp(hifiData);
       });
     } catch (error) {
-      await session.abortTransaction();
-      session.endSession();
       throw error;
     } finally {
-      await session.commitTransaction();
       session.endSession();
     }
-
+    console.log('Offramp created with response:', response);
     const unifiedResponse = HifiBridgeMappers.mapHifiBridgeOfframpToUnified(response!);
 
     // Save to database

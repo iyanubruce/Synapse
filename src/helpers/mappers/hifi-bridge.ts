@@ -1370,7 +1370,8 @@ function isAccountNG(account: HifiBridgeInterfaces.AccountObject): account is Hi
 export function mapHifiBridgeToDatabaseAccount(
   account: HifiBridgeInterfaces.AccountObject | any,
   workspaceId: Types.ObjectId,
-  integrationUserId: Types.ObjectId
+  integrationUserId: Types.ObjectId,
+  transferType: string | undefined = undefined
 ): Partial<IntegrationAccountAttributes> {
   // Check if it's a virtual account or bank account
 
@@ -1399,6 +1400,7 @@ export function mapHifiBridgeToDatabaseAccount(
       providerData: {
         userId: bankAccount.userId,
         type: bankAccount.type,
+        transferType: transferType,
         accountOwnerType: bankAccount.accountOwnerType,
         beneficiaryStreetLine1: bankAccount.beneficiaryStreetLine1,
         beneficiaryCity: bankAccount.beneficiaryCity,
@@ -1454,6 +1456,7 @@ export function mapHifiBridgeToDatabaseAccount(
       providerData: {
         accountId: bankAccount.accountId,
         userId: bankAccount.userId,
+        transferType: transferType,
         accountHolderAddress: bankAccount.accountHolder?.address,
         bankAddress: bankAccount.us?.bankAddress,
         accountType: bankAccount.us?.accountType || bankAccount.accountType,
@@ -1500,6 +1503,7 @@ export function mapHifiBridgeToDatabaseAccount(
       providerData: {
         userId: account.userId,
         type: account.type,
+        transferType: transferType,
         accountOwnerType: account.accountOwnerType,
         beneficiaryStreetLine1: account.beneficiaryStreetLine1,
         beneficiaryCity: account.beneficiaryCity,

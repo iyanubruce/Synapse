@@ -205,7 +205,7 @@ export default {
           mobileMoney: Number(process.env.HIFI_BRIDGE_KES_PAYOUT_CHARGE_MOBILE_MONEY) || 1.75 // in percent
         },
         mwkPayoutCharge: Number(process.env.HIFI_BRIDGE_MWK_PAYOUT_CHARGE) || 150, // in cents
-        ngnPayoutCharge: Number(process.env.HIFI_BRIDGE_NGN_PAYOUT_CHARGE) || 200, // in Naira
+        ngnPayoutCharge: Number(process.env.HIFI_BRIDGE_NGN_PAYOUT_CHARGE) || 200, // in cents
         rwfPayoutCharge: Number(process.env.HIFI_BRIDGE_RWF_PAYOUT_CHARGE) || 400, // in cents
         zarPayoutCharge: Number(process.env.HIFI_BRIDGE_ZAR_PAYOUT_CHARGE) || 175, // in cents
         tzsPayoutCharge: {
