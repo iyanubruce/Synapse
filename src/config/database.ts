@@ -11,11 +11,12 @@
 
 import mongoose from 'mongoose';
 import config from './env';
+import logger from '../utils/logger';
 
 const { mongodb_uri } = config.application.database;
 
 if (!mongodb_uri) {
-  console.error('❌ FATAL: MONGODB_URI not set in config.env');
+  logger.error('❌ FATAL: MONGODB_URI not set in config.env');
   process.exit(1);
 }
 
@@ -46,12 +47,11 @@ const connectDB = async (): Promise<void> => {
   let attempt = 0;
   while (attempt < MAX_RETRIES) {
     try {
-      console.log('🔍 Attempting to connect with URI:', uri.replace(/:.+@/, ':***@')); // masks password
       await mongoose.connect(uri);
       break;
     } catch (error: unknown) {
       attempt++;
-      console.warn(`⚠️ MongoDB connection attempt ${attempt} failed: ${(error as Error).message}`);
+      logger.warn(`⚠️ MongoDB connection attempt ${attempt} failed: ${(error as Error).message}`);
       if (attempt >= MAX_RETRIES) throw error;
       await new Promise((resolve) => setTimeout(resolve, 2000));
     }
@@ -59,13 +59,13 @@ const connectDB = async (): Promise<void> => {
 
   const db = mongoose.connection;
   db.on('error', (err) => {
-    console.error('🚨 MongoDB connection error:', err.message);
+    logger.error('🚨 MongoDB connection error:', err.message);
   });
   db.on('disconnected', () => {
-    console.warn('⚠️ MongoDB disconnected — auto-reconnect enabled by driver');
+    logger.warn('⚠️ MongoDB disconnected — auto-reconnect enabled by driver');
   });
 
-  console.log(`✅ MongoDB connected to ${isProd ? 'PRODUCTION' : 'DEVELOPMENT'} cluster`);
+  logger.info(`✅ MongoDB connected to ${isProd ? 'PRODUCTION' : 'DEVELOPMENT'} cluster`);
 };
 
 export default connectDB;

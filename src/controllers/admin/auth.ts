@@ -12,9 +12,6 @@ export async function login(data: LoginInput) {
     throw new BadRequestError('Invalid credentials');
   }
 
-  console.log(existingUser);
-  console.log('isAdmin', existingUser.isAdmin, !existingUser.isAdmin);
-
   if (existingUser.toObject().isAdmin !== true) {
     throw new BadRequestError('Not an Admin');
   }

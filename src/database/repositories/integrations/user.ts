@@ -10,7 +10,6 @@ export const getAllIntegrationUsers = async (
   filter: Partial<Record<keyof IntegrationUserAttributes, any>> = {},
   options: { limit?: number; skip?: number; sort?: any; session?: ClientSession } = {}
 ) => {
-  console.log('filter:', filter);
   filter.environment = 'production';
   const { limit = 100, skip = 0, sort = { createdAt: -1 }, session } = options;
   return await IntegrationUser.find({ ...filter, isDeleted: false })

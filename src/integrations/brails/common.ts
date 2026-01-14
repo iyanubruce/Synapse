@@ -15,14 +15,9 @@ export default class BrailBase {
   public async makeRequest(requestData: AxiosRequestConfig): Promise<AxiosResponse<any>> {
     try {
       requestData.headers = requestData.headers || {};
-      console.log(
-        'BRAIL SECRET KEY',
-        config.application.isProd ? config.integrations.brails.secretKey : config.integrations.brails.sandboxSecretKey
-      );
+
       requestData.headers.Authorization = `Bearer ${config.application.isProd ? config.integrations.brails.secretKey : config.integrations.brails.sandboxSecretKey}`;
-      console.log('REQUEST DATA HEADERS', requestData.headers);
       logger.info(`BRAIL ${requestData.method} REQUEST: ${requestData.url} ${JSON.stringify(requestData.data)}`);
-      console.log(requestData);
 
       const response = await this.client.instance({
         method: requestData.method,

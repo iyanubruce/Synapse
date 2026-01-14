@@ -76,7 +76,6 @@ export function parseUpdatePayload(
   unifiedResponse: UnifiedTypes.CreateUserResponse | UnifiedTypes.UnifiedUser,
   existingUser: IntegrationUserAttributes
 ): Partial<IntegrationUserAttributes> {
-  console.log(payload.firstName);
   return {
     ...(payload.email && { email: payload.email }),
     ...(payload.firstName && { firstName: payload.firstName }),

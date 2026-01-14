@@ -54,7 +54,6 @@ export const handleWebhookSubmission = async (
   } else {
     result = await updateWorkspace(workspaceId.toString(), { webhookUrl: webhookUrl.trim() });
   }
-  console.log('result', result);
   if (
     !result ||
     (payload.environment === 'sandbox' ? result.sandboxWebhookUrl !== webhookUrl.trim() : result.webhookUrl !== webhookUrl.trim())

@@ -50,8 +50,6 @@ export const initiateFundingPayment = async (data: any, workspaceId: Types.Objec
       customerId: user.stripeCustomerId
     });
   }
-  console.log('account', account);
-  console.log('customer id', account?.stripeCustomerId, user.stripeCustomerId, user);
   const paymentIntent = await stripeService.createPaymentIntent({
     amount: Number(data.amount),
     customerId: account?.stripeCustomerId!,
@@ -66,8 +64,6 @@ export const initiateFundingPayment = async (data: any, workspaceId: Types.Objec
     paymentIntentId: JSON.stringify(paymentIntent.id),
     workspaceId: workspaceId.toString()
   });
-
-  console.log('paymentIntent', paymentIntent);
 
   return {
     id: paymentIntent.id,
@@ -96,7 +92,6 @@ export const getPaymentRequests = async (workspaceId: Types.ObjectId, limit: num
   if (!customerId) {
     throw new ResourceNotFoundError('Stripe customer ID not found for the user');
   }
-  console.log(limit);
   const paymentRequests = lastCharge
     ? await stripeService.getCustomerPaymentIntentsPaginated(customerId, limit, lastCharge)
     : await stripeService.getCustomerPaymentIntentsPaginated(customerId, limit);

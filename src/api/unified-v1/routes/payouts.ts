@@ -5,7 +5,6 @@ import * as payoutsHandler from '../request-handlers/payouts';
 const router = Router();
 
 router.use(verifyApiKey());
-console.log('Payouts router initialized');
 // Payout Destinations
 router.post('/user/:userId/destinations', payoutsHandler.createPayoutDestination);
 router.get('/destinations', payoutsHandler.listPayoutDestinations);

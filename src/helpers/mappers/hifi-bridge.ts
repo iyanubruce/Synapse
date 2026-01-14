@@ -223,7 +223,6 @@ export function mapHifiBridgeCreatedBusinessToUnifiedResponse(
 export function mapToHifiBridgeUserUpdate(
   data: Partial<UnifiedTypes.UnifiedUser>
 ): HifiBridgeInterfaces.IndividualUserV2Update | HifiBridgeInterfaces.BusinessUserV2Update {
-  console.log('type:', data.type);
   if (data.type === 'individual') {
     return {
       type: 'individual',
@@ -513,7 +512,6 @@ export function mapHifiBridgeToDatabaseUser(
     isDeleted: false,
     raw: data
   };
-  console.log('DATA TYPE', data.type);
   if (data.type === 'individual') {
     const individualData = data as HifiBridgeInterfaces.IndividualUserV2Object;
     const primitiveIndividualData = primitiveData as HifiBridgeInterfaces.IndividualUserV2Create;
@@ -966,7 +964,6 @@ export function mapHifiBridgeToDatabaseUbo(
 export function mapToHifiBridgeBankAccount(
   data: UnifiedTypes.CreateBankAccountInput
 ): HifiBridgeInterfaces.CreateAccountRequestData {
-  console.log('Mapping to HiFi Bridge Bank Account:', data);
   const errors: string[] = [];
   if (!data) {
     throw new BadRequestError('No data provided for bank account creation');
@@ -1294,7 +1291,6 @@ export function mapHifiBridgeVirtualAccountToDatabaseAccount(
   workspaceId: Types.ObjectId,
   integrationUserId: Types.ObjectId
 ): Partial<IntegrationAccountAttributes> {
-  console.log('MAPPING VIRTUAL ACCOUNT', virtualAccount);
   return {
     workspaceId,
     integrationUserId,

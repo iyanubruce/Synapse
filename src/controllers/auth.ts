@@ -175,7 +175,6 @@ export const resetPassword = async (data: PasswordResetInput) => {
 
 export const validateAccessToken = async (token: string) => {
   if (!token) {
-    console.log(token);
     return false;
   }
 

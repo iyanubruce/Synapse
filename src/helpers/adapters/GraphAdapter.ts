@@ -59,7 +59,6 @@ export class GraphAdapter implements IProviderAdapter {
     const databaseUserData = GraphMappers.mapGraphToDatabaseUserAndKyc(requestData, response, new Types.ObjectId(workspaceId));
     const session = await mongoose.startSession();
     session.startTransaction();
-    console.log(databaseUserData);
     try {
       const createdUser = await IntegrationUserRepo.createIntegrationUser(databaseUserData.user, session);
 
@@ -97,7 +96,6 @@ export class GraphAdapter implements IProviderAdapter {
     );
     const session = await mongoose.startSession();
     session.startTransaction();
-    console.log(databaseUserData);
     try {
       const createdUser = await IntegrationUserRepo.createIntegrationUser(databaseUserData.user, session);
 
@@ -108,14 +106,12 @@ export class GraphAdapter implements IProviderAdapter {
           workspaceId: createdUser.workspaceId
         };
         await IntegrationKycRepo.createIntegrationKyc(kycDataWithUserId, session);
-        console.log('reached');
       }
 
       await session.commitTransaction();
       return GraphMappers.mapGraphBusinessToUnifiedResponse(response, createdUser._id.toString());
     } catch (error) {
       await session.abortTransaction();
-      console.log(error);
       throw new BadRequestError('Failed to create business user in database');
     } finally {
       session.endSession();
@@ -170,7 +166,6 @@ export class GraphAdapter implements IProviderAdapter {
     }
 
     const updateData = GraphMappers.mapToGraphUserUpdate(data);
-    console.log('UPDATE DATA:', updateData);
     const response = await this.graph.GraphRequests.updatePerson(existingUser.providerUserId, updateData, 'live');
     const unifiedResponse = GraphMappers.mapGraphUpdateIndividualToUnifiedResponse(response);
 
@@ -367,7 +362,6 @@ export class GraphAdapter implements IProviderAdapter {
       throw new BadRequestError(`User ${entityId} not found`);
     }
     data.entityId = existingUser.providerUserId;
-    console.log('DATA TO CREATE DOCUMENT:', data);
     const requestData = GraphMappers.mapToGraphDocument(data);
     const response = await this.graph.GraphRequests.createDocument(requestData);
 
@@ -514,23 +508,17 @@ export class GraphAdapter implements IProviderAdapter {
       }
     }
 
-    console.log('data in adapter', data);
-
     const filter = DatabaseMappers.buildBankAccountFilter(workspaceId, IntegrationProvider.Graph, data, userId);
-    console.log('filter', filter);
     const accounts = await IntegrationAccountRepo.getAllIntegrationAccounts(filter, {
       limit: data.per_page || 100,
       skip: data.page ? (data.page - 1) * (data.per_page || 100) : 0,
       sort: { createdAt: -1 }
     });
     // const graphAccounts = await this.graph.GraphRequests.listBankAccounts();
-    // console.log('graphAccounts', graphAccounts);
-    console.log('accounts', accounts);
     return accounts.map((account) => DatabaseMappers.mapDatabaseAccountToUnified(account));
   }
 
   async getBankAccount(workspaceId: string, accountId: string): Promise<UnifiedTypes.UnifiedBankAccount> {
-    console.log('Getting bank account:', accountId);
     const existingAccount = await IntegrationAccountRepo.getIntegrationAccountById(new Types.ObjectId(accountId));
 
     if (
@@ -829,7 +817,6 @@ export class GraphAdapter implements IProviderAdapter {
 
       const requestData = GraphMappers.mapToGraphCard(data);
       response = await this.graph.GraphRequests.createCard(requestData);
-      console.log('Graph create card response:', response);
 
       await session.commitTransaction();
     } catch (error) {
@@ -869,8 +856,6 @@ export class GraphAdapter implements IProviderAdapter {
   }
 
   async fundCard(workspaceId: string, data: UnifiedTypes.FundCardInput): Promise<UnifiedTypes.UnifiedTransaction> {
-    console.log('reached fund card adapter', data);
-
     const existingCard = await IntegrationCardRepo.getIntegrationCardById(new Types.ObjectId(data.cardId));
     if (
       !existingCard ||
@@ -925,7 +910,6 @@ export class GraphAdapter implements IProviderAdapter {
       // Update card balance safely
       const cardUpdatePayload = GraphMappers.mapGraphFundResponseToCardUpdate(response.data, existingCard);
       if (cardUpdatePayload.balance?.current == null || Number.isNaN(cardUpdatePayload.balance.current)) {
-        console.error('Invalid balance from Graph, skipping balance update', response.data);
         delete cardUpdatePayload.balance; // okay only after logging
       }
 
@@ -980,7 +964,6 @@ export class GraphAdapter implements IProviderAdapter {
 
     try {
       const charge = data.amount / 100;
-      console.log('Deducting from financial account:', account._id, 'amount:', charge);
       await FinancialAccountRepo.incrementBalance(account._id, charge, session);
       const response = await this.graph.GraphRequests.withdrawFunds(requestData);
 
@@ -1015,7 +998,6 @@ export class GraphAdapter implements IProviderAdapter {
 
       // Validate balance — never silently delete
       if (cardUpdatePayload.balance?.current == null || Number.isNaN(cardUpdatePayload.balance.current)) {
-        console.error('Invalid balance received from Graph after withdrawal', response.data);
         // Optionally keep old balance or throw
         delete cardUpdatePayload.balance;
       }
@@ -1165,7 +1147,6 @@ export class GraphAdapter implements IProviderAdapter {
     session.startTransaction();
 
     try {
-      console.log('Refunding card balance:', card.data.balance);
       const refundAmount = card.data.balance / 100;
       await FinancialAccountRepo.incrementBalance(account._id, refundAmount, session);
       await this.graph.GraphRequests.closeCard(existingCard.providerCardId);
@@ -1255,7 +1236,6 @@ export class GraphAdapter implements IProviderAdapter {
   ): Promise<UnifiedTypes.UnifiedWalletAccount[]> {
     const requestData = GraphMappers.mapToGraphListWalletAccountsRequest(filters);
     const response = await this.graph.GraphRequests.listWalletAccounts(requestData);
-    console.log('Graph listWalletAccounts response:', response);
     const walletAccounts: UnifiedTypes.UnifiedWalletAccount[] = [];
 
     for (const wallet of response.data) {
@@ -1536,8 +1516,6 @@ export class GraphAdapter implements IProviderAdapter {
     }
     const graphData = GraphMappers.mapToGraphPayoutDestination(data);
     const response = await this.graph.GraphRequests.createPayoutDestination(graphData);
-    console.log(integrationUserId);
-    console.log(response);
     const databaseData = GraphMappers.mapGraphPayoutDestinationToDatabase(
       response,
       existingAccount._id,
@@ -1561,14 +1539,12 @@ export class GraphAdapter implements IProviderAdapter {
   }
 
   async listPayoutDestinations(workspaceId: string, userId?: string): Promise<UnifiedTypes.UnifiedPayoutDestination[]> {
-    console.log('Listing Graph payout destinations for workspace:', workspaceId, 'userId:', userId);
     const response = await IntegrationPayoutDestinationRepo.getAllIntegrationPayoutDestinations({
       workspaceId: new Types.ObjectId(workspaceId),
       provider: IntegrationProvider.Graph,
       ...(userId ? { integrationUserId: new Types.ObjectId(userId) } : {})
     });
 
-    console.log('Payout destinations from DB:', response);
     return response.map((dest) => DatabaseMappers.mapDatabasePayoutDestinationToUnified(dest));
   }
 
@@ -1597,8 +1573,6 @@ export class GraphAdapter implements IProviderAdapter {
       throw new BadRequestError(`Financial account not found for workspace ${workspaceId} and currency USD`);
     }
 
-    console.log('Destination Currency', existingDestination.currency);
-
     data.destinationId = existingDestination.providerDestinationId;
     const graphData = GraphMappers.mapToGraphPayout(data);
     const session = await mongoose.startSession();
@@ -1614,19 +1588,15 @@ export class GraphAdapter implements IProviderAdapter {
         if (!charge) {
           throw new BadGatewayError('Failed to convert currency for payout charge');
         }
-        console.log('Converted charge for non-USD payout destination:', charge);
         await session.withTransaction(async () => {
           const newBalance = calculateBalanceAfterDeduction(account.balance, data.amount, charge);
-          console.log('New Balance after payout:', newBalance);
           await FinancialAccountRepo.setBalance(workspaceId, newBalance, session);
 
           response = await this.graph.GraphRequests.createPayout(graphData);
         });
       } else {
         await session.withTransaction(async () => {
-          console.log(account.balance, data.amount, config.charges.payoutCharge);
           const newBalance = calculateBalanceAfterDeduction(account.balance, data.amount, config.charges.payoutCharge);
-          console.log('New Balance after payout:', newBalance);
           await FinancialAccountRepo.setBalance(workspaceId, newBalance, session);
 
           response = await this.graph.GraphRequests.createPayout(graphData);
@@ -1653,7 +1623,6 @@ export class GraphAdapter implements IProviderAdapter {
 
     const createdTransaction = await IntegrationTransactionRepo.createIntegrationTransaction(databaseData);
     const transaction = DatabaseMappers.mapDatabaseTransactionToUnified(createdTransaction);
-    console.log('Created payout and transaction:', unifiedPayout, transaction);
     return { unifiedPayout, transaction };
   }
 
@@ -1679,7 +1648,6 @@ export class GraphAdapter implements IProviderAdapter {
       }
     );
 
-    console.log(payoutTransactions);
     const payouts: UnifiedTypes.UnifiedPayout[] = [];
 
     for (const txn of payoutTransactions) {

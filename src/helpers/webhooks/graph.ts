@@ -24,7 +24,7 @@ export const handleGraphWebhookEvent = async (eventData: any): Promise<any> => {
       let localAccount = await IntegrationBankAccountRepo.getIntegrationAccountByProviderId(data.id);
 
       if (!localAccount) {
-        console.warn(`Graph webhook: No local account found for provider ID ${data.id}. Event: ${event_type}. Skipping sync.`);
+        logger.warn(`Graph webhook: No local account found for provider ID ${data.id}. Event: ${event_type}. Skipping sync.`);
         return;
       }
 
@@ -56,7 +56,7 @@ export const handleGraphWebhookEvent = async (eventData: any): Promise<any> => {
       let localCard = await IntegrationCardRepo.getIntegrationCardByProviderId(data.id);
 
       if (!localCard) {
-        console.warn(`Graph webhook: No local card found for provider ID ${data.id}. Event: ${event_type}. Skipping sync.`);
+        logger.warn(`Graph webhook: No local card found for provider ID ${data.id}. Event: ${event_type}. Skipping sync.`);
         return;
       }
       if (event_type === 'card.issuance.failed') {
@@ -92,7 +92,7 @@ export const handleGraphWebhookEvent = async (eventData: any): Promise<any> => {
     try {
       const localAccount = await IntegrationBankAccountRepo.getIntegrationAccountByProviderId(data.account_id);
       if (!localAccount) {
-        console.warn(
+        logger.warn(
           `Graph webhook: No local account found for provider ID ${data.account_id}. Event: ${event_type}. Skipping sync.`
         );
         return;
@@ -130,7 +130,7 @@ export const handleGraphWebhookEvent = async (eventData: any): Promise<any> => {
     try {
       const localAccount = await IntegrationBankAccountRepo.getIntegrationAccountByProviderId(data.account_id);
       if (!localAccount) {
-        console.warn(
+        logger.warn(
           `Graph webhook: No local account found for provider ID ${data.account_id}. Event: ${event_type}. Skipping sync.`
         );
         return;
@@ -147,7 +147,7 @@ export const handleGraphWebhookEvent = async (eventData: any): Promise<any> => {
       }
       const localTransaction = await IntegrationTransactionRepo.getIntegrationTransactionByProviderId(data.id);
       if (!localTransaction) {
-        console.warn(
+        logger.warn(
           `Graph webhook: No local transaction found for provider transaction ID ${data.id}. Event: ${event_type}. Skipping sync.`
         );
         return;
@@ -188,7 +188,7 @@ export const handleGraphWebhookEvent = async (eventData: any): Promise<any> => {
     try {
       const localCard = await IntegrationCardRepo.getIntegrationCardByProviderId(data.card_id);
       if (!localCard) {
-        console.warn(`Graph webhook: No local card found for provider ID ${data.card_id}. Event: ${event_type}. Skipping sync.`);
+        logger.warn(`Graph webhook: No local card found for provider ID ${data.card_id}. Event: ${event_type}. Skipping sync.`);
         return;
       }
 

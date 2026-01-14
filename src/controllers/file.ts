@@ -11,7 +11,7 @@ import logger from '../utils/logger';
 
 export async function getSignedUrl(fileName: string): Promise<string> {
   const expiresInSeconds = config.gcs.signedUrlExpiryInSeconds;
-  
+
   const [url] = await bucket.file(fileName).getSignedUrl({
     version: 'v4',
     action: 'read',
@@ -43,12 +43,10 @@ export async function uploadFile(
   // 2. Create the file path in GCS
   const fileName = `${designation}/${user._id}/${file_type}/${uniqueSuffix}.${ext}`;
 
-  console.log('Uploading file to Google Cloud Storage:', fileName);
-
   try {
     // Upload to GCS
     const gcsFile = bucket.file(fileName);
-    
+
     await gcsFile.save(file.buffer, {
       metadata: {
         contentType: file.mimetype,

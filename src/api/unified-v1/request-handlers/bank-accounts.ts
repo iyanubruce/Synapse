@@ -39,8 +39,6 @@ export const getBankAccount = async (req: Request, res: Response, next: NextFunc
 
 export const createBankAccount = async (req: Request, res: Response, next: NextFunction) => {
   try {
-    console.log('reached');
-
     const workspaceId = res.locals.workspaceId;
     const environment = res.locals.environment;
     const provider = req.query.provider as string;

@@ -305,7 +305,6 @@ export async function mapToGraphBusinessUser(
   workspaceId: string,
   data: UnifiedTypes.CreateBusinessUserInput
 ): Promise<GraphInterfaces.CreateBusinessRequestData> {
-  console.log(workspaceId);
   // Validate required fields
   const errors: string[] = [];
 
@@ -397,8 +396,6 @@ export async function mapToGraphBusinessUser(
     data.ultimateBeneficialOwners && data.ultimateBeneficialOwners.length > 0
       ? await Promise.all(
           data.ultimateBeneficialOwners.map(async (ubo) => {
-            console.log('reached');
-
             if (!ubo.id) {
               throw new MissingInputError(`UBO id is required`);
             }
@@ -566,7 +563,6 @@ export function mapGraphBusinessToUnifiedResponse(
  */
 
 export function mapToGraphUserUpdate(data: Partial<UnifiedTypes.UnifiedUser>): Partial<GraphInterfaces.UpdatePersonRequestBody> {
-  console.log('MAPPER DATA:', data);
   if (!data.firstName && !data.lastName && !data.middleName && !data.address && !data.backgroundInformation && !data.documents) {
     throw new MissingInputError('At least one field must be provided for update');
   }
@@ -682,7 +678,6 @@ export function mapToGraphUserUpdate(data: Partial<UnifiedTypes.UnifiedUser>): P
 export function mapGraphUpdateIndividualToUnifiedResponse(
   response: GraphInterfaces.FetchPersonDataResponseData
 ): UnifiedTypes.UnifiedUser {
-  console.log(response);
   return {
     id: response.data.id,
     provider: IntegrationProvider.Graph,
@@ -1010,7 +1005,6 @@ export function mapToGraphBankAccount(
   userId: string
 ): GraphInterfaces.CreateAccountRequestData {
   // Graph has a simpler account creation - mainly virtual accounts with labels
-  console.log('MAPPER DATA:', data, userId);
   return {
     person_id: data.accountHolder?.type === 'individual' ? userId : '', // Should be set from context
     business_id: data.accountHolder?.type === 'business' ? userId : '', // Should be set from context
@@ -1268,7 +1262,6 @@ export function mapGraphFundResponseToCardUpdate(
   existingCard: IntegrationCardAttributes
 ): Partial<IntegrationCardAttributes> {
   const balanceRaw = responseData['balance_after'];
-  console.log('BALANCE AFTER RAW:', balanceRaw);
   let balanceAfter: number | undefined;
   if (typeof balanceRaw === 'number') {
     balanceAfter = balanceRaw;
@@ -1731,7 +1724,6 @@ export function mapGraphPayoutDestinationToDatabase(
   integrationUserId: Types.ObjectId
 ): Partial<IntegrationPayoutDestinationAttributes> {
   const destination = destinationRaw.data;
-  console.log('MAPPING GRAPH PAYOUT DESTINATION TO DB:', destination);
   return {
     workspaceId,
     integrationUserId,

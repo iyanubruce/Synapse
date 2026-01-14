@@ -38,14 +38,11 @@ async function handlePaymentIntentSucceeded(event: Stripe.Event): Promise<void> 
   logger.info(`Payment intent succeeded: ${paymentIntent.id}`);
 
   try {
-    console.log(paymentIntent.customer, paymentIntent.metadata?.type);
     if (paymentIntent.customer && paymentIntent.metadata?.type === StripePaymentIntentType.WalletDeposit) {
-      console.log('Processing wallet deposit for payment intent:', paymentIntent.id);
       const customerId = paymentIntent.customer as string;
       const amountInDollars = paymentIntent.amount / 100;
 
       let account = await financialAccountRepo.getFinancialAccountByStripeCustomerId(customerId);
-      console.log('Fetched account for customer:', account);
       if (!account) {
         // Handle scenario where the account doesn't exist internally yet (unlikely with good flow)
         logger.error(`Financial account not found for customer ${customerId}. Cannot fund wallet.`);
@@ -54,7 +51,6 @@ async function handlePaymentIntentSucceeded(event: Stripe.Event): Promise<void> 
 
       // Use an atomic update to safely add funds to the balance
       account = (await financialAccountRepo.updateBalance(account.workspaceId, amountInDollars)) || account;
-      console.log('Updated account balance:', account.balance);
       // Create internal transaction record for auditing
       await transactionRepo.createTransaction({
         workspaceId: account.workspaceId,

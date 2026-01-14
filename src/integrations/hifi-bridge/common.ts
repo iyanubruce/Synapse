@@ -21,11 +21,8 @@ export default class hifiBridgeBase {
       requestData.headers = requestData.headers || {};
 
       requestData.headers.Authorization = `Bearer ${config.application.isProd ? config.integrations.hifiBridge.secretKey : config.integrations.hifiBridge.sandboxSecretKey}`;
-      console.log('is prod', config.application.isProd);
-      console.log('REQUEST DATA HEADERS', requestData.headers);
-      logger.info(`HIFI-BRIDGE ${requestData.method} REQUEST: ${requestData.url} ${JSON.stringify(requestData.data)}`);
 
-      console.log('REQUEST_DATA', requestData);
+      logger.info(`HIFI-BRIDGE ${requestData.method} REQUEST: ${requestData.url} ${JSON.stringify(requestData.data)}`);
 
       const response = await this.client.instance({
         method: requestData.method,

@@ -1092,7 +1092,6 @@ function mapBrailBeneficiaryStatus(status: string): IntegrationPayoutDestination
  * Map unified payout input to Brails initiate payout request
  */
 export function mapToBrailPayout(data: UnifiedTypes.CreatePayoutInput): BrailInterfaces.InitiatePayoutRequestData {
-  console.log('Mapping to Brail Payout with data:', data);
   return {
     amount: data.amount,
     reference: data.reference || `payout-${Date.now()}`,

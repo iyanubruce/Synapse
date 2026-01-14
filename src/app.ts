@@ -51,7 +51,6 @@ app.get('/health', (_req: Request, res: Response) => {
 app.get('/outbound-ip', async (req, res) => {
   const response = await fetch('https://api.ipify.org?format=json');
   const data = await response.json();
-  console.log('Outbound IP:', data.ip);
   res.json(data);
 });
 

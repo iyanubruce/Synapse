@@ -18,7 +18,6 @@ export const createUser: RequestHandler = async (req, res, next) => {
 export const createBusiness: RequestHandler = async (req, res, next) => {
   try {
     const { provider, ...businessData } = req.body;
-    console.log('provider', provider);
 
     const workspaceId = res.locals.workspaceId;
     const environment = res.locals.environment;

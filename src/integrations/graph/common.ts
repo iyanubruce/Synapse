@@ -17,10 +17,7 @@ export default class GraphBase {
 
       requestData.headers.Authorization = `Bearer ${config.application.isProd ? config.integrations.graph.secretKey : config.integrations.graph.sandboxSecretKey}`;
       // requestData.headers.Environment = 'test';
-      console.log('is prod', config.application.isProd);
-      console.log('REQUEST DATA HEADERS', requestData.headers);
       logger.info(`GRAPH ${requestData.method} REQUEST: ${requestData.url} ${JSON.stringify(requestData.data)}`);
-      console.log(requestData);
       const response = await this.client.instance({
         method: requestData.method,
         url: requestData.url,

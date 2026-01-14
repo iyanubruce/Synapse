@@ -21,7 +21,6 @@ export const listPayoutDestinations = async (req: Request, res: Response, next: 
     const workspaceId = res.locals.workspaceId;
     const environment = res.locals.environment;
     const provider = req.query.provider as string;
-    console.log('Request - Listing payout destinations for workspace:', workspaceId, 'userId:', req.query.userId);
     const data = await PayoutsController.listPayoutDestinations(
       workspaceId,
       provider,
@@ -183,7 +182,6 @@ export const listSupportedBanks = async (req: Request, res: Response, next: Next
 // Exchange Rates
 export const getAllExchangeRates = async (req: Request, res: Response, next: NextFunction) => {
   try {
-    console.log('Request - Getting all exchange rates');
     const workspaceId = res.locals.workspaceId;
     const environment = res.locals.environment;
     const provider = req.query.provider as string;

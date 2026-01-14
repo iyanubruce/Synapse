@@ -26,7 +26,6 @@ export const createDocument = async (
   environment: string
 ) => {
   const adapter = environment === 'sandbox' ? getSandboxProviderAdapter(provider) : getProviderAdapter(provider);
-  console.log(data, 'this is the data in controller');
   return await adapter.createDocument(workspaceId, entityId, data);
 };
 

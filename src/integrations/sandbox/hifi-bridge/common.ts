@@ -17,13 +17,8 @@ export default class hifiBridgeBase {
   public async makeRequest(requestData: AxiosRequestConfig): Promise<AxiosResponse<any>> {
     try {
       requestData.headers = requestData.headers || {};
-      console.log('SANDBOX SECRET KEY', config.integrations.hifiBridge.sandboxSecretKey);
       requestData.headers.Authorization = `Bearer ${config.integrations.hifiBridge.sandboxSecretKey}`;
-      console.log('is prod', config.application.isProd);
-      console.log('REQUEST DATA HEADERS', requestData.headers);
       logger.info(`HIFI-BRIDGE ${requestData.method} REQUEST: ${requestData.url} ${JSON.stringify(requestData.data)}`);
-
-      console.log('REQUEST_DATA', requestData);
 
       const response = await this.client.instance({
         method: requestData.method,

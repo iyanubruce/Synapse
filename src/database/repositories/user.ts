@@ -68,7 +68,6 @@ export const findAndCountUsers = async (options: {
   const { filter = {}, select, populate, limit, skip } = options;
 
   const [users, count] = await Promise.all([findUsers({ filter, select, populate, limit, skip }), User.countDocuments(filter)]);
-  console.log('count', count);
   return { users, count };
 };
 

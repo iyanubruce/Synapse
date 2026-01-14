@@ -41,10 +41,8 @@ async function fetchExchangeRates(): Promise<ExchangeRatesResponse | null> {
       logger.error('[Exchange Rates API] => API returned success:', data);
       return null;
     }
-    console.log('data is:', data);
     return data;
   } catch (error) {
-    console.log('error is  ', error);
     logger.error(`[Exchange Rates API] => Fetch error: ${error}`);
     return null;
   }

@@ -9,24 +9,25 @@ import { IntegrationWebhookEventStatus, IntegrationWebhookEventCategory } from '
 import crypto from 'crypto';
 import config from '../../../config/env';
 import jwt from 'jsonwebtoken';
+import logger from '../../../utils/logger';
 
 export const handleGraphWebhook = async (req: Request, res: Response) => {
   try {
     const eventData = req.body;
 
     if (!eventData.event_type || !eventData.entity || !eventData.data) {
-      console.warn('Invalid Graph webhook payload:', eventData);
+      logger.warn('Invalid Graph webhook payload:', eventData);
       return res.status(400).send('Bad Request');
     }
 
     const { workspace: workspaceId, ...rest } = await handleGraphWebhookEvent(eventData);
     const workspace = await getWorkspaceById(workspaceId);
     if (!workspace) {
-      console.warn(`Workspace with ID ${workspaceId} not found. Skipping webhook forwarding.`);
+      logger.warn(`Workspace with ID ${workspaceId} not found. Skipping webhook forwarding.`);
       return res.status(200).send('OK');
     }
     if (!workspace?.sandboxWebhookUrl) {
-      console.warn(`No sandbox webhook URL configured for workspace ID ${workspaceId}. Skipping forwarding.`);
+      logger.warn(`No sandbox webhook URL configured for workspace ID ${workspaceId}. Skipping forwarding.`);
     }
 
     rest.provider = IntegrationProvider.Graph;
@@ -73,7 +74,7 @@ export const handleGraphWebhook = async (req: Request, res: Response) => {
     }
     return res.status(200).send('OK');
   } catch (error) {
-    console.error('Error handling Graph webhook:', error);
+    logger.error('Error handling Graph webhook:', error);
     return res.status(500).send('Internal Server Error');
   }
 };
@@ -90,20 +91,19 @@ export const handleBrailsWebhook = async (req: Request, res: Response) => {
       // Do something with event
     }
     const eventData = req.body;
-    console.log('Received Brail webhook event data:', eventData);
     if (!eventData.event || !eventData.data) {
-      console.warn('Invalid Brail webhook payload:', eventData);
+      logger.warn('Invalid Brail webhook payload:', eventData);
       return res.status(400).send('Bad Request');
     }
 
     const { workspace: workspaceId, ...rest } = await handleBrailWebhookEvent(eventData);
     const workspace = await getWorkspaceById(workspaceId);
     if (!workspace) {
-      console.warn(`Workspace with ID ${workspaceId} not found. Skipping webhook forwarding.`);
+      logger.warn(`Workspace with ID ${workspaceId} not found. Skipping webhook forwarding.`);
       return res.status(200).send('OK');
     }
     if (!workspace?.sandboxWebhookUrl) {
-      console.warn(`No sandbox webhook URL configured for workspace ID ${workspaceId}. Skipping forwarding.`);
+      logger.warn(`No sandbox webhook URL configured for workspace ID ${workspaceId}. Skipping forwarding.`);
     }
     rest.provider = IntegrationProvider.Brails;
 
@@ -150,7 +150,7 @@ export const handleBrailsWebhook = async (req: Request, res: Response) => {
 
     return res.status(200).send('OK');
   } catch (error) {
-    console.error('Error handling Brail webhook:', error);
+    logger.error('Error handling Brail webhook:', error);
     return res.status(500).send('Internal Server Error');
   }
 };
@@ -160,23 +160,19 @@ export const handleHifiBridgeWebhook = async (req: Request, res: Response) => {
 
   // Step 1: Check for Authorization header
   if (!authHeader || !authHeader.startsWith('Bearer ')) {
-    console.error('Missing or invalid Authorization header');
+    logger.error('Missing or invalid Authorization header');
     return res.status(401).send('Authorization header is missing');
   }
 
   const token = authHeader.split(' ')[1];
 
   try {
-    console.log('Verifying Hifi Bridge webhook with token:', token);
-    console.log('secret key:', config.integrations.hifiBridge.sandboxWebhookSecret);
     const decoded = jwt.verify(token, config.integrations.hifiBridge.sandboxWebhookSecret, { algorithms: ['RS256'] });
-
-    console.log('Verified Hifi Bridge webhook payload:', JSON.stringify(decoded, null, 2));
 
     const eventData = decoded as any;
 
     if (!eventData.eventCategory || !eventData.eventType || !eventData.eventAction || !eventData.data) {
-      console.warn('Invalid Hifi Bridge webhook payload:', eventData);
+      logger.warn(`Invalid Hifi Bridge webhook payload: ${JSON.stringify(eventData)}`);
       return res.status(400).send('Bad Request');
     }
 
@@ -185,11 +181,11 @@ export const handleHifiBridgeWebhook = async (req: Request, res: Response) => {
     const { workspace: workspaceId, ...rest } = await handleHifiBridgeWebhookEvent(eventData);
     const workspace = await getWorkspaceById(workspaceId);
     if (!workspace) {
-      console.warn(`Workspace with ID ${workspaceId} not found. Skipping webhook forwarding.`);
+      logger.warn(`Workspace with ID ${workspaceId} not found. Skipping webhook forwarding.`);
       return res.status(200).send('OK');
     }
     if (!workspace?.sandboxWebhookUrl) {
-      console.warn(`No sandbox webhook URL configured for workspace ID ${workspaceId}. Skipping forwarding.`);
+      logger.warn(`No sandbox webhook URL configured for workspace ID ${workspaceId}. Skipping forwarding.`);
     }
 
     rest.provider = IntegrationProvider.HifiBridge;
@@ -236,7 +232,7 @@ export const handleHifiBridgeWebhook = async (req: Request, res: Response) => {
 
     return res.status(200).send('OK');
   } catch (error) {
-    console.error('Error handling Hifi Bridge webhook:', error);
+    logger.error('Error handling Hifi Bridge webhook:', error);
     return res.status(500).send('Internal Server Error');
   }
 };

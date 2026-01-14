@@ -13,7 +13,6 @@ export const handleStripeWebhook = async (req: Request, res: Response) => {
     : env.integrations.stripe.sandBoxWebhookSecret;
 
   let event: Stripe.Event;
-  console.log('Received Stripe webhook');
 
   try {
     event = stripe.webhooks.constructEvent(req.body, sig, endpointSecret);

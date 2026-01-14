@@ -24,12 +24,10 @@ if (process.argv.includes('--help')) {
 
 const fetchNextBatch = async (page: number): Promise<UserAttributes[]> => {
   const skip = (page - 1) * BATCH_SIZE;
-  console.log(`Fetching users without Stripe customers (Page ${page})...`);
   const { users } = await findAndCountUsers({
     limit: BATCH_SIZE,
     skip
   });
-  console.log(`Fetched ${users.length} users without Stripe customers (Page ${page})`);
   return users;
 };
 
@@ -75,9 +73,7 @@ const handler = async () => {
   try {
     let page = 1;
     let totalUsersProcessed = 0;
-    console.log('Starting Stripe customer creation for users without one...');
     let users = await fetchNextBatch(page);
-    console.log(`Total users without Stripe customers: ${users.length}`);
     while (users.length > 0) {
       for (const user of users) {
         await processUserStripeUpdate(user);

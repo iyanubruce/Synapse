@@ -11,11 +11,11 @@ import jwt from 'jsonwebtoken';
 import logger from '../../../utils/logger';
 export const handleGraphWebhook = async (req: Request, res: Response) => {
   try {
-    console.log('Received Graph webhook:', req.body);
+    logger.info(`Received Graph webhook: ${JSON.stringify(req.body)}`);
     const eventData = req.body;
 
     if (!eventData.event_type || !eventData.entity || !eventData.data) {
-      console.warn('Invalid Graph webhook payload:', eventData);
+      logger.warn('Invalid Graph webhook payload:', eventData);
       return res.status(400).send('Bad Request');
     }
 
@@ -44,12 +44,12 @@ export const handleGraphWebhook = async (req: Request, res: Response) => {
             provider: IntegrationProvider.Graph,
             receivedAt: new Date()
           });
-          console.warn(`No valid workspace or webhook URL for ID ${workspaceId}`);
+          logger.warn(`No valid workspace or webhook URL for ID ${workspaceId}`);
           return;
         }
 
         rest.provider = IntegrationProvider.Graph;
-        console.log('Graph webhook - forwarding data:', rest);
+        logger.info(`Graph webhook - forwarding data: ${JSON.stringify(rest)}`);
 
         await WebhookRepository.updateIntegrationWebhookEvent(webhookEvent._id, {
           workspaceId: workspace._id,
@@ -94,7 +94,6 @@ export const handleGraphWebhook = async (req: Request, res: Response) => {
 
 export const handleBrailWebhook = async (req: Request, res: Response) => {
   try {
-    console.log('Received Brail webhook:', req.body);
     const decoded = req.body;
 
     if (!decoded.event || !decoded.data) {
@@ -182,7 +181,7 @@ export const handleHifiBridgeWebhook = async (req: Request, res: Response) => {
 
   // Step 1: Validate Authorization header
   if (!authHeader || !authHeader.startsWith('Bearer ')) {
-    console.error('Missing or invalid Authorization header');
+    logger.error('Missing or invalid Authorization header');
     return res.status(401).send('Authorization header is missing');
   }
 
@@ -194,13 +193,11 @@ export const handleHifiBridgeWebhook = async (req: Request, res: Response) => {
       ? config.integrations.hifiBridge.webhookSecret
       : config.integrations.hifiBridge.sandboxWebhookSecret;
 
-    console.log('Using HifiBridge webhook secret (truncated):', secret?.substring(0, 10) + '...');
-
     const decoded = jwt.verify(token, secret, { algorithms: ['RS256'] }) as any;
 
     // Step 3: Validate payload structure
     if (!decoded.eventCategory || !decoded.eventType || !decoded.eventAction || !decoded.data) {
-      console.warn('Invalid HifiBridge webhook payload structure:', decoded);
+      logger.warn('Invalid HifiBridge webhook payload structure:', decoded);
       // Still ACK to avoid provider retries — adjust if you prefer 400
     }
 
@@ -221,12 +218,12 @@ export const handleHifiBridgeWebhook = async (req: Request, res: Response) => {
         const workspace = await getWorkspaceById(workspaceId);
 
         if (!workspace) {
-          console.warn(`Workspace with ID ${workspaceId} not found. Skipping forwarding.`);
+          logger.warn(`Workspace with ID ${workspaceId} not found. Skipping forwarding.`);
           return;
         }
 
         if (!workspace.webhookUrl) {
-          console.warn(`No webhook URL for workspace ID ${workspaceId}. Skipping.`);
+          logger.warn(`No webhook URL for workspace ID ${workspaceId}. Skipping.`);
           return;
         }
 
@@ -244,7 +241,9 @@ export const handleHifiBridgeWebhook = async (req: Request, res: Response) => {
           receivedAt: new Date()
         });
 
-        console.log('Forwarding Hifi Bridge webhook to workspace URL:', workspace.webhookUrl, rest);
+        logger.info(
+          `Forwarding Hifi Bridge webhook to workspace URL: ${workspace.webhookUrl} with data: ${JSON.stringify(rest)}`
+        );
 
         try {
           const response = await fetch(workspace.webhookUrl, {
@@ -271,12 +270,12 @@ export const handleHifiBridgeWebhook = async (req: Request, res: Response) => {
           });
         }
       } catch (backgroundError) {
-        console.error('Background processing failed for HifiBridge webhook:', backgroundError);
+        logger.error('Background processing failed for HifiBridge webhook:', backgroundError);
       }
     });
   } catch (error) {
     // JWT verification or token parsing failed
-    console.error('Failed to verify HifiBridge webhook signature:', error);
+    logger.error('Failed to verify HifiBridge webhook signature:', error);
     return res.status(401).send('Invalid token');
   }
 };

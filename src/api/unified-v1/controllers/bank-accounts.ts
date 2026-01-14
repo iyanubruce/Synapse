@@ -16,7 +16,6 @@ export const listBankAccounts = async (
   userId?: string
 ) => {
   const adapter = environment === 'sandbox' ? getSandboxProviderAdapter(provider) : getProviderAdapter(provider);
-  console.log('data in controller', data);
   return await adapter.listBankAccounts(workspaceId, data, userId);
 };
 

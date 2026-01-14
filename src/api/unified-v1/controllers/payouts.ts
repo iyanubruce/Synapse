@@ -21,7 +21,6 @@ export const listPayoutDestinations = async (
   environment: string
 ) => {
   const adapter = environment === 'sandbox' ? getSandboxProviderAdapter(provider) : getProviderAdapter(provider);
-  console.log('Controller - Listing payout destinations for workspace:', workspaceId, 'userId:', userId);
   return await adapter.listPayoutDestinations(workspaceId, userId);
 };
 

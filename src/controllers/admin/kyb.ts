@@ -11,7 +11,6 @@ import { getSignedUrl } from '../file';
 
 export const verifyBusiness = async (data: { workspaceId: string }, admin: UserAttributes) => {
   const existingProfile = await findExistingComplianceProfile(new ObjectId(data.workspaceId));
-  console.log('existingProfile', existingProfile);
   if (!existingProfile) {
     throw new BadRequestError('Compliance profile not found for the specified workspace');
   }

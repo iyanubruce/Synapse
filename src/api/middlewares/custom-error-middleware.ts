@@ -157,7 +157,6 @@ export default function handleErrors(err: Error, req: Request, res: Response, _n
 
   if (isCelebrateError(err)) {
     const errorBody = err.details.get('body') || err.details.get('query') || err.details.get('params') || { details: [] };
-    console.log(errorBody);
     const errors = errorBody.details.reduce((acc: { [key: string]: any }, val: { path: any[]; message: string }) => {
       const key = val.path.join('.');
       const message = val.message.replace(/['"]+/g, '');

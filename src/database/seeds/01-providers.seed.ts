@@ -1,4 +1,5 @@
 import Provider from '../models/provider';
+import logger from '../../utils/logger';
 
 export const seedProviders = async () => {
   const providers = [
@@ -59,5 +60,5 @@ export const seedProviders = async () => {
   for (const p of providers) {
     await Provider.findByIdAndUpdate(p._id, p, { upsert: true, new: true });
   }
-  console.log('✅ Seeded providers');
+  logger.info('✅ Seeded providers');
 };

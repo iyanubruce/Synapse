@@ -28,7 +28,6 @@ export const addWallets = async (req: Request, res: Response, next: NextFunction
     const workspaceId = res.locals.workspaceId;
     const environment = res.locals.environment;
     const provider = req.query.provider as string;
-    console.log('Provider in addWallets handler:', provider);
     const { userId } = req.params;
     const { chains } = req.body;
     const data = await WalletsController.addWallets(workspaceId, provider, userId, chains, environment);

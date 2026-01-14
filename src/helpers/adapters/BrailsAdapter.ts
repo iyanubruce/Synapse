@@ -101,7 +101,6 @@ export class BrailsAdapter implements IProviderAdapter {
     } else if (currencyUpper === 'NGN') {
       // Nigeria Naira - tiered pricing
       const amountInNGN = amount;
-      console.log('Amount in NGN for fee calculation:', amountInNGN);
       if (amountInNGN) {
         const feeInNGN =
           Number(amountInNGN) < 1000000 ? charges.fiatPayout.nigeria.lessThan1M : charges.fiatPayout.nigeria.above1M;
@@ -230,8 +229,6 @@ export class BrailsAdapter implements IProviderAdapter {
         } else {
           fee = sepaEUR.c2c;
         }
-
-        console.log('SEPA EUR Payout Fee:', fee);
       }
       // Singapore - SGD
       else if (currencyUpper === 'SGD') {
@@ -290,9 +287,7 @@ export class BrailsAdapter implements IProviderAdapter {
     if (usdAmount === null) {
       throw new BadGatewayError('Failed to convert amount to USD for payout fee calculation');
     }
-    console.log('Amount in USD for payout fee calculation:', usdAmount.toFixed(2));
     fee += config.charges.payoutCharge / 100;
-    console.log('Calculated Payout Fee:', fee);
     return { fee, usdAmount: Number(usdAmount.toFixed(2)) };
   }
   async createUser(data: UnifiedTypes.CreateIndividualUserInput, workspaceId: string): Promise<UnifiedTypes.CreateUserResponse> {
@@ -609,7 +604,6 @@ export class BrailsAdapter implements IProviderAdapter {
     const requestData = BrailMappers.mapToBrailVirtualAccount(data);
     const session = await mongoose.startSession();
     session.startTransaction();
-    console.log('account balance before deduction:', account.balance);
     try {
       const charge = config.charges.virtualAccountCreationCharge / 100;
       await FinancialAccountRepo.deductFromFinancialAccount(account._id, charge, session);
@@ -617,9 +611,7 @@ export class BrailsAdapter implements IProviderAdapter {
       const response = await this.brails.BrailRequests.createVirtualAccount(requestData);
       const virtualAccountUser = await this.brails.BrailRequests.getCustomer(response.data.customerId);
       const databaseUserData = BrailMappers.mapBrailsGetCustomerToDatabaseUser(workspaceId, virtualAccountUser);
-      console.log('Database User Data for Virtual Account:', databaseUserData);
       const databaseUser = await IntegrationUserRepo.createIntegrationUser(databaseUserData, session);
-      console.log('Database User created for Virtual Account:', databaseUser);
       if (!databaseUser) {
         throw new Error('Failed to create individual user in database');
       }
@@ -732,7 +724,6 @@ export class BrailsAdapter implements IProviderAdapter {
       Number(data.amount)
     );
     const createdCard = await IntegrationCardRepo.createIntegrationCard(databaseCardData);
-    console.log('Created Card in Database:', createdCard);
     return DatabaseMappers.mapDatabaseCardToUnified(createdCard);
   }
 
@@ -930,7 +921,6 @@ export class BrailsAdapter implements IProviderAdapter {
   }
 
   async freezeCard(workspaceId: string, cardId: string): Promise<UnifiedTypes.UnifiedCard> {
-    console.log('Freezing card with ID:', cardId);
     const existingCard = await IntegrationCardRepo.getIntegrationCardById(new Types.ObjectId(cardId));
     if (
       !existingCard ||
@@ -941,7 +931,6 @@ export class BrailsAdapter implements IProviderAdapter {
     }
 
     const response = await this.brails.BrailRequests.freezeCard({ cardId: existingCard.providerCardId });
-    console.log('Brails Freeze Card Response:', response);
     const updatedCard = await IntegrationCardRepo.updateIntegrationCard(existingCard._id, {
       status: IntegrationCardStatus.Frozen
     });
@@ -963,7 +952,6 @@ export class BrailsAdapter implements IProviderAdapter {
     }
 
     const response = await this.brails.BrailRequests.unfreezeCard({ cardId: existingCard.providerCardId });
-    console.log('Brails Freeze Card Response:', response);
     const updatedCard = await IntegrationCardRepo.updateIntegrationCard(existingCard._id, {
       status: IntegrationCardStatus.Active
     });
@@ -1060,10 +1048,8 @@ export class BrailsAdapter implements IProviderAdapter {
       cardBrand: data.cardBrand
     };
 
-    console.log('Brails Data:', brailsData);
     // Call Brails API
     const response = await this.brails.BrailRequests.registerVirtualCardUser(brailsData);
-    console.log('Brails Response:', response);
     if (!response.status) {
       throw new Error(`Failed to register virtual card user: ${response.message}`);
     }
@@ -1248,7 +1234,6 @@ export class BrailsAdapter implements IProviderAdapter {
     if (filters?.method) {
       dbFilter.transactionMethod = filters.method as IntegrationTransactionMethod;
     }
-    console.log('DB Filter for Transactions:', dbFilter);
     // Fetch from database
     const dbTransactions = await IntegrationTransactionRepo.getAllIntegrationTransactions(dbFilter, {
       limit: filters?.limit || filters?.perPage || 100,
@@ -1397,14 +1382,8 @@ export class BrailsAdapter implements IProviderAdapter {
 
   async addBeneficiary(workspaceId: string, data: UnifiedTypes.CreateBeneficiaryInput): Promise<UnifiedTypes.UnifiedBeneficiary> {
     const response = await this.brails.BrailRequests.addBeneficiary(data as unknown as BrailInterfaces.AddBeneficiaryRequestData);
-    console.log(
-      'Brails add beneficiary response:',
-      response,
-      response.data.destination.sender,
-      response.data.destination.beneficiary
-    );
+
     const databaseData = BrailMappers.mapBrailBeneficiaryToDatabase(response, new Types.ObjectId(workspaceId));
-    console.log('Mapped database beneficiary data:', databaseData);
     const databaseBeneficiary = await IntegrationPayoutDestinationRepo.createIntegrationPayoutDestination(databaseData);
     return DatabaseMappers.mapDatabaseBeneficiaryToUnified(databaseBeneficiary);
   }
@@ -1424,7 +1403,6 @@ export class BrailsAdapter implements IProviderAdapter {
   }
 
   async listBeneficiaries(workspaceId: string, filter: any): Promise<UnifiedTypes.UnifiedBeneficiary[]> {
-    console.log('Listing beneficiaries with filter:', filter);
     const beneficiaries = await IntegrationPayoutDestinationRepo.getAllIntegrationPayoutDestinations(
       {
         workspaceId: new Types.ObjectId(workspaceId),
@@ -1442,7 +1420,6 @@ export class BrailsAdapter implements IProviderAdapter {
 
   async listSupportedBanks(country: string, currency: string): Promise<UnifiedTypes.UnifiedSupportedBank[]> {
     const response = await this.brails.BrailRequests.listSupportedBanks(country, currency);
-    console.log('Brails supported banks response:', response);
     if (!response.data || !Array.isArray(response.data)) {
       return [];
     }
@@ -1465,7 +1442,6 @@ export class BrailsAdapter implements IProviderAdapter {
     ) {
       throw new ResourceNotFoundError(`Beneficiary ${data.beneficiaryId} not found`);
     }
-    console.log('Using beneficiary for payout:', existingDestination);
 
     // Get financial account for fee deduction
     const account = await FinancialAccountRepo.getFinancialAccountByWorkspaceIdAndCurrency(
@@ -1497,7 +1473,6 @@ export class BrailsAdapter implements IProviderAdapter {
       if (!existingDestination.providerData) {
         existingDestination.providerData = {};
       }
-      console.log('Existing destination provider data:', existingDestination.providerData);
       destinationType = existingDestination.providerData.destinationType || 'INDIVIDUAL'; // Most payouts are to individuals
       sourceType = existingDestination.providerData.senderType || 'BUSINESS';
       const channel = existingDestination.providerData.channel || undefined;
@@ -1529,8 +1504,6 @@ export class BrailsAdapter implements IProviderAdapter {
     );
     const databaseResponse = await IntegrationTransactionRepo.createIntegrationTransaction(databaseData);
     unifiedResponse.id = databaseResponse._id.toString();
-
-    console.log('Created payout transaction in database:', databaseResponse);
 
     return unifiedResponse;
   }
@@ -1617,7 +1590,6 @@ export class BrailsAdapter implements IProviderAdapter {
     toCurrency: string
   ): Promise<UnifiedTypes.UnifiedOfframpRate> {
     const response = await this.brails.BrailRequests.getExchangeRateByCurrency(fromCurrency);
-    console.log('Brails exchange rate response:', response);
     return BrailMappers.mapBrailExchangeRateToUnified(fromCurrency, response.data);
   }
 

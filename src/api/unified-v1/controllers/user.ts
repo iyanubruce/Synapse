@@ -8,7 +8,6 @@ export async function createUser(
   workspaceId: string,
   environment: string
 ): Promise<UnifiedTypes.CreateUserResponse | UnifiedTypes.CreateBusinessResponse> {
-  console.log(environment);
   const adapter = environment === 'sandbox' ? getSandboxProviderAdapter(provider) : getProviderAdapter(provider);
   return await adapter.createUser(userData, workspaceId);
 }
@@ -19,7 +18,6 @@ export async function createBusiness(
   workspaceId: string,
   environment: string
 ): Promise<UnifiedTypes.CreateBusinessResponse | UnifiedTypes.CreateUserResponse> {
-  console.log('SERVICE WORKSPACE ID:', workspaceId);
   const adapter = environment === 'sandbox' ? getSandboxProviderAdapter(provider) : getProviderAdapter(provider);
   return await adapter.createBusiness(businessData, workspaceId);
 }

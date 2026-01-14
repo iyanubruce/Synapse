@@ -65,7 +65,6 @@ export const generateKycLink = async (req: Request, res: Response, next: NextFun
   try {
     const workspaceId = res.locals.workspaceId;
     const environment = res.locals.environment;
-    console.log('req.params:', req.params, ' req.query, req.body);');
 
     const { userId } = req.params;
     const provider = req.query.provider as string;
