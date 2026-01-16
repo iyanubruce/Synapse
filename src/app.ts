@@ -13,6 +13,7 @@ import unifiedWebhooksRouter from './api/unified-v1/routes/webhooks';
 import adminRouter from './api/admin-routes';
 import { handleStripeWebhook } from './controllers/stripe-webhook-controller';
 import unifiedSandboxWebhooksRouter from './api/unified-v1/routes/webhooksSandbox';
+import { serverAdapter } from './config/bull-board';
 initializeRedis(new Redis(env.redis));
 const app: Application = express();
 
@@ -53,6 +54,25 @@ app.get('/outbound-ip', async (req, res) => {
   const data = await response.json();
   res.json(data);
 });
+
+// Bull Board UI - Protected route with authentication
+// const bullBoardAuth = (req: Request, res: Response, next: NextFunction) => {
+//   const authHeader = req.headers.authorization;
+
+//   if (!authHeader || !authHeader.startsWith('Bearer ')) {
+//     return res.status(401).json({ error: 'Unauthorized' });
+//   }
+
+//   const token = authHeader.substring(7);
+
+//   if (token !== env.queue.adminToken) {
+//     return res.status(403).json({ error: 'Forbidden' });
+//   }
+
+//   next();
+// };
+
+// app.use('/admin/queues', bullBoardAuth, serverAdapter.getRouter());
 
 // API routes
 app.use('/api/v1', v1Router);

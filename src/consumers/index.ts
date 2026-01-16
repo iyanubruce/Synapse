@@ -7,8 +7,6 @@ import env from '../config/env';
 import { initialize as initializeCron } from '../cron';
 import { init as initializeRedis } from '../utils/redis';
 
-initializeRedis(new Redis(env.redis));
-
 export const startConsumers = async () => {
   logger.info('Starting consumers');
 

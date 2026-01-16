@@ -13,6 +13,7 @@ import { Types } from 'mongoose';
 import stripeService from '../helpers/stripe';
 import logger from '../utils/logger';
 import mongoose from 'mongoose';
+import { emailQueue } from '../queues/email-queue';
 
 export async function signup(data: SignUpInput) {
   const { companyName, companyRegNo, region, email, password, firstName, lastName } = data;
@@ -125,19 +126,19 @@ export async function passwordReset(email: string) {
   await redis.set(tokenKey, user._id, 600);
 
   const resetLink = `${config.application.frontendUrl}/reset-password?token=${resetPasswordCode}`;
-  publishMessage(QUEUES.Email, {
-    type: NotificationConsumerType.Email,
+
+  emailQueue.add({
     emailTo: user.email,
-    emailFrom: config.application.systemEmailSender,
-    subject: 'Reset Your Levi Aggregator Password',
-    templateId: 'password-reset-link', // Updated for clarity
+    subject: 'Password Reset Request',
+    templateId: 'password-reset-template', // Placeholder, not used in Resend
     dynamicTemplateData: {
-      first_name: user.firstName,
       heading: 'Password Reset Request',
-      text: `Click the button below to securely reset your password. This link expires in 10 minutes.`,
+      first_name: user.firstName,
+      text: 'We received a request to reset your password. Click the button below to reset it:',
       resetLink
     }
   });
+
   return user.email;
 }
 

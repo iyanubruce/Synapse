@@ -15,7 +15,7 @@ export default {
     baseUrl: process.env.APP_URL || 'http://localhost:3500',
     isProd: process.env.NODE_ENV?.toLowerCase() === 'production',
     isDev: process.env.NODE_ENV?.toLowerCase() === 'development',
-    systemEmailSender: process.env.SYSTEM_EMAIL_SENDER || 'iyanuoluwawork@gmail.com',
+    systemEmailSender: process.env.SYSTEM_EMAIL_SENDER || 'iyanuoluwa@levifinance.co',
     rabbitMqUrl: process.env.RABBITMQ_URL || 'amqp://localhost',
     bullUsername: process.env.BULL_USERNAME,
     bullPassword: process.env.BULL_PASSWORD,
@@ -275,6 +275,9 @@ export default {
   },
   cron: {
     updateExchangeRate: process.env.CRON_UPDATE_EXCHANGE_RATE || '0 * * * *' // Every hour
+  },
+  queue: {
+    adminToken: process.env.QUEUE_ADMIN_TOKEN || 'superSecretAdminToken'
   },
   charges: {
     payoutCharge: Number(process.env.PAYOUT_CHARGE) || 0, // in cents,
