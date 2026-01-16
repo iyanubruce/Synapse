@@ -1,4 +1,5 @@
 import { Router } from 'express';
+
 import { signUpSchema, loginSchema, resetPasswordSchema, requestPasswordResetSchema } from '../../../validations/user';
 import { validate } from '../../middlewares/validate';
 import * as AuthRequestHandler from '../../request-handlers/auth';
