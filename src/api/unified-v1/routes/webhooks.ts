@@ -6,7 +6,7 @@ import * as WebhookController from '../controllers/webhookController';
 const router = Router();
 
 router.post('/graph', express.json(), WebhookController.handleGraphWebhook);
-router.post('/brails', WebhookController.handleBrailWebhook);
+router.post('/brails', express.json(), WebhookController.handleBrailWebhook);
 router.post('/hifi-bridge', WebhookController.handleHifiBridgeWebhook);
 
 export default router;
