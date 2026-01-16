@@ -13,7 +13,7 @@ import unifiedWebhooksRouter from './api/unified-v1/routes/webhooks';
 import adminRouter from './api/admin-routes';
 import { handleStripeWebhook } from './controllers/stripe-webhook-controller';
 import unifiedSandboxWebhooksRouter from './api/unified-v1/routes/webhooksSandbox';
-import { serverAdapter } from './config/bull-board';
+// import { serverAdapter } from './config/bull-board';
 initializeRedis(new Redis(env.redis));
 const app: Application = express();
 
