@@ -6,7 +6,8 @@ import config from '../config/env';
 export const emailQueue = new Queue('email', {
   redis: {
     host: config.redis.host,
-    port: config.redis.port
+    port: config.redis.port,
+    password: config.redis.password
   }
 });
 
