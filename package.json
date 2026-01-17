@@ -16,9 +16,6 @@
     "prettier-write": "prettier --write src",
     "deploy": "npm ci --include=dev && npm run build"
   },
-  "engines": {
-    "node": "20.x"
-  },
   "repository": {
     "type": "git",
     "url": "git+https://github.com/iyanubruce/Levi-Backend.git"
@@ -55,9 +52,6 @@
   "dependencies": {
     "@aws-sdk/client-s3": "^3.913.0",
     "@aws-sdk/s3-request-presigner": "^3.913.0",
-    "@bull-board/api": "^6.16.2",
-    "@bull-board/express": "^6.16.2",
-    "@bull-board/ui": "^6.16.2",
     "@google-cloud/storage": "^7.18.0",
     "@google-cloud/vision": "^5.3.4",
     "@joi/date": "^2.1.1",
