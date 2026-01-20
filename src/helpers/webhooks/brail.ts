@@ -1733,7 +1733,6 @@ async function handleBeneficiaryStatusSuccess(data: BeneficiaryStatusSuccessData
 async function handlePayoutTransferSuccess(data: any): Promise<any> {
   const payoutId = data.id;
 
-  // Implement logic to handle payout transfer success
   logger.info(`Brail payout transfer success synced [payout.transfer.success]: ${payoutId}`);
 
   const payout = await IntegrationTransactionRepo.getIntegrationTransactionByProviderId(payoutId);

@@ -5,7 +5,7 @@ import { BadRequestError } from '../../errors';
 import * as FinancialAccountRepo from '../../database/repositories/financial-account';
 import { IntegrationUserType } from '../../constants/integrations';
 import config from '../../config/env';
-interface HifiBridgeWebhookEvent {
+export interface HifiBridgeWebhookEvent {
   eventId: string;
   eventCategory: string;
   eventType: string;
@@ -50,7 +50,7 @@ export async function handleHifiBridgeWebhookEvent(eventData: HifiBridgeWebhookE
   if (handler) {
     return await handler(data);
   } else {
-    logger.info(`No handler found for Brail event type: ${eventCategory}`);
+    logger.info(`No handler found for Hifi Bridge event type: ${eventCategory}`);
   }
 }
 
@@ -66,7 +66,7 @@ interface UserWallets {
   };
 }
 
-interface UserStatusCreateData {
+export interface UserStatusCreateData {
   eventId: string;
   eventType: string;
   eventCategory: string;
