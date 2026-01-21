@@ -3,38 +3,47 @@ import logger from '../utils/logger';
 import { Consumer } from './consumer';
 import { AMQP_CLIENT, QUEUES } from '../utils/amqp-client';
 import { sendMail } from '../interfaces/resend';
-import joi from 'joi';
+import { z } from 'zod';
 
 const validatePayload = (payload: unknown) => {
-  const schema = joi
-    .object({
-      emailTo: joi.alternatives().try(joi.string().email().required(), joi.array().items(joi.string().email()).min(1).required()),
-      emailFrom: joi.string().email(),
-      subject: joi.string().required(),
-      templateId: joi.string().required(),
-      dynamicTemplateData: joi.object().required()
-    })
-    .unknown(true);
+  const schema = z.object({
+    emailTo: z.email(),
+    emailFrom: z.email().optional(),
+    subject: z.string(),
+    templateId: z.string(),
+    dynamicTemplateData: z
+      .object({
+        heading: z.string(),
+        first_name: z.string(),
+        text: z.string(),
+        resetLink: z.string().url()
+      })
+      .catchall(z.any())
+  });
 
-  return schema.validateAsync(payload, { stripUnknown: true });
+  return schema.parseAsync(payload);
 };
 
 export const emailConsumer = async () => {
-  const consumer = new Consumer(AMQP_CLIENT, QUEUES.Email, async (msg) => {
+  const consumer = new Consumer(AMQP_CLIENT, QUEUES.Emails, async (msg) => {
     const channel = consumer.getChannel();
-    if (!msg) return;
+    if (!msg) {
+      logger.info('no message found');
+      return;
+    }
 
     try {
+      logger.info('[Email Consumer] Message received');
       const content = JSON.parse(msg.content.toString());
       logger.info(`[Email Consumer] Processing: ${content.emailTo}`);
 
-      const validData = await validatePayload(content);
+      const validData = await validatePayload(content.data);
       await sendMail(validData);
 
       channel.ack(msg);
     } catch (error: any) {
       logger.error('[Email Consumer Error]', error);
-      channel.nack(msg, false, false); // don't requeue failed emails
+      channel.nack(msg, false, true); // don't requeue failed emails
     }
   });
 

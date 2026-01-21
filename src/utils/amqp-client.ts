@@ -7,7 +7,8 @@ export const AMQP_CLIENT = config.application.rabbitMqUrl;
 
 export enum QUEUES {
   Slack = 'slack',
-  Email = 'email'
+  Email = 'email',
+  Emails = 'emails'
 }
 
 export enum NotificationConsumerType {

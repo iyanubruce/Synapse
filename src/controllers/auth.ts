@@ -13,7 +13,6 @@ import { Types } from 'mongoose';
 import stripeService from '../helpers/stripe';
 import logger from '../utils/logger';
 import mongoose from 'mongoose';
-import { emailQueue } from '../queues/email-queue';
 
 export async function signup(data: SignUpInput) {
   const { companyName, companyRegNo, region, email, password, firstName, lastName } = data;
@@ -127,18 +126,20 @@ export async function passwordReset(email: string) {
 
   const resetLink = `${config.application.frontendUrl}/reset-password?token=${resetPasswordCode}`;
 
-  emailQueue.add({
-    emailTo: user.email,
-    subject: 'Password Reset Request',
-    templateId: 'password-reset-template', // Placeholder, not used in Resend
-    dynamicTemplateData: {
-      heading: 'Password Reset Request',
-      first_name: user.firstName,
-      text: 'We received a request to reset your password. Click the button below to reset it:',
-      resetLink
+  await publishMessage(QUEUES.Emails, {
+    type: NotificationConsumerType.Email,
+    data: {
+      emailTo: user.email,
+      subject: 'Password Reset Request',
+      templateId: 'password-reset-template', // Placeholder, not used in Resend
+      dynamicTemplateData: {
+        heading: 'Password Reset Request',
+        first_name: user.firstName,
+        text: 'We received a request to reset your password. Click the button below to reset it:',
+        resetLink
+      }
     }
   });
-
   return user.email;
 }
 
