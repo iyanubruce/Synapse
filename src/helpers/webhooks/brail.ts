@@ -21,6 +21,7 @@ import * as IntegrationUserRepo from '../../database/repositories/integrations/u
 import * as IntegrationPayoutDestinationRepo from '../../database/repositories/integrations/payout-destination';
 import * as FinancialAccountRepo from '../../database/repositories/financial-account';
 import config from '../../config/env';
+import { fi } from 'zod/v4/locales';
 
 const brailIntegration = new BrailIntegration();
 
@@ -103,7 +104,15 @@ async function handleTransactionDepositSuccess(data: TransactionDepositData): Pr
       );
       return;
     }
-
+    const financialAccount = await FinancialAccountRepo.getFinancialAccountByWorkspaceIdAndCurrency(
+      localAccount.workspaceId,
+      data.currency.toUpperCase()
+    );
+    if (!financialAccount) {
+      throw new Error(
+        `Financial account for workspace ID ${localAccount.workspaceId} not found. localAccount : ${localAccount}, data: ${data}`
+      );
+    }
     session = await mongoose.startSession();
     session.startTransaction();
 
@@ -144,11 +153,17 @@ async function handleTransactionDepositSuccess(data: TransactionDepositData): Pr
     if (!createdTransaction) {
       throw new Error(`Failed to create transaction for Brail deposit ${data.id}`);
     }
-
+    
+    const amount = Number(data.amount);
+    if (isNaN(amount)) {
+      throw new Error(`Invalid amount received: ${data.amount}`);
+    }
+    
+    await FinancialAccountRepo.incrementBalance(financialAccount.id, amount, session);
     const currentBalance = localAccount.balance?.current ?? 0;
     await IntegrationBankAccountRepo.updateIntegrationAccount(
       localAccount._id,
-      { balance: { ...localAccount.balance, current: currentBalance + parseInt(data.amount) } },
+      { balance: { ...localAccount.balance, current: currentBalance + amount } },
       session
     );
 

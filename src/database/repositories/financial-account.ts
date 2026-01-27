@@ -2,29 +2,11 @@ import FinancialAccount, { FinancialAccountAttributes } from '../models/financia
 import { ClientSession, Types } from 'mongoose';
 
 export async function createFinancialAccount(
-  data: {
-    workspaceId: Types.ObjectId;
-    stripeCustomerId: string;
-    balance?: number;
-    currency?: string;
-  },
+  data: Partial<FinancialAccountAttributes>,
   session?: ClientSession
 ): Promise<FinancialAccountAttributes> {
-  const query = FinancialAccount.findOneAndUpdate(
-    {
-      workspaceId: data.workspaceId,
-      stripeCustomerId: data.stripeCustomerId,
-      currency: data.currency || 'USD'
-    },
-    data,
-    { new: true, upsert: true }
-  );
-
-  if (session) {
-    query.session(session);
-  }
-
-  return await query.exec();
+  const newAccount = new FinancialAccount(data);
+  return session ? await newAccount.save({ session }) : await newAccount.save();
 }
 
 export async function updateFinancialAccount(
@@ -32,7 +14,18 @@ export async function updateFinancialAccount(
   data: Partial<FinancialAccountAttributes>,
   session?: ClientSession
 ): Promise<FinancialAccountAttributes | null> {
-  const query = FinancialAccount.findByIdAndUpdate(accountId, data, { new: true });
+  const query = FinancialAccount.findByIdAndUpdate(accountId, { $set: data }, { new: true });
+  if (session) {
+    query.session(session);
+  }
+  return await query.exec();
+}
+export async function getAllFinancialAccounts(
+  limit: number = 50,
+  skip: number = 0,
+  session?: ClientSession
+): Promise<FinancialAccountAttributes[]> {
+  const query = FinancialAccount.find().limit(limit).skip(skip);
   if (session) {
     query.session(session);
   }
@@ -49,11 +42,32 @@ export async function getFinancialAccountByStripeCustomerId(
   return await query.exec();
 }
 
+export async function getFinancialAccountByProviderId(
+  providerId: string,
+  session?: ClientSession
+): Promise<FinancialAccountAttributes | null> {
+  const query = FinancialAccount.findOne({ providerId });
+  if (session) {
+    query.session(session);
+  }
+  return await query.exec();
+}
+
 export async function getFinancialAccountByWorkspaceId(
   workspaceId: Types.ObjectId,
   session?: ClientSession
 ): Promise<FinancialAccountAttributes | null> {
   const query = FinancialAccount.findOne({ workspaceId });
+  if (session) {
+    query.session(session);
+  }
+  return await query.exec();
+}
+export async function getFinancialAccountsByWorkspaceId(
+  workspaceId: Types.ObjectId,
+  session?: ClientSession
+): Promise<FinancialAccountAttributes[]> {
+  const query = FinancialAccount.find({ workspaceId });
   if (session) {
     query.session(session);
   }
@@ -66,17 +80,6 @@ export async function getFinancialAccountByWorkspaceIdAndCurrency(
   session?: ClientSession
 ): Promise<FinancialAccountAttributes | null> {
   const query = FinancialAccount.findOne({ workspaceId, currency });
-  if (session) {
-    query.session(session);
-  }
-  return await query.exec();
-}
-export async function getFinancialAccountByStripeCustomerIdAndCurrency(
-  stripeCustomerId: string,
-  currency: string,
-  session?: ClientSession
-): Promise<FinancialAccountAttributes | null> {
-  const query = FinancialAccount.findOne({ stripeCustomerId, currency });
   if (session) {
     query.session(session);
   }
@@ -153,6 +156,17 @@ export async function updateStatus(
   session?: ClientSession
 ): Promise<FinancialAccountAttributes | null> {
   const query = FinancialAccount.findOneAndUpdate({ workspaceId }, { status }, { new: true });
+  if (session) {
+    query.session(session);
+  }
+  return await query.exec();
+}
+
+export async function getFinancialAccountBySubAccountId(
+  subAccountId: string | Types.ObjectId,
+  session?: ClientSession
+): Promise<FinancialAccountAttributes | null> {
+  const query = FinancialAccount.findOne({ subAccountId });
   if (session) {
     query.session(session);
   }

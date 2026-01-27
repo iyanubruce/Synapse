@@ -1,4 +1,5 @@
 import * as dotenv from 'dotenv';
+import { mongo } from 'mongoose';
 
 // import { defaultMaxListeners } from 'events';
 // import { application } from 'express';
@@ -29,12 +30,18 @@ export default {
       mongodb_uri: process.env.MONGODB_URI || '',
       showDBlogs: process.env.DB_SHOW_LOGS || 'true'
     },
+    testing: {
+      database: {
+        mongodb_uri: process.env.MONGODB_TEST_URI || ''
+      }
+    },
     timezone: {
       last_login: process.env.TIMEZONE_LAST_LOGIN || '+01:00',
       database_timezone: process.env.DATABASE_TIMEZONE || '+01:00',
       application_timezone: process.env.REPORT_TIMEZONE || '+01:00'
     }
   },
+  masterBusinessID: process.env.MASTER_BUSINESS_ID || 'string',
   redis: {
     url: process.env.REDIS_URL || '',
     host: process.env.REDIS_HOST || '127.0.0.1',

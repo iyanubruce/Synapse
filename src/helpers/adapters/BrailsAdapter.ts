@@ -40,10 +40,9 @@ import { IntegrationTransactionAttributes } from '../../database/models/integrat
 import * as FinancialAccountRepo from '../../database/repositories/financial-account';
 import { CurrencyEnum } from '../../database/models/financial-account';
 import config from '../../config/env';
-import { calculateBalanceAfterDeduction } from '../utilities';
 import { convertCurrency } from '../../cron/tasks/update-exchange-rates';
-import e from 'cors';
-
+import * as FinancialAccountTransactionRepo from '../../database/repositories/transaction';
+import { OperationType } from '../../constants/financial-account-transactions';
 export class BrailsAdapter implements IProviderAdapter {
   private brails: BrailIntegration;
 
@@ -606,8 +605,19 @@ export class BrailsAdapter implements IProviderAdapter {
     session.startTransaction();
     try {
       const charge = config.charges.virtualAccountCreationCharge / 100;
-      await FinancialAccountRepo.deductFromFinancialAccount(account._id, charge, session);
-
+      const updatedAccount = await FinancialAccountRepo.deductFromFinancialAccount(account._id, charge, session);
+      await FinancialAccountTransactionRepo.createTransaction(
+        {
+          workspaceId: new Types.ObjectId(workspaceId),
+          financialAccountId: account._id,
+          balanceAfter: updatedAccount?.balance!,
+          type: 'debit',
+          amount: charge,
+          operationType: OperationType.VIRTUAL_ACCOUNT_CREATION,
+          description: `Charge for creating Brails virtual account`
+        },
+        session
+      );
       const response = await this.brails.BrailRequests.createVirtualAccount(requestData);
       const virtualAccountUser = await this.brails.BrailRequests.getCustomer(response.data.customerId);
       const databaseUserData = BrailMappers.mapBrailsGetCustomerToDatabaseUser(workspaceId, virtualAccountUser);
@@ -703,8 +713,26 @@ export class BrailsAdapter implements IProviderAdapter {
       throw new BadRequestError('Minimum amount to fund card is $2.00');
     }
     try {
+      let fundCharge = 0;
+      if (data.amount > 100000) {
+        fundCharge = (Number(config.integrations.brails.charges.virtualCard.topUpAbove100) / 100) * data.amount;
+      } else {
+        fundCharge = Number(config.integrations.brails.charges.virtualCard.topUpBelow100);
+      }
       const charge = config.integrations.brails.charges.virtualCard.creation + config.charges.virtualAccountCreationCharge / 100;
-      await FinancialAccountRepo.deductFromFinancialAccount(account._id, charge + Number(data.amount / 100), session);
+      const updatedAccount = await FinancialAccountRepo.deductFromFinancialAccount(account._id, charge + fundCharge, session);
+      await FinancialAccountTransactionRepo.createTransaction(
+        {
+          workspaceId: new Types.ObjectId(workspaceId),
+          financialAccountId: account._id,
+          type: 'debit',
+          amount: charge,
+          operationType: OperationType.CARD_CREATION,
+          balanceAfter: updatedAccount?.balance!,
+          description: 'Charge for creating Brails card'
+        },
+        session
+      );
       response = await this.brails.BrailRequests.createCard(requestData);
       await session.commitTransaction();
     } catch (error) {
@@ -780,14 +808,26 @@ export class BrailsAdapter implements IProviderAdapter {
             ? config.integrations.brails.charges.virtualCard.topUpBelow100
             : config.integrations.brails.charges.virtualCard.topUpAbove100;
         const charge = brailTopUpCardCharge + requestData.amount;
-        await FinancialAccountRepo.deductFromFinancialAccount(account?._id, charge, accountSession);
+        const updatedAccount = await FinancialAccountRepo.deductFromFinancialAccount(account?._id, charge, accountSession);
+        await FinancialAccountTransactionRepo.createTransaction(
+          {
+            workspaceId: new Types.ObjectId(workspaceId),
+            financialAccountId: account!._id,
+            balanceAfter: updatedAccount?.balance!,
+            type: 'debit',
+            amount: charge,
+            operationType: OperationType.CARD_FUNDING,
+            description: `Funding card ${existingCard._id} with Brails`
+          },
+          accountSession
+        );
         response = await this.brails.BrailRequests.topUpCard(requestData);
-        accountSession.commitTransaction();
+        await accountSession.commitTransaction();
       } catch (error) {
-        accountSession.abortTransaction();
+        await accountSession.abortTransaction();
         throw error;
       } finally {
-        accountSession.endSession();
+        await accountSession.endSession();
       }
 
       if (!response) {
@@ -844,7 +884,7 @@ export class BrailsAdapter implements IProviderAdapter {
       await session.abortTransaction();
       throw error;
     } finally {
-      session.endSession();
+      await session.endSession();
     }
   }
 
@@ -916,7 +956,7 @@ export class BrailsAdapter implements IProviderAdapter {
       await session.abortTransaction();
       throw error;
     } finally {
-      session.endSession();
+      await session.endSession();
     }
   }
 
@@ -1485,7 +1525,19 @@ export class BrailsAdapter implements IProviderAdapter {
       }
 
       await session.withTransaction(async () => {
-        await FinancialAccountRepo.deductFromFinancialAccount(account._id, fee + usdAmount, session);
+        const updatedAccount = await FinancialAccountRepo.deductFromFinancialAccount(account._id, fee + usdAmount, session);
+        await FinancialAccountTransactionRepo.createTransaction(
+          {
+            workspaceId: new Types.ObjectId(workspaceId),
+            financialAccountId: account._id,
+            balanceAfter: updatedAccount?.balance!,
+            type: 'debit',
+            amount: fee + usdAmount,
+            operationType: OperationType.PAYOUT,
+            description: `Creating payout to beneficiary ${existingDestination._id} with Brails`
+          },
+          session
+        );
         response = await this.brails.BrailRequests.initiatePayout(brailsData);
       });
     } catch (error) {

@@ -9,7 +9,7 @@ import workspaceRouter from './workspace';
 import routingRouter from './routing';
 import userRouter from './user';
 import transactionsRouter from './transactions';
-import walletRouter from './wallet';
+import virtualAccountRouter from './virtual-account';
 const v1Router = Router();
 
 v1Router.use('/auth', authRouter);
@@ -20,7 +20,7 @@ v1Router.use('/compliance', complianceRouter);
 v1Router.use('/workspace', workspaceRouter);
 v1Router.use('/routing', routingRouter);
 v1Router.use('/user', userRouter);
-v1Router.use('/wallet', walletRouter);
+v1Router.use('/virtual-account', virtualAccountRouter);
 v1Router.use('/transactions', transactionsRouter);
 
 export default v1Router;

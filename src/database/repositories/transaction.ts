@@ -1,6 +1,6 @@
 import Transaction, { TransactionAttributes } from '../models/transaction';
 import { ClientSession, Types } from 'mongoose';
-
+import { OperationType } from '../../constants/financial-account-transactions';
 export async function createTransaction(
   data: {
     workspaceId: string | Types.ObjectId;
@@ -8,10 +8,8 @@ export async function createTransaction(
     type: 'credit' | 'debit' | 'refund';
     amount: number;
     balanceAfter: number;
-    operationType: 'card_payment' | 'payout' | 'card_creation' | 'api_call' | 'subscription' | 'refund' | 'adjustment' | 'other';
+    operationType: OperationType;
     description: string;
-    stripePaymentIntentId?: string;
-    stripeChargeId?: string;
     status?: 'completed' | 'pending' | 'failed';
     metadata?: Record<string, any>;
   },
@@ -41,28 +39,6 @@ export async function getTransactionsByFinancialAccountId(
   session?: ClientSession
 ): Promise<TransactionAttributes[]> {
   const query = Transaction.find({ financialAccountId }).sort({ createdAt: -1 }).limit(limit).skip(skip);
-  if (session) {
-    query.session(session);
-  }
-  return await query.exec();
-}
-
-export async function getTransactionByStripePaymentIntentId(
-  stripePaymentIntentId: string,
-  session?: ClientSession
-): Promise<TransactionAttributes | null> {
-  const query = Transaction.findOne({ stripePaymentIntentId });
-  if (session) {
-    query.session(session);
-  }
-  return await query.exec();
-}
-
-export async function getTransactionByStripeChargeId(
-  stripeChargeId: string,
-  session?: ClientSession
-): Promise<TransactionAttributes | null> {
-  const query = Transaction.findOne({ stripeChargeId });
   if (session) {
     query.session(session);
   }

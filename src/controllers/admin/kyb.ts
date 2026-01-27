@@ -8,7 +8,8 @@ import { BadRequestError } from '../../errors';
 import { findUserByWorkspaceId } from '../../database/repositories/user';
 import { Types } from 'mongoose';
 import { getSignedUrl } from '../file';
-
+import { publishMessage, QUEUES } from '../../utils/amqp-client';
+import workspace from 'src/api/v1/routes/workspace';
 export const verifyBusiness = async (data: { workspaceId: string }, admin: UserAttributes) => {
   const existingProfile = await findExistingComplianceProfile(new ObjectId(data.workspaceId));
   if (!existingProfile) {
@@ -23,10 +24,14 @@ export const verifyBusiness = async (data: { workspaceId: string }, admin: UserA
   }
   logger.info(`Admin user ${admin._id} set workspace ${data.workspaceId} as verified.`);
   const user = await findUserByWorkspaceId(new ObjectId(existingProfile.workspaceId));
+
   if (!user) {
     throw new BadRequestError('User not found for the specified workspace');
   }
-
+  await publishMessage(QUEUES.CreateVirtualAccounts, {
+    workspaceId: data.workspaceId.toString(),
+    businessName: existingProfile.businessName || 'Business'
+  });
   return updatedProfile;
 };
 

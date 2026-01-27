@@ -21,8 +21,13 @@ import { IntegrationCardAttributes } from '../../../database/models/integrations
 import { FinancialAccountAttributes } from '../../../database/models/financial-account';
 import { IntegrationUserAttributes } from '../../../database/models/integrations/user';
 import { IntegrationTransactionAttributes } from '../../../database/models/integrations/transaction';
+import config from '../../../config/env';
+import { logger } from '@sentry/node';
 
-// Minimal mocking - only for external HTTP calls to Brails service
+const MONGODB_TEST_URI = config.application.testing.database.mongodb_uri;
+const MAX_RETRIES = 5;
+const RETRY_DELAY_MS = 1000;
+
 jest.mock('../../../integrations/brails', () => {
   return jest.fn().mockImplementation(() => ({
     BrailRequests: {
@@ -60,10 +65,6 @@ jest.mock('../../../integrations/brails', () => {
   }));
 });
 
-const MONGODB_TEST_URI =
-  process.env.MONGODB_TEST_URI ||
-  'mongodb+srv://iyanuoluwa938_db_use:e9FMbhOARgfdENmA@cluster0.eaujkah.mongodb.net/levi_aggregator_test?retryWrites=true&w=majority&appName=LeviAggregator';
-
 describe('Brail Webhook Handlers - Integration Tests', () => {
   let testWorkspaceId: mongoose.Types.ObjectId;
   let testIntegrationUserId: mongoose.Types.ObjectId;
@@ -72,16 +73,37 @@ describe('Brail Webhook Handlers - Integration Tests', () => {
   let testFinancialAccount: FinancialAccountAttributes;
   let testIntegrationUser: IntegrationUserAttributes;
   let testPayoutTransaction: IntegrationTransactionAttributes;
+
   beforeAll(async () => {
+    if (!MONGODB_TEST_URI) {
+      throw new Error(
+        'MONGODB_TEST_URI environment variable is not set. Please set it to run integration tests.\n' +
+          'Example: MONGODB_TEST_URI="mongodb://localhost:27017/test-db" npm test'
+      );
+    }
+
     if (mongoose.connection.readyState === 0) {
-      try {
-        await mongoose.connect(MONGODB_TEST_URI);
-      } catch (error: unknown) {
-        console.warn(`⚠️ MongoDB connection attempt failed: ${(error as Error).message}`);
-        throw error;
+      let attempts = 0;
+      while (attempts < MAX_RETRIES) {
+        try {
+          await mongoose.connect(MONGODB_TEST_URI);
+          break;
+        } catch (error: unknown) {
+          attempts++;
+          logger.warn(`⚠️ MongoDB connection attempt ${attempts} failed: ${(error as Error).message}`);
+
+          if (attempts < MAX_RETRIES) {
+            await new Promise((resolve) => setTimeout(resolve, RETRY_DELAY_MS));
+          }
+        }
+      }
+      if (attempts >= MAX_RETRIES) {
+        const errorMessage = 'Failed to connect to MongoDB after maximum retries';
+        logger.error(`⚠️ ${errorMessage}`);
+        throw new Error(errorMessage);
       }
     }
-  });
+  }, 30000);
 
   afterAll(async () => {
     await mongoose.connection.dropDatabase();

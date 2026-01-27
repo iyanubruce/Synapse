@@ -45,6 +45,8 @@ import { CurrencyEnum } from '../../database/models/financial-account';
 import config from '../../config/env';
 import { calculateBalanceAfterDeduction } from '../utilities';
 import { convertCurrency } from '../../cron/tasks/update-exchange-rates';
+import * as FinancialAccountTransactionRepo from '../../database/repositories/transaction';
+import { OperationType } from '../../constants/financial-account-transactions';
 
 export class GraphAdapter implements IProviderAdapter {
   private graph: GraphIntegration;
@@ -555,8 +557,19 @@ export class GraphAdapter implements IProviderAdapter {
 
     try {
       const charge = config.charges.bankAccountCreationCharge / 100;
-      await FinancialAccountRepo.deductFromFinancialAccount(account._id, charge, session);
-
+      const updatedAccount = await FinancialAccountRepo.deductFromFinancialAccount(account._id, charge, session);
+      await FinancialAccountTransactionRepo.createTransaction(
+        {
+          workspaceId: new Types.ObjectId(workspaceId),
+          financialAccountId: account._id,
+          balanceAfter: updatedAccount?.balance!,
+          type: 'debit',
+          amount: charge,
+          operationType: OperationType.BANK_ACCOUNT_CREATION,
+          description: `Creating bank account for user ${existingUser._id} with Graph`
+        },
+        session
+      );
       const requestData = GraphMappers.mapToGraphBankAccount(data, existingUser.providerUserId);
       createResponse = await this.graph.GraphRequests.createAccount(requestData);
       accountDetails = await this.graph.GraphRequests.fetchBankAccount(createResponse.data.id);
@@ -813,8 +826,19 @@ export class GraphAdapter implements IProviderAdapter {
         data.funding_amount = 0;
       }
       const charge = config.charges.virtualCardCreationCharge / 100 + data.funding_amount! / 100;
-      await FinancialAccountRepo.deductFromFinancialAccount(account._id, charge, session);
-
+      const updatedAccount = await FinancialAccountRepo.deductFromFinancialAccount(account._id, charge, session);
+      await FinancialAccountTransactionRepo.createTransaction(
+        {
+          workspaceId: new Types.ObjectId(workspaceId),
+          financialAccountId: account._id,
+          balanceAfter: updatedAccount?.balance!,
+          type: 'debit',
+          amount: charge,
+          operationType: OperationType.VIRTUAL_ACCOUNT_CREATION,
+          description: `Creating virtual account for user ${existingUser._id} with Graph`
+        },
+        session
+      );
       const requestData = GraphMappers.mapToGraphCard(data);
       response = await this.graph.GraphRequests.createCard(requestData);
 
@@ -879,8 +903,19 @@ export class GraphAdapter implements IProviderAdapter {
       const charge = data.amount / 100;
 
       const requestData = GraphMappers.mapToGraphFundCard(data, existingCard.providerCardId);
-      await FinancialAccountRepo.deductFromFinancialAccount(account._id, charge, session);
-      // Add idempotency if your Graph client supports it
+      const updatedAccount = await FinancialAccountRepo.deductFromFinancialAccount(account._id, charge, session);
+      await FinancialAccountTransactionRepo.createTransaction(
+        {
+          workspaceId: new Types.ObjectId(workspaceId),
+          financialAccountId: account._id,
+          balanceAfter: updatedAccount?.balance!,
+          type: 'debit',
+          amount: charge,
+          operationType: OperationType.CARD_FUNDING,
+          description: `Funding virtual card ${existingCard._id} with Graph`
+        },
+        session
+      );
       const response = await this.graph.GraphRequests.fundCard(requestData);
 
       // CRITICAL: Only proceed if Graph says it actually succeeded
@@ -963,8 +998,20 @@ export class GraphAdapter implements IProviderAdapter {
     session.startTransaction();
 
     try {
-      const charge = data.amount / 100;
-      await FinancialAccountRepo.incrementBalance(account._id, charge, session);
+      const amount = data.amount / 100;
+      await FinancialAccountRepo.incrementBalance(account._id, amount, session);
+      await FinancialAccountTransactionRepo.createTransaction(
+        {
+          workspaceId: new Types.ObjectId(workspaceId),
+          financialAccountId: account._id,
+          balanceAfter: (account.balance || 0) + amount,
+          type: 'credit',
+          amount: amount,
+          operationType: OperationType.WITHDRAWAL,
+          description: `Withdrawing from virtual card ${existingCard._id} with Graph`
+        },
+        session
+      );
       const response = await this.graph.GraphRequests.withdrawFunds(requestData);
 
       // CRITICAL: Only proceed if Graph reports actual success
@@ -1148,7 +1195,19 @@ export class GraphAdapter implements IProviderAdapter {
 
     try {
       const refundAmount = card.data.balance / 100;
-      await FinancialAccountRepo.incrementBalance(account._id, refundAmount, session);
+      const updatedAccount = await FinancialAccountRepo.incrementBalance(account._id, refundAmount, session);
+      await FinancialAccountTransactionRepo.createTransaction(
+        {
+          workspaceId: new Types.ObjectId(workspaceId),
+          financialAccountId: account._id,
+          balanceAfter: updatedAccount?.balance!,
+          type: 'credit',
+          amount: refundAmount,
+          operationType: OperationType.CARD_TERMINATION,
+          description: `Refund from terminating virtual card ${existingCard._id} with Graph`
+        },
+        session
+      );
       await this.graph.GraphRequests.closeCard(existingCard.providerCardId);
 
       await session.commitTransaction();
@@ -1584,21 +1643,45 @@ export class GraphAdapter implements IProviderAdapter {
       }
 
       if (existingDestination.currency !== 'USD') {
-        const charge = await convertCurrency(config.integrations.graph.charges.ngnPayoutCharge, 'NGN', 'USD');
+        const charge = await convertCurrency(config.integrations.graph.charges.ngnPayoutCharge + data.amount, 'NGN', 'USD');
         if (!charge) {
           throw new BadGatewayError('Failed to convert currency for payout charge');
         }
         await session.withTransaction(async () => {
-          const newBalance = calculateBalanceAfterDeduction(account.balance, data.amount, charge);
-          await FinancialAccountRepo.setBalance(workspaceId, newBalance, session);
-
+          const updatedAccount = await FinancialAccountRepo.deductFromFinancialAccount(account._id, charge, session);
+          await FinancialAccountTransactionRepo.createTransaction(
+            {
+              workspaceId: new Types.ObjectId(workspaceId),
+              financialAccountId: account._id,
+              balanceAfter: updatedAccount?.balance!,
+              type: 'debit',
+              amount: charge,
+              operationType: OperationType.PAYOUT,
+              description: `Payout charge for payout to destination ${existingDestination._id} with Graph`
+            },
+            session
+          );
           response = await this.graph.GraphRequests.createPayout(graphData);
         });
       } else {
         await session.withTransaction(async () => {
-          const newBalance = calculateBalanceAfterDeduction(account.balance, data.amount, config.charges.payoutCharge);
-          await FinancialAccountRepo.setBalance(workspaceId, newBalance, session);
-
+          const updatedAccount = await FinancialAccountRepo.deductFromFinancialAccount(
+            account._id,
+            Math.floor(data.amount / 100 + Number(config.charges.payoutCharge)) / 100,
+            session
+          );
+          await FinancialAccountTransactionRepo.createTransaction(
+            {
+              workspaceId: new Types.ObjectId(workspaceId),
+              financialAccountId: account._id,
+              balanceAfter: updatedAccount?.balance!,
+              type: 'debit',
+              amount: Math.floor(data.amount / 100 + Number(config.charges.payoutCharge)) / 100,
+              operationType: OperationType.PAYOUT,
+              description: `Payout to destination ${existingDestination._id} with Graph`
+            },
+            session
+          );
           response = await this.graph.GraphRequests.createPayout(graphData);
         });
       }

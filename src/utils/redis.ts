@@ -52,7 +52,9 @@ export const redisInstance = (): any => {
 };
 
 export const set = async (key: string, value: any, expiryInSeconds: number | null = null): Promise<any> => {
-  const setValue = await client.set(key, value);
+  const serialized = typeof value === 'string' ? value : JSON.stringify(value);
+  const setValue = await client.set(key, serialized);
+
   if (expiryInSeconds) {
     client.expire(key, expiryInSeconds);
   }

@@ -1,4 +1,5 @@
 import mongoose, { Schema, Document, Types } from 'mongoose';
+import { OperationType } from '../../constants/financial-account-transactions';
 
 export interface TransactionAttributes extends Document {
   _id: Types.ObjectId;
@@ -6,19 +7,8 @@ export interface TransactionAttributes extends Document {
   type: 'credit' | 'debit' | 'refund';
   amount: number; // in dollars
   balanceAfter: number;
-  operationType:
-    | 'card_payment'
-    | 'payout'
-    | 'card_creation'
-    | 'api_call'
-    | 'subscription'
-    | 'refund'
-    | 'adjustment'
-    | 'fund_wallet'
-    | 'other';
+  operationType: OperationType;
   description: string;
-  stripePaymentIntentId?: string;
-  stripeChargeId?: string;
   status: 'completed' | 'pending' | 'failed';
   metadata?: Record<string, any>;
   createdAt?: Date;
@@ -37,12 +27,10 @@ const transactionSchema = new Schema<TransactionAttributes>(
     balanceAfter: { type: Number, required: true },
     operationType: {
       type: String,
-      enum: ['card_payment', 'payout', 'card_creation', 'api_call', 'subscription', 'refund', 'adjustment', 'other'],
+      enum: Object.values(OperationType),
       required: true
     },
     description: { type: String, required: true },
-    stripePaymentIntentId: { type: String },
-    stripeChargeId: { type: String },
     status: {
       type: String,
       enum: ['completed', 'pending', 'failed'],
@@ -56,8 +44,6 @@ const transactionSchema = new Schema<TransactionAttributes>(
 // Indexes for efficient querying
 transactionSchema.index({ workspaceId: 1, createdAt: -1 });
 transactionSchema.index({ financialAccountId: 1, createdAt: -1 });
-transactionSchema.index({ stripePaymentIntentId: 1 });
-transactionSchema.index({ stripeChargeId: 1 });
 
 const Transaction = mongoose.model<TransactionAttributes>('Transaction', transactionSchema);
 

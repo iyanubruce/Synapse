@@ -3,7 +3,7 @@ import logger from '../utils/logger';
 import * as financialAccountRepo from '../database/repositories/financial-account';
 import * as transactionRepo from '../database/repositories/transaction';
 import { StripePaymentIntentType } from '../constants/stripe';
-
+import { OperationType } from '../constants/financial-account-transactions';
 interface WebhookHandler {
   (event: Stripe.Event): Promise<void>;
 }
@@ -59,9 +59,8 @@ async function handlePaymentIntentSucceeded(event: Stripe.Event): Promise<void> 
         amount: amountInDollars,
         // The balance after should be handled by the repo function atomically
         balanceAfter: account.balance,
-        operationType: 'other', // Specific type for funding via Stripe
+        operationType: OperationType.OTHER, // Specific type for funding via Stripe
         description: paymentIntent.description || 'Wallet funding via card',
-        stripePaymentIntentId: paymentIntent.id,
         status: 'completed',
         metadata: {}
       });

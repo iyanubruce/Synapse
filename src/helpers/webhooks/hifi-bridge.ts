@@ -184,7 +184,42 @@ async function handleKycDataUpdate(data: KycDataUpdateData) {
   };
 }
 
-async function handleKycDataCreate(data: any) {
+interface RailStatus {
+  status: string;
+  message: string;
+  warnings: string[];
+}
+
+interface PaymentRailStatus {
+  [railName: string]: RailStatus;
+}
+
+interface CurrencyRails {
+  [currency: string]: PaymentRailStatus;
+}
+
+interface RegionKycStatus {
+  limit: Record<string, any>;
+  onRamp: CurrencyRails;
+  status: string;
+  message: string;
+  offRamp: CurrencyRails;
+  warnings: string[];
+}
+
+interface KycStatusCreateData {
+  eventId: string;
+  eventType: string;
+  eventCategory: string;
+  eventAction: string;
+  userId: string;
+  createdAt?: string;
+  timestamp?: string;
+  version?: string;
+  [region: string]: string | RegionKycStatus | undefined;
+}
+
+async function handleKycDataCreate(data: KycStatusCreateData) {
   logger.info(`Handling KYC.STATUS.CREATE event for user ID: ${data.userId}`);
   const user = await IntegrationUserRepo.getIntegrationUserByProviderId(data.userId);
 

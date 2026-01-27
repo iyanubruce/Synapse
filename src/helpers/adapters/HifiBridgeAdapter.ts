@@ -41,9 +41,10 @@ import { IntegrationTransactionAttributes } from '../../database/models/integrat
 import * as FinancialAccountRepo from '../../database/repositories/financial-account';
 import { CurrencyEnum } from '../../database/models/financial-account';
 import config from '../../config/env';
-import { calculateBalanceAfterDeduction } from '../utilities';
 import { convertCurrency } from '../../cron/tasks/update-exchange-rates';
 import logger from '../../utils/logger';
+import * as FinancialAccountTransactionRepo from '../../database/repositories/transaction';
+import { OperationType } from '../../constants/financial-account-transactions';
 
 export class HifiBridgeAdapter implements IProviderAdapter {
   private hifiBridge: HifiBridgeIntegration;
@@ -981,8 +982,19 @@ export class HifiBridgeAdapter implements IProviderAdapter {
     let createResponse;
     try {
       const charge = config.charges.virtualAccountCreationCharge / 100;
-      // Deduct creation fee from financial account
-      const deduction = await FinancialAccountRepo.deductFromFinancialAccount(account._id, charge, session);
+      const updatedAccount = await FinancialAccountRepo.deductFromFinancialAccount(account._id, charge, session);
+      await FinancialAccountTransactionRepo.createTransaction(
+        {
+          workspaceId: new Types.ObjectId(workspaceId),
+          financialAccountId: account._id,
+          balanceAfter: updatedAccount?.balance!,
+          type: 'debit',
+          amount: charge,
+          operationType: OperationType.VIRTUAL_ACCOUNT_CREATION,
+          description: `Virtual account creation charge for user ${existingUser._id} with HifiBridge`
+        },
+        session
+      );
       createResponse = await this.hifiBridge.HifiBridgeRequests.createVirtualAccount(
         existingUser.providerUserId,
         data as unknown as HifiBridgeInterfaces.CreateVirtualAccountRequestData
@@ -1832,7 +1844,19 @@ export class HifiBridgeAdapter implements IProviderAdapter {
       }
 
       await session.withTransaction(async () => {
-        await FinancialAccountRepo.deductFromFinancialAccount(account._id, charge, session);
+        const updatedAccount = await FinancialAccountRepo.deductFromFinancialAccount(account._id, charge, session);
+        await FinancialAccountTransactionRepo.createTransaction(
+          {
+            workspaceId: new Types.ObjectId(workspaceId),
+            financialAccountId: account._id,
+            balanceAfter: updatedAccount?.balance!,
+            type: 'debit',
+            amount: charge,
+            operationType: OperationType.PAYOUT,
+            description: `Payout charge for user ${existingUser?._id!} with HifiBridge`
+          },
+          session
+        );
         response = await this.hifiBridge.HifiBridgeRequests.createOfframp(hifiData);
       });
     } catch (error) {
