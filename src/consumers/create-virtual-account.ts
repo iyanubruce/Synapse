@@ -16,8 +16,8 @@ const validatePayload = (payload: unknown) => {
   return schema.parseAsync(payload);
 };
 
-export const createVirtualAccountsConsumer = async () => {
-  const consumer = new Consumer(AMQP_CLIENT, QUEUES.CreateVirtualAccounts, async (msg) => {
+export const createVirtualAccountConsumer = async () => {
+  const consumer = new Consumer(AMQP_CLIENT, QUEUES.CreateVirtualAccount, async (msg) => {
     const channel = consumer.getChannel();
     if (!msg) {
       logger.info('no message found');
@@ -29,7 +29,7 @@ export const createVirtualAccountsConsumer = async () => {
       const content = JSON.parse(msg.content.toString());
       logger.info(`[Create Virtual Accounts Consumer] Processing for workspace: ${content.workspaceId}`);
 
-      const validData = await validatePayload(content.data);
+      const validData = await validatePayload(content);
 
       await createVirtualAccountForWorkspace(validData.workspaceId, validData.businessName, validData.currency as CurrencyEnum);
 

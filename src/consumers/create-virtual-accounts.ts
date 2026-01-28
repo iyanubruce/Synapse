@@ -26,7 +26,7 @@ export const createVirtualAccountsConsumer = async () => {
       const content = JSON.parse(msg.content.toString());
       logger.info(`[Create Virtual Accounts Consumer] Processing for workspace: ${content.workspaceId}`);
 
-      const validData = await validatePayload(content.data);
+      const validData = await validatePayload(content);
 
       await createVirtualAccountsForWorkspace(validData.workspaceId, validData.businessName);
 
