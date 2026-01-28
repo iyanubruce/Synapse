@@ -25,16 +25,22 @@ const validateCurrencyConversion = (fromCurrency: string, targetCurrency: string
 };
 
 export const getVirtualAccounts = async (workspaceId: Types.ObjectId) => {
-  const accounts = await FinancialAccountRepo.getFinancialAccountsByWorkspaceId(workspaceId);
+  const accounts = await FinancialAccountRepo.getFinancialAccountsByWorkspaceIdWithoutSubAccounts(workspaceId);
   return accounts;
 };
 
 export const getVirtualAccountById = async (workspaceId: Types.ObjectId, accountId: string) => {
-  const account = await FinancialAccountRepo.getFinancialAccountByWorkspaceIdAndCurrency(workspaceId, accountId);
+  const account = await FinancialAccountRepo.getFinancialAccountByWorkspaceIdAndId(workspaceId, accountId);
   if (!account) {
     throw new BadRequestError('Virtual account not found');
   }
-  return account;
+  let subAccount;
+
+  if (account.subAccountId) {
+    subAccount = await FinancialAccountRepo.getFinancialAccountById(account.subAccountId);
+  }
+
+  return { account, subAccount: subAccount ? subAccount : null };
 };
 
 export const getExchangeRate = async (fromCurrency: string, targetCurrency: string) => {
@@ -57,8 +63,8 @@ export const convertCurrency = async (
 ) => {
   const { from, to } = validateCurrencyConversion(fromCurrency, targetCurrency);
 
-  const fromAccount = await FinancialAccountRepo.getFinancialAccountByWorkspaceIdAndCurrency(workspaceId, from);
-  const toAccount = await FinancialAccountRepo.getFinancialAccountByWorkspaceIdAndCurrency(workspaceId, to);
+  const fromAccount = await FinancialAccountRepo.getActiveFinancialAccountByWorkspaceIdAndCurrency(workspaceId, from);
+  const toAccount = await FinancialAccountRepo.getActiveFinancialAccountByWorkspaceIdAndCurrency(workspaceId, to);
 
   if (!fromAccount) {
     throw new BadRequestError(`No financial account found for currency: ${from}`);
@@ -77,7 +83,7 @@ export const convertCurrency = async (
     rate = exchangeRates[from];
   }
 
-  const convertedAmount = Math.floor(amount * rate);
+  const convertedAmount = Math.floor(amount * rate * 100) / 100;
 
   const session = await mongoose.startSession();
   try {
@@ -128,11 +134,22 @@ export const getWorkspaceTransactionHistory = async (workspaceId: Types.ObjectId
     transactions: transactions ? transactions : [],
     totalCount: totalCount ? totalCount : 0,
     page,
-    itemsPerPage
+    itemsPerPage,
+    hasNextPage: page * itemsPerPage < totalCount
   };
 };
 
-export const getFinancialAccountTransactionHistory = async (financialAccountId: Types.ObjectId, limit: number, page: number) => {
+export const getFinancialAccountTransactionHistory = async (
+  financialAccountId: Types.ObjectId,
+  workspaceId: Types.ObjectId,
+  limit: number,
+  page: number
+) => {
+  const account = await FinancialAccountRepo.getFinancialAccountByWorkspaceIdAndId(workspaceId, financialAccountId.toString());
+  if (!account) {
+    throw new BadRequestError('Financial account not found or does not belong to the workspace');
+  }
+
   const skip = (page - 1) * limit;
   const transactions = await FinancialAccountTransactionRepo.getTransactionsByFinancialAccountId(financialAccountId, limit, skip);
   const totalCount = await FinancialAccountTransactionRepo.countTransactionsByFinancialAccountId(financialAccountId);
@@ -141,6 +158,7 @@ export const getFinancialAccountTransactionHistory = async (financialAccountId: 
     transactions: transactions ? transactions : [],
     totalCount: totalCount ? totalCount : 0,
     page,
-    itemsPerPage
+    itemsPerPage,
+    hasNextPage: page * itemsPerPage < totalCount
   };
 };

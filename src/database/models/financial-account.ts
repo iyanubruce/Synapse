@@ -50,7 +50,7 @@ const financialAccountSchema = new Schema<FinancialAccountAttributes>(
 );
 
 // Index for quick lookups
-// financialAccountSchema.index({ workspaceId: 1, currency: 1 }, { unique: true });
+// financialAccountSchema.index({ workspaceId: 1, currency: 1, status: 1, type: 1 }, { unique: true });
 
 const FinancialAccount = mongoose.model<FinancialAccountAttributes>('FinancialAccount', financialAccountSchema);
 
