@@ -153,12 +153,12 @@ async function handleTransactionDepositSuccess(data: TransactionDepositData): Pr
     if (!createdTransaction) {
       throw new Error(`Failed to create transaction for Brail deposit ${data.id}`);
     }
-    
+
     const amount = Number(data.amount);
     if (isNaN(amount)) {
       throw new Error(`Invalid amount received: ${data.amount}`);
     }
-    
+
     await FinancialAccountRepo.incrementBalance(financialAccount.id, amount, session);
     const currentBalance = localAccount.balance?.current ?? 0;
     await IntegrationBankAccountRepo.updateIntegrationAccount(
@@ -1750,7 +1750,7 @@ async function handlePayoutTransferSuccess(data: any): Promise<any> {
 
   logger.info(`Brail payout transfer success synced [payout.transfer.success]: ${payoutId}`);
 
-  const payout = await IntegrationTransactionRepo.getIntegrationTransactionByProviderId(payoutId);
+  const payout = await IntegrationTransactionRepo.getIntegrationTransactionByProviderTransactionId(payoutId);
 
   const updatedPayout = await IntegrationTransactionRepo.updateIntegrationTransaction(payout!._id, {
     status: 'completed' as IntegrationTransactionStatus
@@ -1781,7 +1781,7 @@ async function handlePayoutTransferFailed(data: any): Promise<any> {
   // Implement logic to handle payout transfer failure
   logger.info(`Brail payout transfer failed synced [payout.transfer.failed]: ${payoutId}`);
 
-  const payout = await IntegrationTransactionRepo.getIntegrationTransactionByProviderId(payoutId);
+  const payout = await IntegrationTransactionRepo.getIntegrationTransactionByProviderTransactionId(payoutId);
 
   const updatedPayout = await IntegrationTransactionRepo.updateIntegrationTransaction(payout!._id, {
     status: 'failed' as IntegrationTransactionStatus

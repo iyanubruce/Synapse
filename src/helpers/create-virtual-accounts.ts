@@ -420,6 +420,7 @@ export const createVirtualAccountForWorkspace = async (workspaceId: string, busi
               accountNumber: newAccount.account_number,
               bankName: newAccount.bank_name,
               currency: currency,
+              status: newAccount.status as 'active' | 'pending',
               metadata: {
                 label: newAccount.label,
                 type: newAccount.type,

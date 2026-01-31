@@ -160,8 +160,7 @@ const integrationAccountSchema = new Schema<IntegrationAccountAttributes>(
     network: String,
     status: {
       type: String,
-      enum: Object.values(IntegrationAccountStatus),
-      default: IntegrationAccountStatus.Active,
+      default: IntegrationAccountStatusDetailed.Active,
       index: true
     },
     isVerified: {

@@ -660,66 +660,78 @@ interface handlePayoutSuccessData {
   type: string;
   updated_at: string;
 }
-async function handlePayoutSuccess(data: handlePayoutSuccessData) {
+
+interface PayoutData {
+  account_id: string;
+  account_type: string;
+  amount: number;
+  balance_after: number;
+  balance_before: number;
+  card_id: string | null;
+  charge_id: string | null;
+  conversion_id: string | null;
+  created_at: string;
+  currency: string;
+  custom_reference: string | null;
+  deposit_id: string | null;
+  description: string;
+  id: string;
+  kind: string;
+  linked_transaction_id: string | null;
+  object_type: string;
+  organisation_id: string;
+  payout_id: string;
+  status: string;
+  type: string;
+  updated_at: string;
+}
+async function handlePayoutSuccess(data: PayoutData) {
   const session = await mongoose.startSession();
-  session.startTransaction();
   try {
-    const localAccount = await IntegrationBankAccountRepo.getIntegrationAccountByProviderId(data.account_id);
-    if (!localAccount) {
-      logger.warn(`Graph webhook: No local account found for provider ID ${data.account_id}. Skipping sync.`);
-      return;
-    }
     const localTransaction = await IntegrationTransactionRepo.getIntegrationTransactionByProviderId(data.id);
     if (!localTransaction) {
       logger.warn(`Graph webhook: No local transaction found for provider transaction ID ${data.id}. Skipping sync.`);
-      return;
+      throw new Error(`No local transaction found for provider transaction ID ${data.id}`);
     }
-    const { transaction, account } = GraphMappers.mapGraphWebhookPayoutToTransactionAndAccount(data, localAccount);
-    const updatedTransaction = await IntegrationTransactionRepo.updateIntegrationTransaction(
-      localTransaction._id,
-      transaction,
-      session
-    );
 
-    if (!updatedTransaction) {
-      throw new Error(`Failed to update transaction for payout ID ${data.id}`);
-    }
-    const updatedAccount = await IntegrationBankAccountRepo.updateIntegrationAccount(localAccount._id, account, session);
-    if (!updatedAccount) {
-      throw new Error(`Failed to update account for payout ID ${data.id}`);
-    }
-    await session.commitTransaction();
+    return await session.withTransaction(async () => {
+      const transaction = GraphMappers.mapGraphWebhookPayoutToTransaction(data, localTransaction.workspaceId);
+      const updatedTransaction = await IntegrationTransactionRepo.updateIntegrationTransaction(
+        localTransaction._id,
+        transaction,
+        session
+      );
 
-    logger.info(`Graph payout success: ${updatedTransaction._id}`);
+      if (!updatedTransaction) {
+        throw new Error(`Failed to update transaction for payout ID ${data.id}`);
+      }
 
-    return {
-      workspace: updatedAccount.workspaceId,
-      transaction: DatabaseMappers.mapDatabaseTransactionToUnified(updatedTransaction),
-      account: DatabaseMappers.mapDatabaseAccountToUnified(updatedAccount)
-    };
+      logger.info(`Graph payout success: ${updatedTransaction._id}`);
+
+      return {
+        event_type: 'payout.success',
+        workspace: localTransaction.workspaceId,
+        transaction: DatabaseMappers.mapDatabaseTransactionToUnified(updatedTransaction)
+      };
+    });
   } catch (error) {
-    await session.abortTransaction();
     logger.error(`Error handling Graph payout success for account ${data.account_id}:`, error);
+    throw error;
   } finally {
-    session.endSession();
+    await session.endSession();
   }
 }
 
-async function handlePayoutFailed(data: handlePayoutSuccessData) {
+async function handlePayoutFailed(data: PayoutData) {
   const session = await mongoose.startSession();
   session.startTransaction();
   try {
-    const localAccount = await IntegrationBankAccountRepo.getIntegrationAccountByProviderId(data.account_id);
-    if (!localAccount) {
-      logger.warn(`Graph webhook: No local account found for provider ID ${data.account_id}. Skipping sync.`);
-      return;
-    }
     const localTransaction = await IntegrationTransactionRepo.getIntegrationTransactionByProviderId(data.id);
     if (!localTransaction) {
       logger.warn(`Graph webhook: No local transaction found for provider transaction ID ${data.id}. Skipping sync.`);
       return;
     }
-    const { transaction, account } = GraphMappers.mapGraphWebhookPayoutToTransactionAndAccount(data, localAccount);
+    const transaction = GraphMappers.mapGraphWebhookPayoutToTransaction(data, localTransaction.workspaceId);
     const updatedTransaction = await IntegrationTransactionRepo.updateIntegrationTransaction(
       localTransaction._id,
       transaction,
@@ -729,18 +741,15 @@ async function handlePayoutFailed(data: handlePayoutSuccessData) {
     if (!updatedTransaction) {
       throw new Error(`Failed to update transaction for payout ID ${data.id}`);
     }
-    const updatedAccount = await IntegrationBankAccountRepo.updateIntegrationAccount(localAccount._id, account, session);
-    if (!updatedAccount) {
-      throw new Error(`Failed to update account for payout ID ${data.id}`);
-    }
+
     await session.commitTransaction();
 
     logger.info(`Graph payout failed: ${updatedTransaction._id}`);
 
     return {
-      workspace: updatedAccount.workspaceId,
-      transaction: DatabaseMappers.mapDatabaseTransactionToUnified(updatedTransaction),
-      account: DatabaseMappers.mapDatabaseAccountToUnified(updatedAccount)
+      event_type: 'payout.failed',
+      workspace: localTransaction.workspaceId,
+      transaction: DatabaseMappers.mapDatabaseTransactionToUnified(updatedTransaction)
     };
   } catch (error) {
     await session.abortTransaction();

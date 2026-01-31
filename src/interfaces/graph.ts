@@ -436,7 +436,11 @@ export interface AccountRecord {
   label: string;
   account_name: string;
   account_number: string;
-  routing_number: string;
+  routing_number?: string;
+  routing_options?: {
+    routing_number: string | null;
+    supported_rails: string[];
+  }[];
   bank_name: string;
   bank_code: string;
   bank_address: BankAddress;
@@ -606,7 +610,7 @@ export interface BankAccountRecord {
     state: string;
   };
   routing_options?: {
-    routing_number: string;
+    routing_number: string | null;
     supported_rails: string[];
   }[];
   currency: string;

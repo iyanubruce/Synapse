@@ -242,6 +242,7 @@ export enum IntegrationAccountStatusDetailed {
   Closed = 'closed',
   Verified = 'verified',
   Unverified = 'unverified',
+  Failed = 'failed',
   Deactivated = 'deactivated'
 }
 

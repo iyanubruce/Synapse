@@ -5,7 +5,7 @@ import * as GraphMappers from '../mappers/graph';
 import * as DatabaseMappers from '../mappers/database';
 import logger from '../../utils/logger';
 import { IntegrationCardStatus } from '../../constants/integrations';
-import mongoose from 'mongoose';
+import mongoose, { ClientSession } from 'mongoose';
 import * as FinancialAccountRepo from '../../database/repositories/financial-account';
 import { exchangeRates } from '../../constants/exchange-rates';
 import * as Redis from '../../utils/redis';
@@ -26,6 +26,8 @@ import {
   WebhookCardTransactionEvent
 } from '../../interfaces/graph';
 import { findExistingComplianceProfile } from '../../database/repositories/compliance';
+import { createTransaction } from '../../database/repositories/transaction';
+import { OperationType } from '../../constants/financial-account-transactions';
 
 const convertCurrencyFromNgnToOther = async (amountInNgn: number, targetCurrency: string): Promise<number> => {
   const rate = exchangeRates[targetCurrency];
@@ -123,7 +125,7 @@ async function handleAccountCreated(data: AccountCreatedData) {
   try {
     const account = await FinancialAccountRepo.getFinancialAccountByProviderId(data.id);
     if (account) {
-      logger.info(`Graph account created event received, but account already exists: ${data.id}`);
+      logger.info(`Graph account created event received for financial account with provider Id ${data.id}`);
       await FinancialAccountRepo.updateFinancialAccount(account._id, {
         bankName: data.bank_name,
         accountName: data.account_name,
@@ -139,6 +141,7 @@ async function handleAccountCreated(data: AccountCreatedData) {
         },
         status: 'active'
       });
+
       return;
     }
     let localAccount = await IntegrationBankAccountRepo.getIntegrationAccountByProviderId(data.id);
@@ -271,14 +274,18 @@ async function handleAccountIssuanceFailed(data: AccountIssuanceFailedData) {
   }
 }
 
-interface AccountMigratedData {
+export interface AccountMigratedData {
   id: string;
   holder_id: string;
   holder_type: string;
   label: string;
   account_name: string;
   account_number: string;
-  routing_number: string;
+  routing_number?: string;
+  routing_options?: {
+    routing_number: string | null;
+    supported_rails: string[];
+  }[];
   bank_name: string;
   bank_code: string | null;
   bank_address: BankAddress;
@@ -296,18 +303,14 @@ interface AccountMigratedData {
 
 async function handleAccountMigrated(data: AccountMigratedData) {
   try {
-    let localAccount = await IntegrationBankAccountRepo.getIntegrationAccountByProviderId(data.id);
+    let localAccount = await IntegrationBankAccountRepo.getIntegrationAccountByProviderId(data.migration_meta.previous as string);
 
     if (!localAccount) {
       logger.warn(`Graph webhook: No local account found for provider ID ${data.id}. Skipping sync.`);
       return;
     }
 
-    const databaseData = GraphMappers.mapGraphToDatabaseAccount(
-      data as unknown as AccountRecord,
-      localAccount.workspaceId,
-      localAccount.integrationUserId
-    );
+    const databaseData = GraphMappers.mapAccountMigratedEventToDatabaseAccountUpdate(data);
 
     const updatedAccount = await IntegrationBankAccountRepo.updateIntegrationAccount(localAccount._id, databaseData);
 
@@ -744,81 +747,171 @@ interface AccountCreditData {
   updated_at: string;
 }
 
-async function handleAccountCredit(data: AccountCreditData) {
-  const account = await FinancialAccountRepo.getFinancialAccountByProviderId(data.account_id);
-  if (account) {
-    if (account.type === 'sub_account') {
-      const parentAccount = await FinancialAccountRepo.getFinancialAccountBySubAccountId(account.subAccountId!);
-      if (parentAccount) {
-        const creditAmount = data.amount ? Math.floor(data.amount / 100) : 0;
-        const convertedAmount = await convertCurrencyFromNgnToOther(creditAmount, parentAccount.currency);
-        await FinancialAccountRepo.incrementBalance(parentAccount.id, convertedAmount);
-        logger.info(
-          `Graph sub-account credit processed: Parent Account ${parentAccount._id} credited with amount ${creditAmount}`
-        );
-        return;
+interface AccountResolution {
+  financialAccount: any;
+  isSubAccountFlow: boolean;
+  parentAccount?: any;
+  localAccount?: any; // present only for integration/webhook path
+}
+
+async function resolveTargetAccount(providerAccountId: string, session: ClientSession): Promise<AccountResolution | null> {
+  let financialAccount = await FinancialAccountRepo.getFinancialAccountByProviderId(providerAccountId);
+
+  if (financialAccount) {
+    let parentAccount: any | undefined;
+    let isSubAccountFlow = false;
+
+    if (financialAccount.type === 'sub_account') {
+      isSubAccountFlow = true;
+      if (!financialAccount.subAccountId) {
+        throw new Error(`Sub-account ${financialAccount._id} missing subAccountId`);
       }
+      parentAccount = await FinancialAccountRepo.getFinancialAccountBySubAccountId(financialAccount.subAccountId);
+      if (!parentAccount) {
+        throw new Error(`Parent account not found for sub-account ${financialAccount._id}`);
+      }
+      // Credit goes to PARENT account (business rule)
+      return {
+        financialAccount: parentAccount,
+        isSubAccountFlow: true,
+        parentAccount
+      };
     }
-    const creditAmount = data.amount ? Math.floor(data.amount / 100) : 0;
-    await FinancialAccountRepo.incrementBalance(account.id, creditAmount);
-    logger.info(`Graph account credit processed: Account ${account._id} credited with amount ${creditAmount}`);
-    return;
+
+    // Regular main account
+    return {
+      financialAccount,
+      isSubAccountFlow: false
+    };
   }
 
+  const localAccount = await IntegrationBankAccountRepo.getIntegrationAccountByProviderId(providerAccountId, session);
+  if (!localAccount) {
+    return null;
+  }
+
+  financialAccount = await FinancialAccountRepo.getFinancialAccountByWorkspaceIdAndCurrency(
+    localAccount.workspaceId,
+    localAccount?.currency!.toUpperCase()
+  );
+
+  if (!financialAccount) {
+    throw new Error(`No financial account found for workspace ${localAccount.workspaceId} and currency ${localAccount.currency}`);
+  }
+
+  return {
+    financialAccount,
+    isSubAccountFlow: false,
+    localAccount
+  };
+}
+
+async function normalizeAmountToMajorUnits(
+  amountMinor: number | undefined,
+  isSubAccountFlow: boolean,
+  currency: string
+): Promise<number> {
+  if (amountMinor == null || amountMinor <= 0) return 0;
+
+  const amountInMajor = amountMinor / 100;
+  if (isSubAccountFlow && currency.toUpperCase() !== 'NGN') {
+    return await convertCurrencyFromNgnToOther(amountInMajor, currency);
+  }
+  return Math.floor(amountInMajor * 100) / 100;
+}
+
+async function handleAccountCredit(data: AccountCreditData) {
   const session = await mongoose.startSession();
-  session.startTransaction();
+
   try {
-    const localAccount = await IntegrationBankAccountRepo.getIntegrationAccountByProviderId(data.account_id, session);
-    if (!localAccount) {
-      logger.warn(`Graph webhook: No local account found for provider ID ${data.account_id}. Skipping sync.`);
-      return;
+    const resolution = await resolveTargetAccount(data.account_id, session);
+    if (!resolution) {
+      logger.warn(`No account found for provider ID ${data.account_id}`);
+      throw new Error(`No account found for provider ID ${data.account_id}`);
     }
-    const currency = data.currency.toUpperCase();
-    const financialAccount = await FinancialAccountRepo.getFinancialAccountByWorkspaceIdAndCurrency(
-      localAccount.workspaceId,
-      currency
-    );
-    if (!financialAccount) {
-      throw new Error(`Financial account for workspace ID ${localAccount.workspaceId} not found.`);
-    }
-    if (currency === 'NGN') {
-      const creditAmount = data.amount ? Number(data.amount) : 0;
-      await FinancialAccountRepo.incrementBalance(financialAccount.id, creditAmount);
-    } else {
-      const creditAmount = data.amount ? Math.floor(Number(data.amount) / 100) : 0;
-      await FinancialAccountRepo.incrementBalance(financialAccount.id, creditAmount);
-    }
-    const { transaction, account } = GraphMappers.mapGraphDepositToTransactionAndAccount(
-      data as unknown as WebhookAccountCreditEvent,
-      localAccount
-    );
 
-    const createdTransaction = await IntegrationTransactionRepo.createIntegrationTransaction(transaction, session);
+    const { financialAccount, isSubAccountFlow, parentAccount, localAccount } = resolution;
 
-    if (!createdTransaction) {
-      throw new Error(`Failed to create transaction for deposit ID ${data.deposit_id}`);
+    const creditAmount = await normalizeAmountToMajorUnits(data.amount, isSubAccountFlow, financialAccount.currency);
+
+    let createdTransaction: any;
+    let updatedIntegrationAccount: any;
+
+    await session.withTransaction(async () => {
+      const updatedFinancialAccount = await FinancialAccountRepo.incrementBalance(financialAccount.id, creditAmount, session);
+
+      if (!updatedFinancialAccount) {
+        throw new Error(`Failed to increment balance for account ${financialAccount.id}`);
+      }
+
+      await createTransaction(
+        {
+          workspaceId: financialAccount.workspaceId,
+          financialAccountId: financialAccount._id,
+          type: 'credit',
+          amount: creditAmount,
+          balanceAfter: updatedFinancialAccount.balance,
+          operationType: OperationType.DEPOSIT,
+          description: isSubAccountFlow
+            ? `Credit to sub-account ${financialAccount._id} for deposit ${data.deposit_id}`
+            : `Credit to account ${financialAccount._id} for deposit ${data.deposit_id}`,
+          status: 'completed',
+          metadata: {
+            graphAccountCreditId: data.id,
+            originalAmount: data.amount,
+            ...(isSubAccountFlow && parentAccount ? { parentAccountId: parentAccount._id.toString() } : {})
+          }
+        },
+        session
+      );
+
+      if (localAccount) {
+        const { transaction, account: mappedAccount } = GraphMappers.mapGraphDepositToTransactionAndAccount(
+          data as unknown as WebhookAccountCreditEvent,
+          localAccount
+        );
+
+        await IntegrationTransactionRepo.createIntegrationTransaction(transaction, session);
+        await IntegrationBankAccountRepo.updateIntegrationAccount(localAccount._id, mappedAccount, session);
+
+        createdTransaction = await IntegrationTransactionRepo.findLatestByProviderTransactionId(data.deposit_id, session);
+        updatedIntegrationAccount = await IntegrationBankAccountRepo.getIntegrationAccountById(localAccount._id, session);
+
+        if (!createdTransaction || !updatedIntegrationAccount) {
+          throw new Error('Post-transaction fetch failed for integration response');
+        }
+      }
+    });
+
+    logger.info(`Credit processed successfully for financial account ${financialAccount._id}`, {
+      amount: creditAmount,
+      currency: financialAccount.currency,
+      depositId: data.deposit_id
+    });
+
+    // 4. Return structured response only for integration path (e.g., webhook handler)
+    if (localAccount) {
+      return {
+        event_type: 'account.credit',
+        workspace: updatedIntegrationAccount.workspaceId,
+        transaction: DatabaseMappers.mapDatabaseTransactionToUnified(createdTransaction),
+        account: DatabaseMappers.mapDatabaseAccountToUnified(updatedIntegrationAccount)
+      };
     }
-    const updatedAccount = await IntegrationBankAccountRepo.updateIntegrationAccount(localAccount._id, account, session);
-    if (!updatedAccount) {
-      throw new Error(`Failed to update account for deposit ID ${data.deposit_id}`);
-    }
-    await session.commitTransaction();
 
-    logger.info(`Graph deposit transaction created: ${createdTransaction._id}`);
-
-    return {
-      event_type: 'account.credit',
-      workspace: updatedAccount.workspaceId,
-      transaction: DatabaseMappers.mapDatabaseTransactionToUnified(createdTransaction),
-      account: DatabaseMappers.mapDatabaseAccountToUnified(updatedAccount)
-    };
-  } catch (error) {
-    await session.abortTransaction();
-    logger.error(`Error handling Graph account credit for account ${data.account_id}:`, error);
+    return; // non-integration paths return void
+  } catch (err) {
+    logger.error('Critical failure during account credit', {
+      error: err instanceof Error ? err.message : 'Unknown error',
+      stack: err instanceof Error ? err.stack : undefined,
+      data
+    });
+    throw err; // Re-throw to allow retry or upstream handling
   } finally {
-    session.endSession();
+    await session.endSession();
   }
 }
+
 interface PayoutData {
   account_id: string;
   account_type: string;
@@ -845,105 +938,104 @@ interface PayoutData {
 }
 async function handlePayoutSuccess(data: PayoutData) {
   const session = await mongoose.startSession();
-  session.startTransaction();
   try {
-    const localAccount = await IntegrationBankAccountRepo.getIntegrationAccountByProviderId(data.account_id, session);
-    if (!localAccount) {
-      logger.warn(`Graph webhook: No local account found for provider ID ${data.account_id}. Skipping sync.`);
-      return;
-    }
+    const localTransaction = await IntegrationTransactionRepo.getIntegrationTransactionByProviderTransactionId(data.id);
 
-    const localTransaction = await IntegrationTransactionRepo.getIntegrationTransactionByProviderId(data.id);
     if (!localTransaction) {
       logger.warn(`Graph webhook: No local transaction found for provider transaction ID ${data.id}. Skipping sync.`);
-      return;
+      throw new Error(`No local transaction found for provider transaction ID ${data.id}`);
     }
 
-    const { transaction, account } = GraphMappers.mapGraphWebhookPayoutToTransactionAndAccount(data, localAccount);
-    const updatedTransaction = await IntegrationTransactionRepo.updateIntegrationTransaction(
-      localTransaction._id,
-      transaction,
-      session
-    );
+    return await session.withTransaction(async () => {
+      const transaction = GraphMappers.mapGraphWebhookPayoutToTransaction(data, localTransaction.workspaceId);
+      const updatedTransaction = await IntegrationTransactionRepo.updateIntegrationTransaction(
+        localTransaction._id,
+        transaction,
+        session
+      );
 
-    if (!updatedTransaction) {
-      throw new Error(`Failed to update transaction for payout ID ${data.id}`);
-    }
-    const updatedAccount = await IntegrationBankAccountRepo.updateIntegrationAccount(localAccount._id, account, session);
-    if (!updatedAccount) {
-      throw new Error(`Failed to update account for payout ID ${data.id}`);
-    }
-    await session.commitTransaction();
+      if (!updatedTransaction) {
+        throw new Error(`Failed to update transaction for payout ID ${data.id}`);
+      }
 
-    logger.info(`Graph payout success: ${updatedTransaction._id}`);
+      logger.info(`Graph payout success: ${updatedTransaction._id}`);
 
-    return {
-      event_type: 'payout.success',
-      workspace: updatedAccount.workspaceId,
-      transaction: DatabaseMappers.mapDatabaseTransactionToUnified(updatedTransaction),
-      account: DatabaseMappers.mapDatabaseAccountToUnified(updatedAccount)
-    };
+      return {
+        event_type: 'payout.success',
+        workspace: localTransaction.workspaceId,
+        transaction: DatabaseMappers.mapDatabaseTransactionToUnified(updatedTransaction)
+      };
+    });
   } catch (error) {
-    await session.abortTransaction();
     logger.error(`Error handling Graph payout success for account ${data.account_id}:`, error);
+    throw error;
   } finally {
-    session.endSession();
+    await session.endSession();
   }
 }
 
 async function handlePayoutFailed(data: PayoutData) {
   const session = await mongoose.startSession();
-  session.startTransaction();
   try {
-    const localAccount = await IntegrationBankAccountRepo.getIntegrationAccountByProviderId(data.account_id);
-    if (!localAccount) {
-      logger.warn(`Graph webhook: No local account found for provider ID ${data.account_id}. Skipping sync.`);
-      return;
-    }
-
-    const account = await FinancialAccountRepo.getFinancialAccountByWorkspaceId(localAccount.workspaceId);
-    if (!account) {
-      throw new Error(`Financial account for workspace ID ${localAccount.workspaceId} not found.`);
-    }
-
-    const refundAmount = data.amount ? Math.floor(data.amount / 100) : 0;
-    await FinancialAccountRepo.incrementBalance(account.id, refundAmount);
-
-    const localTransaction = await IntegrationTransactionRepo.getIntegrationTransactionByProviderId(data.id);
+    const localTransaction = await IntegrationTransactionRepo.getIntegrationTransactionByProviderTransactionId(data.id);
     if (!localTransaction) {
       logger.warn(`Graph webhook: No local transaction found for provider transaction ID ${data.id}. Skipping sync.`);
-      return;
+      throw new Error(`No local transaction found for provider transaction ID ${data.id}`);
+    }
+    const account = await FinancialAccountRepo.getFinancialAccountByWorkspaceId(localTransaction.workspaceId);
+    if (!account) {
+      throw new Error(`Financial account for workspace ID ${localTransaction.workspaceId} not found.`);
     }
 
-    const { transaction, account: accountData } = GraphMappers.mapGraphWebhookPayoutToTransactionAndAccount(data, localAccount);
-    const updatedTransaction = await IntegrationTransactionRepo.updateIntegrationTransaction(
-      localTransaction._id,
-      transaction,
-      session
-    );
+    const refundAmount = data.amount ? Math.floor((data.amount / 100) * 100) / 100 : 0;
+
+    const transaction = GraphMappers.mapGraphWebhookPayoutToTransaction(data, localTransaction.workspaceId);
+    let updatedTransaction: any;
+    await session.withTransaction(async () => {
+      const updatedAccount = await FinancialAccountRepo.incrementBalance(account.id, refundAmount, session);
+      if (!updatedAccount) {
+        throw new Error(`Failed to increment balance for account ${account.id}`);
+      }
+
+      updatedTransaction = await IntegrationTransactionRepo.updateIntegrationTransaction(
+        localTransaction._id,
+        transaction,
+        session
+      );
+      await createTransaction(
+        {
+          workspaceId: account.workspaceId,
+          financialAccountId: account._id,
+          type: 'credit',
+          amount: refundAmount,
+          balanceAfter: updatedAccount.balance,
+          operationType: OperationType.PAYOUT_REFUND,
+          description: `Refund for failed payout ${data.id}`,
+          status: 'completed',
+          metadata: {
+            graphPayoutId: data.id,
+            originalAmount: data.amount
+          }
+        },
+        session
+      );
+    });
 
     if (!updatedTransaction) {
       throw new Error(`Failed to update transaction for payout ID ${data.id}`);
     }
-    const updatedAccount = await IntegrationBankAccountRepo.updateIntegrationAccount(localAccount._id, accountData, session);
-    if (!updatedAccount) {
-      throw new Error(`Failed to update account for payout ID ${data.id}`);
-    }
-    await session.commitTransaction();
 
-    logger.info(`Graph payout failed: ${updatedTransaction._id}`);
+    logger.info(`Graph payout failed: ${updatedTransaction?._id!}`);
 
     return {
       event_type: 'payout.failed',
-      workspace: updatedAccount.workspaceId,
-      transaction: DatabaseMappers.mapDatabaseTransactionToUnified(updatedTransaction),
-      account: DatabaseMappers.mapDatabaseAccountToUnified(updatedAccount)
+      workspace: localTransaction.workspaceId,
+      transaction: DatabaseMappers.mapDatabaseTransactionToUnified(updatedTransaction)
     };
   } catch (error) {
-    await session.abortTransaction();
     logger.error(`Error handling Graph payout failed for account ${data.account_id}:`, error);
   } finally {
-    session.endSession();
+    await session.endSession();
   }
 }
 
@@ -993,40 +1085,40 @@ interface CardTransactionData {
 
 async function handleCardTransaction(data: CardTransactionData) {
   const session = await mongoose.startSession();
-  session.startTransaction();
   try {
-    const localCard = await IntegrationCardRepo.getIntegrationCardByProviderId(data.card_id);
-    if (!localCard) {
-      logger.warn(`Graph webhook: No local card found for provider ID ${data.card_id}. Skipping sync.`);
-      return;
-    }
+    return await session.withTransaction(async () => {
+      const localCard = await IntegrationCardRepo.getIntegrationCardByProviderId(data.card_id, session);
+      if (!localCard) {
+        logger.warn(`Graph webhook: No local card found for provider ID ${data.card_id}. Skipping sync.`);
+        throw new Error(`No local card found for provider ID ${data.card_id}`);
+      }
 
-    const { transaction, card } = GraphMappers.mapGraphCardTransactionToTransactionAndCard(
-      data as unknown as WebhookCardTransactionEvent,
-      localCard
-    );
-    const createdTransaction = await IntegrationTransactionRepo.createIntegrationTransaction(transaction, session);
-    if (!createdTransaction) {
-      throw new Error(`Failed to create transaction for card transaction ID ${data.id}`);
-    }
-    const updatedCard = await IntegrationCardRepo.updateIntegrationCard(localCard._id, card, session);
-    if (!updatedCard) {
-      throw new Error(`Failed to update card for card transaction ID ${data.id}`);
-    }
-    await session.commitTransaction();
+      const { transaction, card } = GraphMappers.mapGraphCardTransactionToTransactionAndCard(
+        data as unknown as WebhookCardTransactionEvent,
+        localCard
+      );
+      const createdTransaction = await IntegrationTransactionRepo.createIntegrationTransaction(transaction, session);
+      if (!createdTransaction) {
+        throw new Error(`Failed to create transaction for card transaction ID ${data.id}`);
+      }
+      const updatedCard = await IntegrationCardRepo.updateIntegrationCard(localCard._id, card, session);
+      if (!updatedCard) {
+        throw new Error(`Failed to update card for card transaction ID ${data.id}`);
+      }
 
-    logger.info(`Graph card transaction created: ${createdTransaction._id}`);
+      logger.info(`Graph card transaction created: ${createdTransaction._id}`);
 
-    return {
-      event_type: 'card.transaction',
-      workspace: updatedCard.workspaceId,
-      transaction: DatabaseMappers.mapDatabaseTransactionToUnified(createdTransaction),
-      card: DatabaseMappers.mapDatabaseCardToUnified(updatedCard)
-    };
+      return {
+        event_type: 'card.transaction',
+        workspace: updatedCard.workspaceId,
+        transaction: DatabaseMappers.mapDatabaseTransactionToUnified(createdTransaction),
+        card: DatabaseMappers.mapDatabaseCardToUnified(updatedCard)
+      };
+    });
   } catch (error) {
-    await session.abortTransaction();
     logger.error(`Error handling Graph card transaction for card ${data.card_id}:`, error);
+    throw error;
   } finally {
-    session.endSession();
+    await session.endSession();
   }
 }

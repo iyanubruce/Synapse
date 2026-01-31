@@ -5,7 +5,11 @@ export const createIntegrationTransaction = async (data: Partial<IntegrationTran
   const transaction = new IntegrationTransaction(data);
   return await transaction.save({ session });
 };
-
+export const findLatestByProviderTransactionId = async (providerTransactionId: string, session?: ClientSession) => {
+  return await IntegrationTransaction.findOne({ providerTransactionId, environment: 'production' })
+    .sort({ createdAt: -1 })
+    .session(session || null);
+};
 export const getAllIntegrationTransactions = async (
   filter: Partial<Record<keyof IntegrationTransactionAttributes, any>> = {},
   options: { limit?: number; skip?: number; sort?: any; session?: ClientSession } = {}
@@ -72,8 +76,11 @@ export const getIntegrationTransactionsByAccount = async (
     .session(session || null);
 };
 
-export const getIntegrationTransactionByProviderId = async (providerId: string, session?: ClientSession) => {
-  return await IntegrationTransaction.findOne({ providerId, environment: 'production' }).session(session || null);
+export const getIntegrationTransactionByProviderTransactionId = async (
+  providerTransactionId: string,
+  session?: ClientSession
+) => {
+  return await IntegrationTransaction.findOne({ providerTransactionId, environment: 'production' }).session(session || null);
 };
 
 export const getIntegrationTransactionsByCard = async (

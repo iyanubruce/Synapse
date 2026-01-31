@@ -30,7 +30,7 @@ const financialAccountSchema = new Schema<FinancialAccountAttributes>(
     accountName: { type: String },
     subAccountId: { type: Schema.Types.ObjectId, ref: 'FinancialAccount' },
     bankName: { type: String },
-    accountNumber: { type: String, unique: true },
+    accountNumber: { type: String, unique: true, sparse: true },
     balance: { type: Number, required: true, default: 0 },
     currency: { type: String, required: true, default: CurrencyEnum.USD },
     status: {
