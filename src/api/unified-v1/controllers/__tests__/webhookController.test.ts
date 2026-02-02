@@ -1,38 +1,12 @@
-// Mock dependencies before importing anything else
-jest.mock('../../../../config/env', () => ({
-  application: {
-    isProd: false
-  },
-  integrations: {
-    graph: {
-      baseUrl: 'https://test-graph.api.com',
-      apiKey: 'test-api-key'
-    },
-    brails: {
-      baseUrl: 'https://api.brails.test',
-      sandboxBaseUrl: 'https://sandbox.brails.test',
-      apiKey: 'test-brails-key'
-    },
-    hifiBridge: {
-      baseUrl: 'https://api.hifibridge.test',
-      sandboxBaseUrl: 'https://sandbox.hifibridge.test',
-      webhookSecret: 'test-webhook-secret',
-      sandboxWebhookSecret: 'test-sandbox-webhook-secret'
-    }
-  }
-}));
-
 jest.mock('../../../../helpers/webhooks/graph');
 jest.mock('../../../../helpers/webhooks/brail');
 jest.mock('../../../../helpers/webhooks/hifi-bridge');
-jest.mock('../../../../database/repositories/workspace');
-jest.mock('../../../../database/repositories/integrations/webhook-event');
-jest.mock('../../../../utils/logger');
+
 jest.mock('jsonwebtoken');
 
 import { Request, Response } from 'express';
 import { handleGraphWebhook, handleBrailWebhook, handleHifiBridgeWebhook } from '../webhookController';
-import { getWorkspaceById } from '../../../../database/repositories/workspace';
+import { createWorkspace, getWorkspaceById } from '../../../../database/repositories/workspace';
 import * as WebhookRepository from '../../../../database/repositories/integrations/webhook-event';
 import { IntegrationProvider, IntegrationWebhookEventStatus } from '../../../../constants/integrations';
 import { handleGraphWebhookEvent } from '../../../../helpers/webhooks/graph';
@@ -40,12 +14,57 @@ import { handleBrailWebhookEvent } from '../../../../helpers/webhooks/brail';
 import { handleHifiBridgeWebhookEvent } from '../../../../helpers/webhooks/hifi-bridge';
 import jwt from 'jsonwebtoken';
 import config from '../../../../config/env';
+import mongoose from 'mongoose';
+
+const MONGODB_TEST_URI = config.application.testing.database.mongodb_uri;
+const MAX_RETRIES = 5;
+const RETRY_DELAY_MS = 1000;
 
 describe('Webhook Controller', () => {
   let req: Partial<Request>;
   let res: Partial<Response>;
   let statusMock: jest.Mock;
   let sendMock: jest.Mock;
+
+  beforeAll(async () => {
+    if (!MONGODB_TEST_URI) {
+      throw new Error(
+        'MONGODB_TEST_URI environment variable is not set. Please set it to run integration tests.\n' +
+          'Example: MONGODB_TEST_URI="mongodb://localhost:27017/test-db" npm test'
+      );
+    }
+
+    if (mongoose.connection.readyState === 0) {
+      let attempts = 0;
+      while (attempts < MAX_RETRIES) {
+        try {
+          await mongoose.connect(MONGODB_TEST_URI);
+          console.log('✅ MongoDB connected successfully');
+          break;
+        } catch (error: unknown) {
+          attempts++;
+          console.warn(`⚠️ MongoDB connection attempt ${attempts} failed: ${(error as Error).message}`);
+
+          if (attempts < MAX_RETRIES) {
+            await new Promise((resolve) => setTimeout(resolve, RETRY_DELAY_MS));
+          }
+        }
+      }
+      if (attempts >= MAX_RETRIES) {
+        const errorMessage = 'Failed to connect to MongoDB after maximum retries';
+        console.error(`⚠️ ${errorMessage}`);
+        throw new Error(errorMessage);
+      }
+    }
+  }, 60000);
+
+  afterAll(async () => {
+    if (mongoose.connection.readyState !== 0) {
+      await mongoose.connection.dropDatabase();
+      await mongoose.connection.close();
+      console.log('✅ MongoDB connection closed');
+    }
+  }, 30000);
 
   beforeEach(() => {
     statusMock = jest.fn().mockReturnThis();
@@ -62,7 +81,18 @@ describe('Webhook Controller', () => {
     };
 
     jest.clearAllMocks();
+    jest.restoreAllMocks();
     global.fetch = jest.fn();
+  });
+
+  afterEach(async () => {
+    // Clean up database records after each test
+    if (mongoose.connection.readyState === 1) {
+      const collections = mongoose.connection.collections;
+      for (const key in collections) {
+        await collections[key].deleteMany({});
+      }
+    }
   });
 
   describe('handleGraphWebhook', () => {
@@ -108,9 +138,6 @@ describe('Webhook Controller', () => {
 
     describe('Background Processing', () => {
       it('should create webhook event record', async () => {
-        const mockWorkspace = { _id: 'workspace123', webhookUrl: 'https://example.com/webhook' };
-        const mockWebhookEvent = { _id: 'event123' };
-
         req.body = {
           event_type: 'account.created',
           entity: 'account',
@@ -123,18 +150,18 @@ describe('Webhook Controller', () => {
           eventType: 'account.created',
           data: { id: '123' }
         });
-        (getWorkspaceById as jest.Mock).mockResolvedValue(mockWorkspace);
-        (WebhookRepository.createIntegrationWebhookEvent as jest.Mock).mockResolvedValue(mockWebhookEvent);
         (global.fetch as jest.Mock).mockResolvedValue({
           ok: true,
           status: 200,
           text: async () => 'success'
         });
 
+        const createSpy = jest.spyOn(WebhookRepository, 'createIntegrationWebhookEvent');
+
         await handleGraphWebhook(req as Request, res as Response);
         await new Promise((resolve) => setImmediate(resolve));
 
-        expect(WebhookRepository.createIntegrationWebhookEvent).toHaveBeenCalledWith(
+        expect(createSpy).toHaveBeenCalledWith(
           expect.objectContaining({
             provider: IntegrationProvider.Graph,
             eventId: 'evt_123',
@@ -146,9 +173,6 @@ describe('Webhook Controller', () => {
       });
 
       it('should generate event_id if not provided', async () => {
-        const mockWorkspace = { _id: 'workspace123', webhookUrl: 'https://example.com/webhook' };
-        const mockWebhookEvent = { _id: 'event123' };
-
         req.body = {
           event_type: 'account.created',
           entity: 'account',
@@ -160,18 +184,18 @@ describe('Webhook Controller', () => {
           eventType: 'account.created',
           data: { id: '123' }
         });
-        (getWorkspaceById as jest.Mock).mockResolvedValue(mockWorkspace);
-        (WebhookRepository.createIntegrationWebhookEvent as jest.Mock).mockResolvedValue(mockWebhookEvent);
         (global.fetch as jest.Mock).mockResolvedValue({
           ok: true,
           status: 200,
           text: async () => 'success'
         });
 
+        const createSpy = jest.spyOn(WebhookRepository, 'createIntegrationWebhookEvent');
+
         await handleGraphWebhook(req as Request, res as Response);
         await new Promise((resolve) => setImmediate(resolve));
 
-        expect(WebhookRepository.createIntegrationWebhookEvent).toHaveBeenCalledWith(
+        expect(createSpy).toHaveBeenCalledWith(
           expect.objectContaining({
             provider: IntegrationProvider.Graph,
             eventId: expect.stringContaining('graph_'),
@@ -183,8 +207,6 @@ describe('Webhook Controller', () => {
 
     describe('Workspace Handling', () => {
       it('should skip forwarding if workspace not found', async () => {
-        const mockWebhookEvent = { _id: 'event123' };
-
         req.body = {
           event_type: 'account.created',
           entity: 'account',
@@ -193,12 +215,10 @@ describe('Webhook Controller', () => {
         };
 
         (handleGraphWebhookEvent as jest.Mock).mockResolvedValue({
-          workspace: 'workspace123',
+          workspace: 'nonexistent-workspace',
           eventType: 'account.created',
           data: { id: '123' }
         });
-        (getWorkspaceById as jest.Mock).mockResolvedValue(null);
-        (WebhookRepository.createIntegrationWebhookEvent as jest.Mock).mockResolvedValue(mockWebhookEvent);
 
         await handleGraphWebhook(req as Request, res as Response);
         await new Promise((resolve) => setImmediate(resolve));
@@ -209,9 +229,6 @@ describe('Webhook Controller', () => {
       });
 
       it('should skip forwarding if workspace has no webhook URL', async () => {
-        const mockWorkspace = { _id: 'workspace123', webhookUrl: null };
-        const mockWebhookEvent = { _id: 'event123' };
-
         req.body = {
           event_type: 'account.created',
           entity: 'account',
@@ -224,8 +241,6 @@ describe('Webhook Controller', () => {
           eventType: 'account.created',
           data: { id: '123' }
         });
-        (getWorkspaceById as jest.Mock).mockResolvedValue(mockWorkspace);
-        (WebhookRepository.createIntegrationWebhookEvent as jest.Mock).mockResolvedValue(mockWebhookEvent);
 
         await handleGraphWebhook(req as Request, res as Response);
         await new Promise((resolve) => setImmediate(resolve));
@@ -238,8 +253,17 @@ describe('Webhook Controller', () => {
 
     describe('Webhook Forwarding', () => {
       it('should forward to workspace webhook URL with provider field', async () => {
-        const mockWorkspace = { _id: 'workspace123', webhookUrl: 'https://example.com/webhook' };
-        const mockWebhookEvent = { _id: 'event123' };
+        // Create a test workspace with webhook URL
+        const workspace = await createWorkspace({
+          name: 'Test Workspace',
+          companyRegNo: '123456',
+          region: 'US',
+          webhookUrl: 'https://example.com/webhook'
+        });
+
+        // Verify workspace is retrievable
+        const retrievedWorkspace = await getWorkspaceById(workspace._id.toString());
+        expect(retrievedWorkspace).toBeTruthy();
 
         req.body = {
           event_type: 'account.created',
@@ -249,12 +273,10 @@ describe('Webhook Controller', () => {
         };
 
         (handleGraphWebhookEvent as jest.Mock).mockResolvedValue({
-          workspace: 'workspace123',
+          workspace: workspace._id.toString(),
           eventType: 'account.created',
           data: { id: '123' }
         });
-        (getWorkspaceById as jest.Mock).mockResolvedValue(mockWorkspace);
-        (WebhookRepository.createIntegrationWebhookEvent as jest.Mock).mockResolvedValue(mockWebhookEvent);
         (global.fetch as jest.Mock).mockResolvedValue({
           ok: true,
           status: 200,
@@ -262,10 +284,11 @@ describe('Webhook Controller', () => {
         });
 
         await handleGraphWebhook(req as Request, res as Response);
-        await new Promise((resolve) => setImmediate(resolve));
+        // Wait longer for async background processing
+        await new Promise((resolve) => setTimeout(resolve, 1000));
 
         expect(global.fetch).toHaveBeenCalledWith(
-          mockWorkspace.webhookUrl,
+          'https://example.com/webhook',
           expect.objectContaining({
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
@@ -275,8 +298,17 @@ describe('Webhook Controller', () => {
       });
 
       it('should update event status to Processed on successful forwarding', async () => {
-        const mockWorkspace = { _id: 'workspace123', webhookUrl: 'https://example.com/webhook' };
-        const mockWebhookEvent = { _id: 'event123' };
+        // Create a test workspace with webhook URL
+        const workspace = await createWorkspace({
+          name: 'Test Workspace 2',
+          companyRegNo: '123457',
+          region: 'US',
+          webhookUrl: 'https://example.com/webhook'
+        });
+
+        // Verify workspace is retrievable
+        const retrievedWorkspace = await getWorkspaceById(workspace._id.toString());
+        expect(retrievedWorkspace).toBeTruthy();
 
         req.body = {
           event_type: 'account.created',
@@ -286,23 +318,24 @@ describe('Webhook Controller', () => {
         };
 
         (handleGraphWebhookEvent as jest.Mock).mockResolvedValue({
-          workspace: 'workspace123',
+          workspace: workspace._id.toString(),
           eventType: 'account.created',
           data: { id: '123' }
         });
-        (getWorkspaceById as jest.Mock).mockResolvedValue(mockWorkspace);
-        (WebhookRepository.createIntegrationWebhookEvent as jest.Mock).mockResolvedValue(mockWebhookEvent);
         (global.fetch as jest.Mock).mockResolvedValue({
           ok: true,
           status: 200,
           text: async () => 'success'
         });
 
-        await handleGraphWebhook(req as Request, res as Response);
-        await new Promise((resolve) => setImmediate(resolve));
+        const updateSpy = jest.spyOn(WebhookRepository, 'updateIntegrationWebhookEvent');
 
-        expect(WebhookRepository.updateIntegrationWebhookEvent).toHaveBeenCalledWith(
-          mockWebhookEvent._id,
+        await handleGraphWebhook(req as Request, res as Response);
+        // Wait longer for async background processing
+        await new Promise((resolve) => setTimeout(resolve, 1000));
+
+        expect(updateSpy).toHaveBeenCalledWith(
+          expect.anything(),
           expect.objectContaining({
             status: IntegrationWebhookEventStatus.Processed,
             responseStatus: 200,
@@ -312,8 +345,17 @@ describe('Webhook Controller', () => {
       });
 
       it('should update event status to Failed on non-2xx response', async () => {
-        const mockWorkspace = { _id: 'workspace123', webhookUrl: 'https://example.com/webhook' };
-        const mockWebhookEvent = { _id: 'event123' };
+        // Create a test workspace with webhook URL
+        const workspace = await createWorkspace({
+          name: 'Test Workspace 3',
+          companyRegNo: '123458',
+          region: 'US',
+          webhookUrl: 'https://example.com/webhook'
+        });
+
+        // Verify workspace is retrievable
+        const retrievedWorkspace = await getWorkspaceById(workspace._id.toString());
+        expect(retrievedWorkspace).toBeTruthy();
 
         req.body = {
           event_type: 'account.created',
@@ -323,23 +365,24 @@ describe('Webhook Controller', () => {
         };
 
         (handleGraphWebhookEvent as jest.Mock).mockResolvedValue({
-          workspace: 'workspace123',
+          workspace: workspace._id.toString(),
           eventType: 'account.created',
           data: { id: '123' }
         });
-        (getWorkspaceById as jest.Mock).mockResolvedValue(mockWorkspace);
-        (WebhookRepository.createIntegrationWebhookEvent as jest.Mock).mockResolvedValue(mockWebhookEvent);
         (global.fetch as jest.Mock).mockResolvedValue({
           ok: false,
           status: 500,
           text: async () => 'Internal Server Error'
         });
 
-        await handleGraphWebhook(req as Request, res as Response);
-        await new Promise((resolve) => setImmediate(resolve));
+        const updateSpy = jest.spyOn(WebhookRepository, 'updateIntegrationWebhookEvent');
 
-        expect(WebhookRepository.updateIntegrationWebhookEvent).toHaveBeenCalledWith(
-          mockWebhookEvent._id,
+        await handleGraphWebhook(req as Request, res as Response);
+        // Wait longer for async background processing
+        await new Promise((resolve) => setTimeout(resolve, 1000));
+
+        expect(updateSpy).toHaveBeenCalledWith(
+          expect.anything(),
           expect.objectContaining({
             status: IntegrationWebhookEventStatus.Failed,
             responseStatus: 500,
@@ -349,8 +392,17 @@ describe('Webhook Controller', () => {
       });
 
       it('should handle network errors during forwarding', async () => {
-        const mockWorkspace = { _id: 'workspace123', webhookUrl: 'https://example.com/webhook' };
-        const mockWebhookEvent = { _id: 'event123' };
+        // Create a test workspace with webhook URL
+        const workspace = await createWorkspace({
+          name: 'Test Workspace 4',
+          companyRegNo: '123459',
+          region: 'US',
+          webhookUrl: 'https://example.com/webhook'
+        });
+
+        // Verify workspace is retrievable
+        const retrievedWorkspace = await getWorkspaceById(workspace._id.toString());
+        expect(retrievedWorkspace).toBeTruthy();
 
         req.body = {
           event_type: 'account.created',
@@ -360,19 +412,20 @@ describe('Webhook Controller', () => {
         };
 
         (handleGraphWebhookEvent as jest.Mock).mockResolvedValue({
-          workspace: 'workspace123',
+          workspace: workspace._id.toString(),
           eventType: 'account.created',
           data: { id: '123' }
         });
-        (getWorkspaceById as jest.Mock).mockResolvedValue(mockWorkspace);
-        (WebhookRepository.createIntegrationWebhookEvent as jest.Mock).mockResolvedValue(mockWebhookEvent);
         (global.fetch as jest.Mock).mockRejectedValue(new Error('Network error'));
 
-        await handleGraphWebhook(req as Request, res as Response);
-        await new Promise((resolve) => setImmediate(resolve));
+        const updateSpy = jest.spyOn(WebhookRepository, 'updateIntegrationWebhookEvent');
 
-        expect(WebhookRepository.updateIntegrationWebhookEvent).toHaveBeenCalledWith(
-          mockWebhookEvent._id,
+        await handleGraphWebhook(req as Request, res as Response);
+        // Wait longer for async background processing
+        await new Promise((resolve) => setTimeout(resolve, 1000));
+
+        expect(updateSpy).toHaveBeenCalledWith(
+          expect.anything(),
           expect.objectContaining({
             status: IntegrationWebhookEventStatus.Failed,
             lastProcessingError: 'Network error'
@@ -416,9 +469,6 @@ describe('Webhook Controller', () => {
 
     describe('Background Processing', () => {
       it('should create webhook event record', async () => {
-        const mockWorkspace = { _id: 'workspace123', webhookUrl: 'https://example.com/webhook' };
-        const mockWebhookEvent = { _id: 'event123' };
-
         req.body = {
           event: 'transaction.completed',
           data: { id: '123' },
@@ -430,18 +480,18 @@ describe('Webhook Controller', () => {
           eventType: 'transaction.completed',
           data: { id: '123' }
         });
-        (getWorkspaceById as jest.Mock).mockResolvedValue(mockWorkspace);
-        (WebhookRepository.createIntegrationWebhookEvent as jest.Mock).mockResolvedValue(mockWebhookEvent);
         (global.fetch as jest.Mock).mockResolvedValue({
           ok: true,
           status: 200,
           text: async () => 'success'
         });
 
+        const createSpy = jest.spyOn(WebhookRepository, 'createIntegrationWebhookEvent');
+
         await handleBrailWebhook(req as Request, res as Response);
         await new Promise((resolve) => setImmediate(resolve));
 
-        expect(WebhookRepository.createIntegrationWebhookEvent).toHaveBeenCalledWith(
+        expect(createSpy).toHaveBeenCalledWith(
           expect.objectContaining({
             provider: IntegrationProvider.Brails,
             eventId: 'evt_brail_123',
@@ -453,9 +503,6 @@ describe('Webhook Controller', () => {
       });
 
       it('should generate event_id if not provided', async () => {
-        const mockWorkspace = { _id: 'workspace123', webhookUrl: 'https://example.com/webhook' };
-        const mockWebhookEvent = { _id: 'event123' };
-
         req.body = {
           event: 'transaction.completed',
           data: { id: '123' }
@@ -466,18 +513,18 @@ describe('Webhook Controller', () => {
           eventType: 'transaction.completed',
           data: { id: '123' }
         });
-        (getWorkspaceById as jest.Mock).mockResolvedValue(mockWorkspace);
-        (WebhookRepository.createIntegrationWebhookEvent as jest.Mock).mockResolvedValue(mockWebhookEvent);
         (global.fetch as jest.Mock).mockResolvedValue({
           ok: true,
           status: 200,
           text: async () => 'success'
         });
 
+        const createSpy = jest.spyOn(WebhookRepository, 'createIntegrationWebhookEvent');
+
         await handleBrailWebhook(req as Request, res as Response);
         await new Promise((resolve) => setImmediate(resolve));
 
-        expect(WebhookRepository.createIntegrationWebhookEvent).toHaveBeenCalledWith(
+        expect(createSpy).toHaveBeenCalledWith(
           expect.objectContaining({
             provider: IntegrationProvider.Brails,
             eventId: expect.stringContaining('brail_'),
@@ -489,8 +536,17 @@ describe('Webhook Controller', () => {
 
     describe('Webhook Forwarding', () => {
       it('should forward to workspace webhook URL with provider field', async () => {
-        const mockWorkspace = { _id: 'workspace123', webhookUrl: 'https://example.com/webhook' };
-        const mockWebhookEvent = { _id: 'event123' };
+        // Create a test workspace with webhook URL
+        const workspace = await createWorkspace({
+          name: 'Test Workspace Brail',
+          companyRegNo: '123460',
+          region: 'US',
+          webhookUrl: 'https://example.com/webhook'
+        });
+
+        // Verify workspace is retrievable
+        const retrievedWorkspace = await getWorkspaceById(workspace._id.toString());
+        expect(retrievedWorkspace).toBeTruthy();
 
         req.body = {
           event: 'transaction.completed',
@@ -499,12 +555,10 @@ describe('Webhook Controller', () => {
         };
 
         (handleBrailWebhookEvent as jest.Mock).mockResolvedValue({
-          workspace: 'workspace123',
+          workspace: workspace._id.toString(),
           eventType: 'transaction.completed',
           data: { id: '123' }
         });
-        (getWorkspaceById as jest.Mock).mockResolvedValue(mockWorkspace);
-        (WebhookRepository.createIntegrationWebhookEvent as jest.Mock).mockResolvedValue(mockWebhookEvent);
         (global.fetch as jest.Mock).mockResolvedValue({
           ok: true,
           status: 200,
@@ -512,14 +566,148 @@ describe('Webhook Controller', () => {
         });
 
         await handleBrailWebhook(req as Request, res as Response);
-        await new Promise((resolve) => setImmediate(resolve));
+        // Wait longer for async background processing
+        await new Promise((resolve) => setTimeout(resolve, 1000));
 
         expect(global.fetch).toHaveBeenCalledWith(
-          mockWorkspace.webhookUrl,
+          'https://example.com/webhook',
           expect.objectContaining({
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: expect.stringContaining(IntegrationProvider.Brails)
+          })
+        );
+      });
+
+      it('should update event status to Processed on successful forwarding', async () => {
+        // Create a test workspace with webhook URL
+        const workspace = await createWorkspace({
+          name: 'Test Workspace Brail 2',
+          companyRegNo: '123462',
+          region: 'US',
+          webhookUrl: 'https://example.com/webhook'
+        });
+
+        // Verify workspace is retrievable
+        const retrievedWorkspace = await getWorkspaceById(workspace._id.toString());
+        expect(retrievedWorkspace).toBeTruthy();
+
+        req.body = {
+          event: 'transaction.completed',
+          data: { id: '123' },
+          event_id: 'evt_brail_123'
+        };
+
+        (handleBrailWebhookEvent as jest.Mock).mockResolvedValue({
+          workspace: workspace._id.toString(),
+          eventType: 'transaction.completed',
+          data: { id: '123' }
+        });
+        (global.fetch as jest.Mock).mockResolvedValue({
+          ok: true,
+          status: 200,
+          text: async () => 'success'
+        });
+
+        const updateSpy = jest.spyOn(WebhookRepository, 'updateIntegrationWebhookEvent');
+
+        await handleBrailWebhook(req as Request, res as Response);
+        // Wait longer for async background processing
+        await new Promise((resolve) => setTimeout(resolve, 1000));
+
+        expect(updateSpy).toHaveBeenCalledWith(
+          expect.anything(),
+          expect.objectContaining({
+            status: IntegrationWebhookEventStatus.Processed,
+            responseStatus: 200,
+            responseBody: 'success'
+          })
+        );
+      });
+
+      it('should update event status to Failed on non-2xx response', async () => {
+        // Create a test workspace with webhook URL
+        const workspace = await createWorkspace({
+          name: 'Test Workspace Brail 3',
+          companyRegNo: '123463',
+          region: 'US',
+          webhookUrl: 'https://example.com/webhook'
+        });
+
+        // Verify workspace is retrievable
+        const retrievedWorkspace = await getWorkspaceById(workspace._id.toString());
+        expect(retrievedWorkspace).toBeTruthy();
+
+        req.body = {
+          event: 'transaction.completed',
+          data: { id: '123' },
+          event_id: 'evt_brail_123'
+        };
+
+        (handleBrailWebhookEvent as jest.Mock).mockResolvedValue({
+          workspace: workspace._id.toString(),
+          eventType: 'transaction.completed',
+          data: { id: '123' }
+        });
+        (global.fetch as jest.Mock).mockResolvedValue({
+          ok: false,
+          status: 500,
+          text: async () => 'Internal Server Error'
+        });
+
+        const updateSpy = jest.spyOn(WebhookRepository, 'updateIntegrationWebhookEvent');
+
+        await handleBrailWebhook(req as Request, res as Response);
+        // Wait longer for async background processing
+        await new Promise((resolve) => setTimeout(resolve, 1000));
+
+        expect(updateSpy).toHaveBeenCalledWith(
+          expect.anything(),
+          expect.objectContaining({
+            status: IntegrationWebhookEventStatus.Failed,
+            responseStatus: 500,
+            responseBody: 'Internal Server Error'
+          })
+        );
+      });
+
+      it('should handle network errors during forwarding', async () => {
+        // Create a test workspace with webhook URL
+        const workspace = await createWorkspace({
+          name: 'Test Workspace Brail 4',
+          companyRegNo: '123464',
+          region: 'US',
+          webhookUrl: 'https://example.com/webhook'
+        });
+
+        // Verify workspace is retrievable
+        const retrievedWorkspace = await getWorkspaceById(workspace._id.toString());
+        expect(retrievedWorkspace).toBeTruthy();
+
+        req.body = {
+          event: 'transaction.completed',
+          data: { id: '123' },
+          event_id: 'evt_brail_123'
+        };
+
+        (handleBrailWebhookEvent as jest.Mock).mockResolvedValue({
+          workspace: workspace._id.toString(),
+          eventType: 'transaction.completed',
+          data: { id: '123' }
+        });
+        (global.fetch as jest.Mock).mockRejectedValue(new Error('Network error'));
+
+        const updateSpy = jest.spyOn(WebhookRepository, 'updateIntegrationWebhookEvent');
+
+        await handleBrailWebhook(req as Request, res as Response);
+        // Wait longer for async background processing
+        await new Promise((resolve) => setTimeout(resolve, 1000));
+
+        expect(updateSpy).toHaveBeenCalledWith(
+          expect.anything(),
+          expect.objectContaining({
+            status: IntegrationWebhookEventStatus.Failed,
+            lastProcessingError: 'Network error'
           })
         );
       });
@@ -642,8 +830,6 @@ describe('Webhook Controller', () => {
           data: { id: '123' },
           event_id: 'evt_hifi_123'
         };
-        const mockWorkspace = { _id: 'workspace123', webhookUrl: 'https://example.com/webhook' };
-        const mockWebhookEvent = { _id: 'event123' };
 
         req.headers = { authorization: 'Bearer valid.token.here' };
         (jwt.verify as jest.Mock).mockReturnValue(mockPayload);
@@ -652,18 +838,18 @@ describe('Webhook Controller', () => {
           eventType: 'payment.completed',
           data: { id: '123' }
         });
-        (getWorkspaceById as jest.Mock).mockResolvedValue(mockWorkspace);
-        (WebhookRepository.createIntegrationWebhookEvent as jest.Mock).mockResolvedValue(mockWebhookEvent);
         (global.fetch as jest.Mock).mockResolvedValue({
           ok: true,
           status: 200,
           text: async () => 'success'
         });
 
+        const createSpy = jest.spyOn(WebhookRepository, 'createIntegrationWebhookEvent');
+
         await handleHifiBridgeWebhook(req as Request, res as Response);
         await new Promise((resolve) => setImmediate(resolve));
 
-        expect(WebhookRepository.createIntegrationWebhookEvent).toHaveBeenCalledWith(
+        expect(createSpy).toHaveBeenCalledWith(
           expect.objectContaining({
             provider: IntegrationProvider.HifiBridge,
             eventId: 'evt_hifi_123',
@@ -681,8 +867,6 @@ describe('Webhook Controller', () => {
           eventAction: 'completed',
           data: { id: '123' }
         };
-        const mockWorkspace = { _id: 'workspace123', webhookUrl: 'https://example.com/webhook' };
-        const mockWebhookEvent = { _id: 'event123' };
 
         req.headers = { authorization: 'Bearer valid.token.here' };
         (jwt.verify as jest.Mock).mockReturnValue(mockPayload);
@@ -691,18 +875,18 @@ describe('Webhook Controller', () => {
           eventType: 'payment.completed',
           data: { id: '123' }
         });
-        (getWorkspaceById as jest.Mock).mockResolvedValue(mockWorkspace);
-        (WebhookRepository.createIntegrationWebhookEvent as jest.Mock).mockResolvedValue(mockWebhookEvent);
         (global.fetch as jest.Mock).mockResolvedValue({
           ok: true,
           status: 200,
           text: async () => 'success'
         });
 
+        const createSpy = jest.spyOn(WebhookRepository, 'createIntegrationWebhookEvent');
+
         await handleHifiBridgeWebhook(req as Request, res as Response);
         await new Promise((resolve) => setImmediate(resolve));
 
-        expect(WebhookRepository.createIntegrationWebhookEvent).toHaveBeenCalledWith(
+        expect(createSpy).toHaveBeenCalledWith(
           expect.objectContaining({
             provider: IntegrationProvider.HifiBridge,
             eventId: expect.stringContaining('hifi_bridge_'),
@@ -714,6 +898,18 @@ describe('Webhook Controller', () => {
 
     describe('Webhook Forwarding', () => {
       it('should forward to workspace webhook URL with provider field', async () => {
+        // Create a test workspace with webhook URL
+        const workspace = await createWorkspace({
+          name: 'Test Workspace HifiBridge',
+          companyRegNo: '123461',
+          region: 'US',
+          webhookUrl: 'https://example.com/webhook'
+        });
+
+        // Verify workspace is retrievable
+        const retrievedWorkspace = await getWorkspaceById(workspace._id.toString());
+        expect(retrievedWorkspace).toBeTruthy();
+
         const mockPayload = {
           eventCategory: 'payment',
           eventType: 'payment.completed',
@@ -721,18 +917,14 @@ describe('Webhook Controller', () => {
           data: { id: '123' },
           event_id: 'evt_hifi_123'
         };
-        const mockWorkspace = { _id: 'workspace123', webhookUrl: 'https://example.com/webhook' };
-        const mockWebhookEvent = { _id: 'event123' };
 
         req.headers = { authorization: 'Bearer valid.token.here' };
         (jwt.verify as jest.Mock).mockReturnValue(mockPayload);
         (handleHifiBridgeWebhookEvent as jest.Mock).mockResolvedValue({
-          workspace: 'workspace123',
+          workspace: workspace._id.toString(),
           eventType: 'payment.completed',
           data: { id: '123' }
         });
-        (getWorkspaceById as jest.Mock).mockResolvedValue(mockWorkspace);
-        (WebhookRepository.createIntegrationWebhookEvent as jest.Mock).mockResolvedValue(mockWebhookEvent);
         (global.fetch as jest.Mock).mockResolvedValue({
           ok: true,
           status: 200,
@@ -740,14 +932,160 @@ describe('Webhook Controller', () => {
         });
 
         await handleHifiBridgeWebhook(req as Request, res as Response);
-        await new Promise((resolve) => setImmediate(resolve));
+        // Wait longer for async background processing
+        await new Promise((resolve) => setTimeout(resolve, 1000));
 
         expect(global.fetch).toHaveBeenCalledWith(
-          mockWorkspace.webhookUrl,
+          'https://example.com/webhook',
           expect.objectContaining({
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: expect.stringContaining(IntegrationProvider.HifiBridge)
+          })
+        );
+      });
+
+      it('should update event status to Processed on successful forwarding', async () => {
+        // Create a test workspace with webhook URL
+        const workspace = await createWorkspace({
+          name: 'Test Workspace HifiBridge 2',
+          companyRegNo: '123465',
+          region: 'US',
+          webhookUrl: 'https://example.com/webhook'
+        });
+
+        // Verify workspace is retrievable
+        const retrievedWorkspace = await getWorkspaceById(workspace._id.toString());
+        expect(retrievedWorkspace).toBeTruthy();
+
+        const mockPayload = {
+          eventCategory: 'payment',
+          eventType: 'payment.completed',
+          eventAction: 'completed',
+          data: { id: '123' },
+          event_id: 'evt_hifi_123'
+        };
+
+        req.headers = { authorization: 'Bearer valid.token.here' };
+        (jwt.verify as jest.Mock).mockReturnValue(mockPayload);
+        (handleHifiBridgeWebhookEvent as jest.Mock).mockResolvedValue({
+          workspace: workspace._id.toString(),
+          eventType: 'payment.completed',
+          data: { id: '123' }
+        });
+        (global.fetch as jest.Mock).mockResolvedValue({
+          ok: true,
+          status: 200,
+          text: async () => 'success'
+        });
+
+        const updateSpy = jest.spyOn(WebhookRepository, 'updateIntegrationWebhookEvent');
+
+        await handleHifiBridgeWebhook(req as Request, res as Response);
+        // Wait longer for async background processing
+        await new Promise((resolve) => setTimeout(resolve, 1000));
+
+        expect(updateSpy).toHaveBeenCalledWith(
+          expect.anything(),
+          expect.objectContaining({
+            status: IntegrationWebhookEventStatus.Processed,
+            responseStatus: 200,
+            responseBody: 'success'
+          })
+        );
+      });
+
+      it('should update event status to Failed on non-2xx response', async () => {
+        // Create a test workspace with webhook URL
+        const workspace = await createWorkspace({
+          name: 'Test Workspace HifiBridge 3',
+          companyRegNo: '123466',
+          region: 'US',
+          webhookUrl: 'https://example.com/webhook'
+        });
+
+        // Verify workspace is retrievable
+        const retrievedWorkspace = await getWorkspaceById(workspace._id.toString());
+        expect(retrievedWorkspace).toBeTruthy();
+
+        const mockPayload = {
+          eventCategory: 'payment',
+          eventType: 'payment.completed',
+          eventAction: 'completed',
+          data: { id: '123' },
+          event_id: 'evt_hifi_123'
+        };
+
+        req.headers = { authorization: 'Bearer valid.token.here' };
+        (jwt.verify as jest.Mock).mockReturnValue(mockPayload);
+        (handleHifiBridgeWebhookEvent as jest.Mock).mockResolvedValue({
+          workspace: workspace._id.toString(),
+          eventType: 'payment.completed',
+          data: { id: '123' }
+        });
+        (global.fetch as jest.Mock).mockResolvedValue({
+          ok: false,
+          status: 500,
+          text: async () => 'Internal Server Error'
+        });
+
+        const updateSpy = jest.spyOn(WebhookRepository, 'updateIntegrationWebhookEvent');
+
+        await handleHifiBridgeWebhook(req as Request, res as Response);
+        // Wait longer for async background processing
+        await new Promise((resolve) => setTimeout(resolve, 1000));
+
+        expect(updateSpy).toHaveBeenCalledWith(
+          expect.anything(),
+          expect.objectContaining({
+            status: IntegrationWebhookEventStatus.Failed,
+            responseStatus: 500,
+            responseBody: 'Internal Server Error'
+          })
+        );
+      });
+
+      it('should handle network errors during forwarding', async () => {
+        // Create a test workspace with webhook URL
+        const workspace = await createWorkspace({
+          name: 'Test Workspace HifiBridge 4',
+          companyRegNo: '123467',
+          region: 'US',
+          webhookUrl: 'https://example.com/webhook'
+        });
+
+        // Verify workspace is retrievable
+        const retrievedWorkspace = await getWorkspaceById(workspace._id.toString());
+        expect(retrievedWorkspace).toBeTruthy();
+
+        const mockPayload = {
+          eventCategory: 'payment',
+          eventType: 'payment.completed',
+          eventAction: 'completed',
+          data: { id: '123' },
+          event_id: 'evt_hifi_123'
+        };
+
+        req.headers = { authorization: 'Bearer valid.token.here' };
+        (jwt.verify as jest.Mock).mockReturnValue(mockPayload);
+        (handleHifiBridgeWebhookEvent as jest.Mock).mockResolvedValue({
+          workspace: workspace._id.toString(),
+          eventType: 'payment.completed',
+          data: { id: '123' }
+        });
+        (global.fetch as jest.Mock).mockRejectedValue(new Error('Network error'));
+
+        const updateSpy = jest.spyOn(WebhookRepository, 'updateIntegrationWebhookEvent');
+
+        await handleHifiBridgeWebhook(req as Request, res as Response);
+        // Wait longer for async background processing
+        await new Promise((resolve) => setTimeout(resolve, 1000));
+
+        expect(updateSpy).toHaveBeenCalledWith(
+          expect.anything(),
+          expect.objectContaining({
+            status: IntegrationWebhookEventStatus.Failed,
+            lastProcessingError: 'Network error'
           })
         );
       });

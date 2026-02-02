@@ -2,7 +2,7 @@ import Workspace, { WorkspaceAttributes } from '../models/workspace';
 import { WorkspaceAttributes as WorkspaceAttributesInterface } from '../../interfaces/workspace';
 import { ClientSession } from 'mongoose';
 
-export async function createWorkspace(data: WorkspaceAttributesInterface, session?: ClientSession): Promise<WorkspaceAttributes> {
+export async function createWorkspace(data: Partial<WorkspaceAttributes>, session?: ClientSession): Promise<WorkspaceAttributes> {
   const newWorkspace = new Workspace(data);
   return session ? await newWorkspace.save({ session }) : await newWorkspace.save();
 }
@@ -14,10 +14,7 @@ export async function updateWorkspace(
   const options = session ? { session, new: true } : { new: true };
   return await Workspace.findByIdAndUpdate(id, data, options);
 }
-export async function getWorkspaceById(
-  id: string,
-  session?: ClientSession
-): Promise<WorkspaceAttributes | null> {
+export async function getWorkspaceById(id: string, session?: ClientSession): Promise<WorkspaceAttributes | null> {
   const query = Workspace.findById(id);
   if (session) query.session(session);
   return await query.exec();
