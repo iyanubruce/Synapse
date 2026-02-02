@@ -1,10 +1,6 @@
 import * as UnifiedTypes from '../../interfaces/unified';
-import HifiBridgeIntegration from '../../integrations/hifi-bridge/index';
 import GraphIntegration from '../../integrations/graph/index';
 import * as GraphMappers from '../mappers/graph';
-import * as HifiBridgeMappers from '../mappers/hifi-bridge';
-import * as BrailMappers from '../mappers/brails';
-import BrailIntegration from '../../integrations/brails';
 import * as IntegrationUserRepo from '../../database/repositories/integrations/user';
 import * as IntegrationKycRepo from '../../database/repositories/integrations/kyc';
 import * as DatabaseMappers from '../mappers/database';
@@ -12,11 +8,7 @@ import {
   IntegrationKycLevel,
   IntegrationKycStatus,
   IntegrationProvider,
-  IntegrationAccountStatusDetailed,
-  IntegrationCardStatus,
-  IntegrationUserType,
-  IntegrationTransactionCategory,
-  IntegrationTransactionType
+  IntegrationCardStatus
 } from '../../constants/integrations';
 import * as HifiBridgeInterfaces from '../../interfaces/hifi-bridge';
 import * as GraphInterfaces from '../../interfaces/graph';
@@ -24,26 +16,17 @@ import { Types } from 'mongoose';
 import mongoose from 'mongoose';
 import * as IntegrationKycDocumentRepo from '../../database/repositories/integrations/kyc-document';
 import { IntegrationKycAttributes } from '../../database/models/integrations/kyc';
-import { IntegrationUserAttributes } from '../../database/models/integrations/user';
 import * as BrailInterfaces from '../../interfaces/brails';
 import * as UboRepo from '../../database/repositories/integrations/beneficial-owner';
 import * as IntegrationAccountRepo from '../../database/repositories/integrations/account';
 import * as IntegrationTransactionRepo from '../../database/repositories/integrations/transaction';
 import * as IntegrationCardRepo from '../../database/repositories/integrations/card';
 import * as IntegrationPayoutDestinationRepo from '../../database/repositories/integrations/payout-destination';
-import {
-  IntegrationPayoutDestinationStatus,
-  IntegrationPayoutDestinationType,
-  IntegrationTransactionStatus,
-  IntegrationTransactionMethod
-} from '../../constants/integrations';
-import * as IntegrationExchangeRateRepo from '../../database/repositories/integrations/exchange-rate';
 import { BadGatewayError, BadRequestError, NotImplementedError, NotSupportedError, ResourceNotFoundError } from '../../errors';
 import { IProviderAdapter } from './IProviderAdapter';
 import * as FinancialAccountRepo from '../../database/repositories/financial-account';
 import { CurrencyEnum } from '../../database/models/financial-account';
 import config from '../../config/env';
-import { calculateBalanceAfterDeduction } from '../utilities';
 import { convertCurrency } from '../../cron/tasks/update-exchange-rates';
 import * as FinancialAccountTransactionRepo from '../../database/repositories/transaction';
 import { OperationType } from '../../constants/financial-account-transactions';
